@@ -239,14 +239,10 @@ def test_a_chat_with_no_way_to_the_apps_issues_holds_it_for_the_next_cloud_chat(
     _, out = _check(copy, capsys)
     assert "--hold, and stop here" in out and "add_repo, owner aranculleton" in out
     code, out = _check(copy, capsys, key="tools/sync_app.py:follow", hold=True)
-    assert code == 0 and "held for the next cloud chat" in out and "list_issues" not in out
+    assert code == 0 and "no permission needed" in out and "list_issues" not in out
     key = app_bug.key_of("", "sync_app.follow")
     assert (copy["tmp"] / "handoff" / "app_bugs" / f"{key}.json").is_file()
-    # A cloud chat in the maintainer's copy hears of it at its start; a computer chat never.
-    import place
-    monkeypatch.setattr(place, "in_cloud", lambda env=None: True)
-    assert "python3 tools/app_bug.py held" in app_bug.held_line()
-    monkeypatch.setattr(place, "in_cloud", lambda env=None: False)
+    # No chat in the copy is told to file it: the builder collects it (issue 371).
     assert app_bug.held_line() == ""
     # It is checked again there, keeps its key, and leaves once filed.
     assert app_bug.file_held(build=copy["build"], known=KNOWN) == 0

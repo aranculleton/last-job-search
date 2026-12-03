@@ -226,6 +226,7 @@ def test_the_rules_that_moved_point_back_from_the_core():
         ".claude/skills/job-application-assistant/verification-checklist.md": "`/apply`",
         ".claude/commands/apply.md": "`/apply`",
         ".claude/commands/setup.md": "`/setup`",
+        ".claude/commands/interview.md": "`/interview`",
         ".claude/commands/add-portal.md": "`/setup`",
         ".claude/commands/upgrade.md": "RUNBOOK.md, \"Start of a session\"",
         ".claude/agents/grounding-auditor.md": "`/apply`",

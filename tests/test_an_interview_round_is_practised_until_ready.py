@@ -176,7 +176,14 @@ def test_every_upcoming_round_carries_the_whole_contract(tmp_path):
     # prep and who asks it, a plan a day up to the interview, and nothing invented.
     assert all(s["home"] is None or s["home"] in s["questions"] for s in rnd["stories"])
     assert all(c["section"] == "Likely questions" for c in rnd["cards"])
-    assert all("about" in w for w in rnd["who"]) and rnd["project"] is None
+    assert all("about" in w for w in rnd["who"])
+    # Where they sit on the kind of project this employer runs: its steps, each marked only
+    # where the profile's experience shows it (issue 367, "the project panel's data").
+    proj = rnd["project"]
+    assert proj["intro"] and 4 <= len(proj["steps"]) <= 6
+    assert all(set(s) >= {"name", "what", "you"} for s in proj["steps"])
+    assert any(s["you"] for s in proj["steps"])
+    assert all(s["from"] for s in proj["steps"] if s["you"])
     assert [p["day"] for p in rnd["plan"]] == ["2026-10-25", "2026-10-26", "2026-10-27",
                                                "2026-10-28"]
     assert rnd["plan"][-1]["focus"].startswith("The interview")
@@ -319,3 +326,33 @@ def test_the_brief_says_each_rounds_readiness_in_one_line(app, mirror, monkeypat
     assert b["readiness"] == lines
     assert lines[0] in "\n".join(brief.message_lines(b))
     assert "- " + lines[0] in brief.record_text(b)
+
+
+# ------------------------------------------------------------------ the project
+
+PLAIN = """## Professional Experience
+### Analyst - Quillmere Data (Jan 2022 - Present), Leeds
+- Built SQL pipelines from six source systems into one warehouse
+- Presented the weekly findings to the operations director
+"""
+
+
+def test_your_part_marks_only_the_steps_the_profile_shows():
+    got = R.project("bank", PLAIN)
+    marks = {s["name"]: s["you"] for s in got["steps"]}
+    assert marks["Data and controls"] is True
+    assert marks["Validate and sign off"] is False and marks["Frame it"] is False
+    assert all(s["from"] == "Analyst at Quillmere Data" for s in got["steps"] if s["you"])
+    assert "You lead" in got["intro"]
+    # Each kind of employer has its own steps; an unknown one has the plain ones.
+    assert [s["name"] for s in R.project("consulting", PLAIN)["steps"]][0] == "Scope it"
+    assert [s["name"] for s in R.project("", PLAIN)["steps"]][-1] == "Into use"
+    assert R.project("startup", PLAIN)["steps"] == R.project("product", PLAIN)["steps"]
+
+
+def test_your_part_says_so_when_nothing_is_shown_and_is_absent_with_no_experience():
+    none = R.project("", PLAIN.replace("Built SQL pipelines from six source systems into one "
+                                       "warehouse", "Filed letters").replace(
+        "Presented the weekly findings to the operations director", "Answered the phone"))
+    assert not any(s["you"] for s in none["steps"]) and "tell Claude" in none["intro"]
+    assert R.project("", "# Nothing here\n") is None

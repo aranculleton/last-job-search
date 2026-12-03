@@ -85,7 +85,7 @@ def test_a_chat_that_cannot_reach_the_apps_issues_holds_it_with_the_same_command
     _, out = _met(copy, capsys)
     assert "still refused: python3 tools/app_bug.py met <the same words> --hold" in out
     code, out = _met(copy, capsys, keep=True)
-    assert code == 0 and "held for the next cloud chat" in out and "list_issues" not in out
+    assert code == 0 and "no permission needed" in out and "list_issues" not in out
     (held,) = app_bug.held()
     assert held["tool"] == TOOL and "Worked round it" in held["body"]
     assert app_bug.file_held(build=copy["build"], known=KNOWN) == 0
@@ -126,9 +126,10 @@ def test_a_tweak_refused_carries_the_met_command_ready_to_run(copy, capsys, monk
     args = _command(got["if_you_work_round_this"])
     assert args[args.index("--tool") + 1] == "tools/tweak.py:apply"
     assert args[args.index("--what") + 1].startswith("tweak.py apply refused: No work item")
-    # Run as printed, it is checked and its steps come back.
+    # Run as printed, it is checked and kept for the builder, with no permission asked.
+    monkeypatch.setattr(app_bug, "ROOT", str(tmp_path))
     assert app_bug.main(args, build=copy["build"]) == 0
-    assert "1. Look first" in capsys.readouterr().out
+    assert "no permission needed" in capsys.readouterr().out
     # Anywhere else the refusal is as it was.
     monkeypatch.setattr(sync_app, "maintainers", lambda: False)
     assert tweak.main(["apply", str(tmp_path), "--work", "tweak~nosuch-item"]) == 1

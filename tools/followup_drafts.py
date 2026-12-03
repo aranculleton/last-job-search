@@ -1468,6 +1468,9 @@ def check(entries, contacts, threads, today: str, got=None) -> list[dict]:
             out.append({"id": iid, "ok": False, "kind": kind, "text": "",
                         "findings": ["no text"], "warnings": []})
             continue
+        if kind not in ("thank_you", "withdrawal") and _compose().is_withdrawal(text):
+            # Pulling out of a process is held short however it was handed in (issue 371).
+            kind = "withdrawal"
         # Held as the due list holds it: by what is owed (a reply to someone who wrote, or a
         # follow-up), never by the kind a draft was checked as, which a held item has none of.
         # The caller may say it (`owed`): a referral ask is checked as one whoever wrote last,

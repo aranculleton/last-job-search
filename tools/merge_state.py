@@ -332,6 +332,9 @@ JSON_FILES = {
     "documents/applications/*/campaign.json": {"whole": ("",),
                                                "stamps": ("started", "declined"),
                                                "indent": 1, "ascii": True},
+    # The coach chat for one round (tools/coach_chat.py record): a snapshot, the newer whole.
+    "documents/applications/*/coach.json": {"whole": ("",), "stamps": ("started",),
+                                            "indent": 1, "ascii": True},
     "documents/applications/*/.interview_prep.built.json": {"whole": ("",), "indent": 1},
     # The live prep for the interview's next round (interview_live.write), one object, written
     # whole, so two chats' copies keep the newer one, as the prep it sits beside does.

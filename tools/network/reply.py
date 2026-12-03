@@ -2373,6 +2373,10 @@ def finish(argv) -> int:
     ask = (a.referral_ask or _work_kind(a.dump, a.work) == "referral_ask"
            or compose.is_referral_ask(draft))
     owed = "reply" if kind == "reply" else "nudge"
+    # A thank-you (the page's "Draft the thank-you") and a withdrawal are held short: two or
+    # three lines, one apology at most (issue 371).
+    short = "thank_you" if _work_kind(a.dump, a.work) == "thank_you" else (
+        "withdrawal" if compose.is_withdrawal(draft) else "")
     if kind == "reply":
         by_email, theirs_subject = email_reply(c, rows)
         if by_email and not state.split_subject(draft)[0]:
@@ -2386,7 +2390,7 @@ def finish(argv) -> int:
             draft = f"Subject: {subject}\n\n{draft}"
             print(f"subject: {subject} (theirs, as a reply in their email keeps it)")
     got = followup_drafts.check([{"id": cid, "text": draft, "owed": owed,
-                                  "kind": "referral_ask" if ask else kind}], contacts,
+                                  "kind": "referral_ask" if ask else (short or kind)}], contacts,
                                 threads, a.today)[0]
     if got["findings"]:
         print("finish: REFUSED, nothing saved: the draft check found what must change first.")

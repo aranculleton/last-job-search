@@ -1,4 +1,10 @@
-"""In the maintainer's own copy, every chat the page's helper starts attaches the app too.
+"""No chat the page's helper starts attaches the app, in the maintainer's copy or anyone's.
+
+Since 2026-12-03 (issue 371 item 5): attaching the app needed a grant every new chat asked
+for afresh, refused by Auto, so page chats asked the maintainer for permission and filed
+nothing. Chats in the copy now hold what they meet and the builder files it
+(tests/test_a_copy_chat_files_app_bugs_with_no_permission.py). The history below is why the
+attach was tried.
 
 Issue 318: each new page helper in the maintainer's copy started with only that copy attached,
 so it could not file an app bug by itself (tools/app_bug.py) until the maintainer granted the
@@ -61,14 +67,13 @@ def _calls(monkeypatch, capsys, tmp_path) -> dict:
     return out
 
 
-def test_in_the_maintainers_copy_every_chat_the_helper_starts_attaches_the_app(
+def test_in_the_maintainers_copy_no_chat_the_helper_starts_asks_to_attach_the_app(
         monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(sync_app, "maintainers", lambda: True)
     for name, call in _calls(monkeypatch, capsys, tmp_path).items():
-        assert ATTACH in call["prompt"], (name, call["prompt"])
-        # Still started on the copy it works on, in Auto, with its own first line first.
+        assert "add_repo" not in call["prompt"] and ATTACH not in call["prompt"], (name, call)
+        # Started on the copy it works on, in Auto.
         assert call["source_url"] == COPY and call["permission_mode"] == "auto", (name, call)
-        assert call["prompt"].index(ATTACH) > call["prompt"].index("\n"), (name, call["prompt"])
     assert app_listen.WAKE_PROMPT in _calls(monkeypatch, capsys, tmp_path)["hand-over"]["prompt"]
 
 
@@ -111,9 +116,6 @@ def test_a_chat_with_the_app_attached_beside_the_copy_is_judged_on_the_copy(firs
     assert routines._copy_of(d) == repo
 
 
-def test_a_helper_refused_the_attach_holds_what_it_meets_instead_of_going_without():
-    # Issue 360: Auto's own check refused the attach in a fresh helper ("Unauthorized Access"),
-    # and it carried on filing nothing. Refused, it holds each bug for the next chat to file.
-    line = app_bug.ATTACH_APP
-    assert "Refused" in line and "--hold" in line and "never going without it" in line
-    assert "carry on without it" not in line
+def test_a_helper_holds_what_it_meets_and_is_never_told_to_attach():
+    # Issue 360, then 371: Auto refused the attach in each fresh helper. Now nothing asks.
+    assert app_bug.ATTACH_APP == ""

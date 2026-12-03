@@ -482,8 +482,8 @@ def who(with_text, step="", outcome="") -> list:
         first = (w.get("name") or "").split()
         if first and len(first[0]) >= 3:
             rx = re.compile(r"\b%s\b" % re.escape(first[0]), re.I)
-            probes += ["Last time: " + _clip(ln, 160) for _h, ln in interview_pack._record(outcome)
-                       if rx.search(ln)][:2]
+            probes += ["Last time: " + _clip(ln, 160) for _h, ln
+                       in interview_pack.record_newest(outcome) if rx.search(ln)][:2]
         said = [p[len("Last time: "):] for p in probes if p.startswith("Last time: ")]
         out.append({"name": w.get("name") or title, "role": title or None, "probes": probes,
                     "kind": kind, "about": "; ".join(said) or None})
@@ -687,6 +687,78 @@ def cases_for(kind, text="") -> list:
         return []
 
 
+# ------------------------------------------------------------------ the project
+
+# Where the person sits on the kind of project this employer runs (issue 367, "Your part"):
+# the steps such a project goes through, in order, for the kind of employer
+# (interview_pack.EMPLOYER_TYPES), each marked `you` only where a line of the person's own
+# experience in the profile shows them doing that step. The steps are how such work goes, never
+# a fact about the employer; the marks are the profile's, never a guess.
+_EVIDENCE = {
+    "scope": r"\b(?:scop\w*|requirements?|specifications?|business case|briefs?|directly with "
+             r"the (?:ceo|client|founder)s?|with (?:the )?(?:ceo|clients?|leadership))\b",
+    "data": r"\b(?:pipelines?|etl|datasets?|data[- ]quality|source systems?|ingest\w*|"
+            r"transformations?|warehouse|migrat\w*|schemas?)\b",
+    "analysis": r"\b(?:model\w*|regression|forecast\w*|a/b tests?|experiment\w*|analys\w*|"
+                r"cohort\w*|segment\w*|scoring)\b",
+    "validate": r"\b(?:validat\w*|governance|sign[- ]?off|audit\w*|qa tests?|peer (?:code )?review)\b",
+    "findings": r"\b(?:present\w*|recommend\w*|stakeholders?|reporting|insights?|informing|"
+                r"triggering)\b",
+    "use": r"\b(?:launch\w*|deploy\w*|production|automat\w*|onboard\w*|rolled out|monitor\w*|"
+           r"adopt\w*)\b",
+}
+_STEP = {
+    "consulting": (("scope", "Scope it", "Agree the client's question and what a good answer changes"),
+                   ("data", "Get the data", "Pull the client's data from their systems and check it"),
+                   ("analysis", "Analyse and model", "Build the analysis or the model that answers it"),
+                   ("findings", "Recommend", "Turn the findings into a recommendation the client can act on"),
+                   ("use", "Hand over", "Put it into use and leave the client able to run it")),
+    "bank": (("scope", "Frame it", "Set the business or risk question and who decides on it"),
+             ("data", "Data and controls", "Source the data, with the checks a regulated firm needs"),
+             ("analysis", "Build the model", "Build and test the model or the analysis"),
+             ("validate", "Validate and sign off", "Independent checks, governance and sign-off"),
+             ("use", "Run and monitor", "Put it into production and watch it over time")),
+    "product": (("scope", "The question and the metric", "Agree what is being decided and how success is measured"),
+                ("data", "Instrument the data", "Make sure the events and tables are there and right"),
+                ("analysis", "Analyse or test", "Run the analysis or the experiment"),
+                ("findings", "Share and decide", "Take the result to the team and the decision"),
+                ("use", "Ship and watch", "Ship the change and keep watching the numbers")),
+    "": (("scope", "The question", "Agree what needs answering and for whom"),
+         ("data", "The data", "Gather the data and check it can be trusted"),
+         ("analysis", "The analysis", "Do the analysis or build the model"),
+         ("findings", "The findings", "Explain what it shows to the people who decide"),
+         ("use", "Into use", "Put it into use, and make it run without you")),
+}
+_KIND_SAID = {"consulting": "a client project at a consultancy", "bank": "a model at a bank or "
+              "a financial firm", "product": "a piece of product analytics", "startup": "a piece "
+              "of product analytics", "public sector": "an analytics project"}
+
+
+def project(etype="", profile_text=None) -> dict | None:
+    """{intro, steps: [{name, what, you, from}]}: the kind of project this employer runs, step
+    by step, each step marked `you` where the profile's experience shows the person doing it
+    (`from` names the role that shows it). None when the profile holds no experience."""
+    roles = _roles(profile_text)
+    if not roles:
+        return None
+    kind = etype if etype in _STEP else ("product" if etype == "startup" else "")
+    steps = []
+    for key, name, what in _STEP[kind]:
+        rx = re.compile(_EVIDENCE[key], re.I)
+        shown = next((r for r in roles for b in r["bullets"] if rx.search(b)), None)
+        steps.append({"name": name, "what": what, "you": shown is not None,
+                      "from": _where(shown) if shown else None})
+    said = _KIND_SAID.get(etype, "an analytics project")
+    if any(s["you"] for s in steps):
+        intro = ("How %s usually runs, step by step. Those marked You lead are steps your own "
+                 "experience shows you doing: if they ask what you would actually do, walk "
+                 "along it from there." % said)
+    else:
+        intro = ("How %s usually runs, step by step. None of your experience's lines shows one "
+                 "of these yet: tell Claude which you have done." % said)
+    return {"intro": intro, "steps": steps}
+
+
 # ------------------------------------------------------------------ readiness
 
 READY_WEIGHTS = {"cards": 55, "mocks": 20, "cases": 10, "logistics": 15}
@@ -825,8 +897,8 @@ def build(folder, text, stage: dict, row: dict, interview: str, docs=(), now=Non
         "cases": case_list,
         "readiness": ready,
         "plan": plan(stage, card_list, story_list, nums, case_list, on_site, ready, now),
-        # Where the person sits on the project the round is about: nothing records it yet.
-        "project": None,
+        # Where the person sits on the kind of project this employer runs (`project`).
+        "project": project(etype, profile_text),
     }
 
 

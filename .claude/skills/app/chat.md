@@ -21,6 +21,10 @@ own card, and the button opens it. Paste it only when the person asked to see it
 me here", "paste it", "what does it say?"), with `--in-thread`, or when it has no card
 anywhere. A plain answer to a question stays a short answer, with no button.
 
+**A question typed on the page is answered, and nothing more is done** (RUNBOOK.md, "Reading
+a request, and checking the answer"): no record changed and no work started
+because the answer points at it; the next step is offered in one line and done when they ask.
+
 - **Every picture is read before you answer.** For each `images[].id`: Artifact `read`, the
   page as `url`, the id as `path`, `out_dir: $D/pics`; then Read the file it saved and look
   at it. Usually it is a screenshot: a LinkedIn or email conversation, a job someone sent, an
@@ -42,6 +46,10 @@ anywhere. A plain answer to a question stays a short answer, with no button.
   a gap, and run `reading.py read <contact> <file> --source screenshot`; then rewrite their
   waiting note on it (`/network`, `args.rewrite`); the answer says it is rewritten, and its
   button opens their card.
+- **They withdrew, or want to** ("pull me out of <employer>", a page item saying so):
+  `python3 tools/confirm.py withdraw "<Company>" [--role "<title words>"] [--why "..."]`,
+  never hand edits: the tracker, outcome.md and the people there in one step, nothing left
+  due. A withdrawal email they want is drafted short (one apology at most, no detail).
 - **Someone wrote to them**: two commands, with nothing to look up first (`/reply` says
   what each does); someone not yet in the contact book (a recruiter who wrote first) is added
   first with `python3 tools/network/state.py add "<name>"`, and "they accepted my request" is
@@ -70,7 +78,8 @@ anywhere. A plain answer to a question stays a short answer, with no button.
   one said any other way goes on the interview itself with `interview_pack.py book
   "<Company>" --stage "<stage>" --date <day> --time <HH:MM> [--zone <as written>]`, so the
   page shows it. Logging a message or a note already saves a time it gives; never tell the
-  person to add a time, or fix any record, themselves.
+  person to add a time, or fix any record, themselves. Say when a round is only as
+  `python3 tools/upcoming.py when "<Company>"` prints it, never worked out by hand.
 - **They answer a card's question here, or ask for work the page holds to be done now**
   ("logged in", "just read them here"): `python3 tools/app.py resume "$D" --work <its id>
   --chat <your id>` (`--answer "<their words>"` for a question, `--kind computer` on the
@@ -120,17 +129,17 @@ about it, for this or any app bug a chat there meets (a tool that errors, a stat
 should not reach, two instructions that disagree, the person sent to a chat where the page
 should act): write what happened, the input that shows it, the tool and function and the
 evidence to a file, run `python3 tools/app_bug.py check <that file> --title "<what breaks>"
---key "<tool>:<function>"`, do the steps it prints, said to nobody, and carry on round it.
-Its first step looks for the same bug already on the app, open or closed lately, filed by hand
-or by another chat; one that is the same gets the short comment it prints (scanned like a new
-issue), never a second issue.
+--key "<tool>:<function>"`, save as usual, said to nobody, and carry on round it. It checks the
+words and keeps the bug in the copy; the app's builder files it from the saved copy within half
+a day, so no chat there ever attaches the app or asks the person for permission to report
+(issue 371). The builder looks for the same bug on the app first: one bug, never a second
+issue. Never ask for that permission, and never start another chat to get it.
 
 **A workaround is filed in the same turn, without asking** (there, issue #240): the moment a
 chat works round an app command (a refusal retried with other arguments or another command, a
 step done by hand, a file edited because a tool refused), it runs `python3 tools/app_bug.py met
 --tool <file>:<function> --what "<what it refused, in plain words>" --did "<what you did
-instead>"` and does the steps it prints, said to nobody: the same check and look as `check`, a
-comment where the bug is already filed. A refusal a chat recovers from prints that line ready
+instead>"`, said to nobody: the same check as `check`, kept for the builder the same way. A refusal a chat recovers from prints that line ready
 to run (`if you work round this`, or `if_you_work_round_this` in tweak.py's answer): run it
 whenever you do not do the fix it names. **The person's complaint that something should have
 been filed is filed too**, in the same turn, never only promised: what was missed, then their

@@ -7,6 +7,8 @@
     python3 tools/confirm.py closed <rows...>        # the posting closed before it went
     python3 tools/confirm.py reopen <rows...>        # a draft they set aside, back among the drafts
     python3 tools/confirm.py check [--ticks <file>]
+    python3 tools/confirm.py withdraw <employer> [--role "<title words>"] [--why "..."]
+                                                     # they pulled out of a process
 
 A row is named by its file name (the ABBR in <Prefix>_<ABBR>_Resume), its round slug (the
 employer as staging writes it), the employer, `Employer::title words`, or a whole round:
@@ -22,6 +24,11 @@ key the tracker merges on, tools/merge_state.py), the day it went is `applied_on
 `confirmed_by` says who said so: `page` (ticked on the page), `chat` (answered when asked
 in the chat), `person-said` (told unprompted, the default), or `the search` for a close the
 app made on silence (followups.py --close-quiet), which `applied` undoes.
+
+`withdraw` is the whole of pulling out of a process in one step (issue 371: it took hand edits
+to the tracker, outcome.md and the recruiter's record): the tracker's status, outcome.md's
+Status with a dated line in its notes, and nothing more owed to the people there who were part
+of it (the recruiter, whoever the process was with or through), so no follow-up comes due.
 
 `check` lists what does not add up: an application at `applied` that nobody confirmed, a
 draft whose notes say it was sent, and a row ticked as applied on the page that the
@@ -311,6 +318,121 @@ def record_outcome(row: dict, status: str, today: dt.date, note: str = "", sourc
     return True
 
 
+# ------------------------------------------------------------------ withdrawing
+
+# Someone at the employer who is part of the hiring itself, by their title.
+_HIRING_TITLE = re.compile(r"\b(?:recruit\w*|talent|hiring|sourc\w+|people partner|hr\b|human "
+                           r"resources)", re.I)
+
+
+def _withdraw_row(employer: str, role: str, rows: list) -> dict:
+    """The one open process at `employer` (`role` title words narrowing it), or Refused with
+    the ones it could be."""
+    there = [r for r in rows if _employer(employer, r.get("company"))]
+    if role:
+        there = [r for r in there if _words(role) <= _words(r.get("role"))]
+    live = [r for r in there if _status(r) not in throttle.FINAL]
+    if not there:
+        raise Refused(f"no application at {employer}" + (f" for {role}" if role else "")
+                      + " is in the tracker")
+    if not live:
+        raise Refused("nothing there is still open: " + "; ".join(
+            f"{_label(r)} is {_status(r) or 'blank'}" for r in there))
+    if len(live) > 1:
+        raise Refused(f"{len(live)} applications are open at {employer}; name the role with "
+                      "--role: " + "; ".join(f"{_label(r)} ({_status(r)})" for r in live))
+    return live[0]
+
+
+def _with_log_line(text: str, line: str) -> str:
+    """outcome.md with `line` added at the end of its Notes, the section made where missing."""
+    m = re.search(r"^##\s*Notes\s*$", text, re.M)
+    if not m:
+        return text.rstrip("\n") + "\n\n## Notes\n" + line + "\n"
+    nxt = re.search(r"^##\s", text[m.end():], re.M)
+    end = m.end() + nxt.start() if nxt else len(text)
+    head, tail = text[:end].rstrip("\n"), text[end:]
+    return head + "\n" + line + "\n" + ("\n" + tail if tail else "")
+
+
+def _part_of_it(contact: dict, row: dict, record: str, named=()) -> bool:
+    """Was this person part of this process: named on the application, on its outcome.md, by
+    the person (`named`), or hiring by their title?"""
+    cid = str(contact.get("contact_id") or "")
+    name = " ".join(str(contact.get("name") or "").split())
+    if cid and cid in named:
+        return True
+    if name and name.lower() in {n.lower() for n in named}:
+        return True
+    said = " ".join(str(row.get(k) or "") for k in ("source", "notes", "contact_person"))
+    if cid and (f"contact:{cid}" in said or cid in said):
+        return True
+    if name and len(name.split()) > 1 and (name.lower() in said.lower()
+                                           or name.lower() in record.lower()):
+        return True
+    return bool(_HIRING_TITLE.search(str(contact.get("title") or "")))
+
+
+def withdraw(employer: str, role: str = "", why: str = "", source=None, path: str = TRACKER,
+             today: dt.date | None = None, now: dt.datetime | None = None, contacts=(),
+             contacts_path: str | None = None) -> dict:
+    """Pull out of a process in one step: the tracker row at `withdrawn` with a dated note,
+    outcome.md's Status and a dated line in its notes, and every open contact who was part of
+    the process left with nothing owed and no follow-up due. Refused, with nothing written,
+    when it is not one open process. Returns {row, was, record, closed, left}."""
+    import docpaths
+    import interview_pack
+    # interview_pack puts tools/network on the path: the contact book is read as it reads it.
+    import schema
+    import state
+    today = today or dt.date.today()
+    day = today.isoformat()
+    rows = csv_store.read_rows(path)
+    row = _withdraw_row(employer, role, rows)
+    was = _status(row) or "blank"
+    company, title = row.get("company") or "", row.get("role") or ""
+    words = " ".join(str(why or "").split())
+    if was in throttle.UNSENT:
+        apply("skip", [row], today, source=source, now=now)
+    else:
+        record_outcome(row, "withdrawn", today, note=words, source=source, now=now)
+    folder = docpaths.app_folder(company, title)
+    md = os.path.join(folder, "outcome.md")
+    record = ""
+    if was not in throttle.UNSENT or os.path.isfile(md):
+        text = interview_pack.record_result(folder, company, title, "withdrawn", day, today=day)
+        text = _with_log_line(text, f"- {day}: withdrew from the process"
+                                    + (f": {words}" if words else "") + ".")
+        with open(md, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        record = text
+    csv_store.write_rows(path, rows, list(dict.fromkeys(
+        csv_store.header(path) + list(throttle.CONFIRM_COLUMNS))))
+    book = state.load_contacts(contacts_path) if contacts_path else state.load_contacts()
+    threads = state.load_threads()
+    k = company_key(company)
+    closed, left = [], []
+    for c in book:
+        if company_key(c.get("company")) != k or \
+                str(c.get("status") or "").strip() in schema.TERMINAL:
+            continue
+        if not _part_of_it(c, row, record, contacts):
+            left.append(c)
+            continue
+        state.set_contact(book, threads, c.get("contact_id"),
+                          next_action=f"Nothing owed ({day}). You withdrew from {company}.",
+                          due="", note=f"withdrew from {company}"
+                          + (f" ({title})" if title else ""), today=day)
+        closed.append(c)
+    if closed:
+        if contacts_path:
+            state.save_contacts(book, contacts_path)
+        else:
+            state.save_contacts(book)
+    return {"row": row, "was": was, "record": md if record else "", "closed": closed,
+            "left": left}
+
+
 # A draft whose notes say it went: what a chat wrote down without changing the status.
 _SAID_SENT = re.compile(r"\b(?:said|says|told|confirmed)\b[^|]{0,40}\b(?:applied|sent|submitted)\b|"
                         r"\b(?:applied|submitted) (?:on|via|through) \w", re.I)
@@ -356,7 +478,7 @@ def check(rows: list, today: dt.date, ticks=()) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Record what the person says happened to an "
                                              "application, on the rows they mean.")
-    ap.add_argument("action", nargs="?", choices=sorted(ACTIONS) + ["check"])
+    ap.add_argument("action", nargs="?", choices=sorted(ACTIONS) + ["check", "withdraw"])
     ap.add_argument("rows", nargs="*", help="file names, employers, Employer::title words, or "
                                             "all from round <name> except ...")
     ap.add_argument("--on", default="", help="the day it went (applied), YYYY-MM-DD")
@@ -370,6 +492,10 @@ def main(argv=None) -> int:
     ap.add_argument("--ticks", help="check: a JSON list of the page's ticks")
     ap.add_argument("--tracker", default=TRACKER)
     ap.add_argument("--today", default="")
+    ap.add_argument("--why", default="", help="withdraw: the reason, in a few words, if any")
+    ap.add_argument("--contact", action="append", default=[],
+                    help="withdraw: someone else there to leave with nothing owed (an id or "
+                         "their name), as often as needed")
     a = ap.parse_args(argv)
     if not a.action:
         ap.print_usage()
@@ -400,6 +526,26 @@ def main(argv=None) -> int:
             for line in lines:
                 print(f"  {line}")
         return 1
+    if a.action == "withdraw":
+        try:
+            got = withdraw(" ".join(a.rows), a.role, a.why, source=a.source, path=a.tracker,
+                           today=today, contacts=a.contact)
+        except Refused as e:
+            print(f"confirm: nothing changed. {e}")
+            return 1
+        print(f"confirm: you withdrew from {_label(got['row'])}:")
+        print(f"  the tracker: {got['was']} -> withdrawn")
+        if got["record"]:
+            print("  its record (outcome.md): marked withdrawn, with today's date in its notes")
+        for c in got["closed"]:
+            print(f"  {c.get('name') or c.get('contact_id')}: nothing owed now, no follow-up due")
+        if got["left"]:
+            print("  left as they were, not part of this process: " + ", ".join(
+                str(c.get("name") or c.get("contact_id")) for c in got["left"])
+                + " (add --contact <name> for anyone who was)")
+        print("Next: bring the page up to date: python3 tools/app.py view (the app skill, "
+              "step 5)")
+        return 0
     if a.new:
         if a.action != "applied":
             print("confirm: --new is for an application they made outside the app (applied)")

@@ -341,3 +341,14 @@ def test_the_prep_says_the_day_it_was_made_for_and_why_its_read_aloud_version_is
     assert "The round has changed since your read-aloud prep was made: its day moved from Tue 20 Oct to Mon 26 Oct." in text
     got = _go(run, tmp_path, [{"hash": ADDR, "read": "dialog.detail"}], PHONE, model=_with(_sample(), unfit), clock=CLOCK)
     assert "Your read-aloud prep is being checked again" in got["after"][0]["text"]
+
+    # A prep written by hand: it says plainly it has no read-aloud prep, and counts where it
+    # disagrees with the record, never naming a file (issue 369, item 10).
+    def hand(iv):
+        iv.pop("live", None)
+        iv["live_none"] = True
+        iv["prep_checks"] = ["the prep says Round 2 was held, and outcome.md has no such round done"]
+    got = _go(run, tmp_path, [{"hash": ADDR, "read": "dialog.detail"}], PHONE, model=_with(_sample(), hand), clock=CLOCK)
+    text = got["after"][0]["text"]
+    assert "This prep was written by hand, so there is no read-aloud prep for this round yet." in text, text[:600]
+    assert "disagree in one place" in text and "outcome.md" not in text

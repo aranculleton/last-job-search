@@ -231,6 +231,14 @@ _KIND_ALIASES = {
     "direct_message": "dm",
     "first_degree": "dm",
     "connected": "dm",
+    # Messages for awkward moments, held short (issue 371): the thank-you after an interview,
+    # and pulling out of a process or saying sorry.
+    "thank_you": "thank_you",
+    "thank-you": "thank_you",
+    "thanks": "thank_you",
+    "withdrawal": "withdrawal",
+    "withdraw": "withdrawal",
+    "apology": "withdrawal",
 }
 
 # The first message to a person, whichever channel carries it: held to the first-note rules
@@ -255,7 +263,99 @@ KIND_LIMITS = {
     "intro_connection": {"chars": schema.LIMITS["connection_note_chars"]},
     "message": {},
     "dm": {"chars": schema.LIMITS["message_chars"]},
+    # Held by their sentences and their apologies instead (short_message_findings).
+    "thank_you": {},
+    "withdrawal": {},
 }
+
+# A thank-you after an interview is two or three lines, and a withdrawal or an apology holds
+# one short apology at most, with no self-criticism and no detail (issue 371: drafts for these
+# were too long again and again). Counted in sentences of the body, the greeting, a subject
+# and the sign-off left out. The person's own length (`learned.py record ... --length
+# thank_you=<words>`) replaces the count, and `--overrides too_many_lines` (or
+# more_than_one_apology, self_criticism) lifts a check: their rules win.
+SHORT_SENTENCES = {"thank_you": 3, "withdrawal": 3}
+SHORT_SAID = {"thank_you": "a thank-you after an interview", "withdrawal": "a withdrawal or an apology"}
+_APOLOGY = re.compile(r"\b(?:sorry|apologi[sz](?:e|es|ed|ing)|apolog(?:y|ies)|regret(?:s|fully)?)\b",
+                      re.I)
+_SELF_CRITICISM = re.compile(
+    r"\b(?:my (?:own )?(?:fault|mistake)|i (?:messed|screwed|mucked) (?:it |things |this )?up|"
+    r"i should(?: not|n't)? have|i feel (?:terrible|awful|bad|embarrassed)|embarrass\w*|"
+    r"unprofessional of me|i dropped the ball|i let (?:you|the team|everyone) down|"
+    r"(?:i )?wast(?:ed|ing) your time|i (?:wasn't|was not) (?:good|ready|prepared|honest)|"
+    r"i (?:handled|managed) (?:it|this|that) (?:badly|poorly)|i(?:'m| am) (?:so )?ashamed)\b", re.I)
+_GREETING_LINE = re.compile(r"^\s*(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\b[^\n]{0,40}"
+                            r"[,!]?\s*$", re.I)
+_SIGN_OFF_LINE = re.compile(r"^\s*(?:best|best wishes|all the best|kind regards|regards|warm regards|"
+                            r"many thanks|thanks|thank you|thanks again|cheers|sincerely|"
+                            r"warmly)\b[^\n]{0,20}[,!.]?\s*$", re.I)
+
+
+def _body_sentences(text) -> list:
+    """The sentences of a message's body: its subject, greeting and sign-off (with the name
+    under it) left out."""
+    lines = [x for x in str(text or "").splitlines() if x.strip()]
+    if lines and re.match(r"(?i)\s*subject\s*:", lines[0]):
+        lines = lines[1:]
+    if lines and _GREETING_LINE.match(lines[0]):
+        lines = lines[1:]
+    for i in range(len(lines) - 1, max(len(lines) - 3, -1), -1):
+        if _SIGN_OFF_LINE.match(lines[i]):
+            lines = lines[:i]
+            break
+    body = " ".join(lines)
+    return [x for x in re.split(r"(?<=[.!?])\s+", body.strip()) if re.search(r"\w", x)]
+
+
+# A message pulling out of a process, by its words: checked as a withdrawal whatever kind it
+# was handed in as, so the cap holds however it was drafted.
+_WITHDRAWING = re.compile(
+    r"\bwithdraw(?:ing|n)?\b[^.\n]{0,60}?\b(?:application|candidacy|candidature|process|"
+    r"consideration)\b|\b(?:pull(?:ing)?|step(?:ping)?) (?:out|back|away) (?:of|from)\b"
+    r"[^.\n]{0,40}?\b(?:process|application|candidacy|role|running)\b", re.I)
+
+
+def is_withdrawal(text) -> bool:
+    """Does this draft pull the person out of a hiring process?"""
+    return bool(_WITHDRAWING.search(tone._visible(str(text or ""))))
+
+
+def short_message_findings(text, kind) -> list:
+    """What makes a thank-you or a withdrawal too long: more sentences than SHORT_SENTENCES
+    (or words than the person's own length for it), more than one apology, any
+    self-criticism. [] for any other kind."""
+    k = _KIND_ALIASES.get(str(kind or "").strip().lower(), str(kind or ""))
+    if k not in SHORT_SENTENCES:
+        return []
+    plain = tone._visible(str(text or ""))
+    out = []
+    try:
+        import learned
+        asked = learned.length(k)
+    except (ImportError, SystemExit, AttributeError):
+        asked = None
+    said = SHORT_SAID[k]
+    if asked:
+        words = len(" ".join(_body_sentences(plain)).split())
+        if words > asked:
+            out.append(tone.Violation("too_many_lines", f"{words} words, and you asked for {said} "
+                                                        f"to run to {asked}"))
+    else:
+        n = len(_body_sentences(plain))
+        most = SHORT_SENTENCES[k]
+        if n > most:
+            out.append(tone.Violation("too_many_lines", f"{n} sentences; {said} is {most} at "
+                                                        "most: say the one thing and stop"))
+    if k == "withdrawal":
+        sorry = [m.group(0) for m in _APOLOGY.finditer(plain)]
+        if len(sorry) > 1:
+            out.append(tone.Violation("more_than_one_apology",
+                                      f"{len(sorry)} apologies ({', '.join(sorry)}): one short "
+                                      "one at most"))
+        for m in _SELF_CRITICISM.finditer(plain):
+            out.append(tone.Violation("self_criticism", f"\"{m.group(0)}\": no blame on yourself "
+                                                        "and no detail, just the decision"))
+    return out
 
 
 
@@ -2793,7 +2893,7 @@ def validate(message, kind, name=None, seniority="peer", employers=(),
     # `live_thread` means. Without it a reply such as "That's great, thank you
     # Riley" fails on the one rule that is scoped to cold messages.
     out = list(tone.check(text, recipient_seniority=seniority, name=name,
-                          live_thread=(k in ("reply", "referral_ask")),
+                          live_thread=(k in ("reply", "referral_ask", "thank_you", "withdrawal")),
                           others=book_names(contact) if contact else ()))
     if k == "referral_ask" and contact and not engaged(contact):
         out.append(tone.Violation("referral_ask_too_soon", ASK_TOO_SOON.format(who=name or contact)))
@@ -2828,6 +2928,7 @@ def validate(message, kind, name=None, seniority="peer", employers=(),
         elif _GENERIC_SUBJECT.match(_SUBJECT_LINE.sub("", first)):
             out.append(tone.Violation("generic_subject", first.strip()))
     out += length_findings(sent_text, k, getattr(message, "shape", ""))
+    out += short_message_findings(sent_text, k)
     for word in lowered_names(text):
         out.append(tone.Violation("lowercase_name", word))
     # A check-in phrase tone already refuses as a banned phrase ("circle back") is
@@ -2839,7 +2940,7 @@ def validate(message, kind, name=None, seniority="peer", employers=(),
             out.append(tone.Violation("check_in", m.group(0)))
     # Praise to someone the sender is still a stranger to: "really interested me", "the kind
     # of work I'd like to do more of" (2026-10-20). Refused, with what to write instead.
-    if k not in ("reply", "referral_ask"):
+    if k not in ("reply", "referral_ask", "thank_you", "withdrawal"):
         for praise, _s in advice.flattery(text):
             out.append(tone.Violation("flattery", f"\"{praise}\": {advice.FLATTERY_FIX}"))
     if EMPLOYERS_FIRST == "refuse":

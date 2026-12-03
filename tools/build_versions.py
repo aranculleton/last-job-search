@@ -435,8 +435,10 @@ METHODS: dict[str, dict] = {
             (119, "2026-11-17", False, "the page's colours are redone in templates/app/palettes.py, which this method's templates pattern also reads; nothing a draft prints changes"),
             (120, "2026-11-25", False, "two long titles at one employer cut to the same folder name get a folder each, the earlier keeping its name (issue 369); nothing a draft prints changes"),
             (121, "2026-11-25", False, "RUNBOOK says a request bigger than a one-line question is read whole by the request-interpreter agent first and the reply checked by the result-checker agent before it is sent (issue 370); nothing made changes"),
+            (122, "2026-12-03", False, "a thank-you after an interview is checked as one (kind thank_you) and held to two or three lines, and a withdrawal email (kind withdrawal) to one short apology with no self-criticism; withdrawing is confirm.py withdraw, never a hand edit (issue 371)"),
+            (123, "2026-12-03", False, "RUNBOOK says a question is answered and nothing more is done, the next step offered in one line and done only when asked; the request-interpreter reads a question that way and the result-checker fails a reply that acted on one (issue 371); nothing made changes"),
         ),
-        "fingerprint": "e75e7db216a85790",
+        "fingerprint": "67d5ab8896b11a39",
     },
     "interview": {
         # Only a process with a round still to come is prepared again: a prep for a round
@@ -449,7 +451,7 @@ METHODS: dict[str, dict] = {
                "1, said in a plain line): that pack is done, so record the version once the "
                "others are rebuilt",
         "files": (".claude/commands/interview.md", "tools/interview_pack.py",
-                  "tools/interview_live.py", "tools/interview_round.py"),
+                  "tools/interview_live.py", "tools/interview_round.py", "tools/coach_chat.py"),
         "versions": (
             _first(),
             (2, "2026-10-15", False, "reads what the person has taught it (tools/learned.py) before drafting, flags the phrases they never want, their wording replaces the defaults, and every output is shown in the reply"),
@@ -517,8 +519,11 @@ METHODS: dict[str, dict] = {
             (63, "2026-11-25", True, "each round still to come is practised on the page: who you meet and what they dig into, a one-screen cheat sheet, your stories and every number from your profile, answer cards with follow-ups three deep on every technical question (the third about the method your profile records, or a FILL IN asking for it), marks that bring a card back after 1, 3, 7 or 14 days, and how ready you are; a round in person gains On the day (interview_pack.py logistics records the address and the rest); the next pack starts from the cards you were shaky on; issue 367"),
             (64, "2026-11-25", False, "a mock interview plays the named interviewer, asks one question at a time, digs at least three follow-ups deep on technical answers, gives no praise during it and ends with a short scorecard whose marks are kept for the next round's pack; timed spoken practice is 90 seconds an answer, with a pasted transcript checked for filler, hedging and overruns; a case round practises from a library of cases for the kind of employer (issue 367); nothing made before needs making again"),
             (65, "2026-11-25", True, "a live prep records the checks it passed and is checked again when they change, left off the page while it fails them; a round moved, with a new interviewer or length takes its old live prep off the page; outcome.md's resolved Status ends an interview the tracker kept live; a stock answer that works against the employer is never offered, its notice included; a stage ticked done, held or had keeps its day, who and length; a checklist note is never a stage and one round written twice is one; a cut sentence keeps its ellipsis; a level heading and years of experience are asked as an interviewer asks them; an ambiguous --role is refused; a zone word the app cannot place is refused when an interview is booked (issue 369)"),
+            (66, "2026-12-03", False, "a round's day and time are said only as upcoming.py when prints them from outcome.md, converted to the person's zone with the invite's beside it, never from memory (issue 371)"),
+            (67, "2026-12-03", False, "every interview chat works to the interview standard unasked (facts from the record, tailored to the round and its interviewers, every realistic question with three follow-ups, one parallel expert pass, on the page, gaps as FILL IN questions, cheap and fast); a coach for one booked round can be asked for on the page and is put away the day after the round; a round's Your part is filled from your profile (issue 371, issue 367); nothing made before needs making again"),
+            (68, "2026-12-03", True, "a pack a chat rewrote by hand over a build is kept whole, never merged into; an in-person case study is prepared as a case, not a take-home; a career-moves answer is never paired with a question about what was left out; the pay in a live prep is the range the employer stated or your own band; a prep written by hand is read against its record; a time with no zone for a round in another city is asked; the record is read in date order and settled notes retire; every method on the resume gets a follow-up; a debrief after every round; one command from an edited prep to the page"),
         ),
-        "fingerprint": "1ea5f8c59b425efb",
+        "fingerprint": "03e8b9b27f9d90e7",
     },
     "research": {
         "by": "upgrade", "priority": 3, "applies": "live_applications", "time": "~5 min each",
@@ -726,8 +731,9 @@ METHODS: dict[str, dict] = {
             (139, "2026-11-17", False, "a page build counts each employer's people waiting once, from the contact book's own rows there, and reads each person's place, the bar on their employer and the person's limits once, where the holds, To do and Contacts each asked again (issue 336); every answer is the same, so nothing made changes"),
             (140, "2026-11-17", False, "every load and save of the contact book and the message log reads the state at that moment (state.contacts_csv, threads_csv, tracker_csv), never where it was when the code first loaded, so a page built for a second state in one process shows that state's holds and a save lands in its book (issue 340); nothing a run makes changes"),
             (141, "2026-11-17", False, "each networking module (state, surface, schema, compose, tone and the rest) is one module whether a tool imports it by its own name or from network, where a page build kept five of them twice with two sets of caches and settings (issue 339); nothing a run makes changes"),
+            (142, "2026-12-03", False, "a thank-you (the page's Draft the thank-you) is held to two or three lines, and a message pulling out of a process to one short apology with no self-criticism or detail, unless the person's own length or rule says otherwise; withdrawing is confirm.py withdraw (issue 371)"),
         ),
-        "fingerprint": "c9f156030428723a",
+        "fingerprint": "c71792137ab2dd06",
     },
     "network-notes": {
         "by": "network", "priority": 2, "applies": "queued_notes", "time": "~10 min",
@@ -1007,8 +1013,9 @@ METHODS: dict[str, dict] = {
             (98, "2026-11-18", False, "the week's sweep of one-off tasks that have fired is marked done only by the tidy-up that did it, never when it is asked for, and a ring asks for it as a check-in does; nothing made before needs making again"),
             (99, "2026-11-18", False, "the daily tidy-up never puts away a chat of the person's own titled like a page chat (the page chat's names are matched exactly), keeps the brief's own chat while the brief is off, keeps an older page chat used well after its last save until that is saved or it has been quiet a day, judges again a chat recorded as put away whose archive never took, puts away the 3.x ops chat once no task of the search is bound to it, names the starter on the page by the last name a rename made, and never renames the computer's own chat from the cloud: that chat renames itself on the computer, once; nothing made before needs making again"),
             (100, "2026-12-03", False, "the words about scheduled tasks made from a chat on the computer follow Anthropic's page as it reads today (a local Desktop session); nothing made before needs making again"),
+            (101, "2026-12-03", False, "the daily tidy-up keeps a coach for one round until the day after that round, then puts it away like any other chat the app made (issue 371)"),
         ),
-        "fingerprint": "8adbdbe2ecd90a5d",
+        "fingerprint": "5a1b07753effa689",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
@@ -1259,8 +1266,11 @@ METHODS: dict[str, dict] = {
             (222, "2026-11-19", False, "the tour's To do step says Later puts a card off, and its Contacts step names each person's card, not the Messages view the redesign took away"),
             (223, "2026-11-25", True, "an interview's prep is a place of its own: Read your prep on an employer's or an interview's card, To do, Coming up and the Brief opens it full screen at its own address, the role and the round said under its day, on the one-screen summary with every likely question one tap away, each part in view under a bar that goes to it, follow-ups under their question at any depth; the cards no longer hold the prep (issue 365)"),
             (224, "2026-11-25", True, "an interview's round is the prep's own screen: how long to go, where and who, today's step, how ready you are and the next step, who you meet and what each may ask, the cheat sheet; in person the plan for the day with what is not known said so and Confirm the plan; flashcards with filters, a 90-second clock and marks that bring each card back in 1, 3, 7 or 14 days; the story grid, the numbers drill, cases with their steps and bars, where you sit on the project and the plan to the day (issue 367); a table in a prep reads as a table, stacked on a phone (issue 368); a prep says the day it was made for, and why its read-aloud version is held back (issue 369)"),
+            (225, "2026-12-03", False, "an interview booked on another zone's clock shows its time in the person's zone with the invite's beside it (their_clock) (issue 371)"),
+            (226, "2026-12-03", False, "a round still to come offers A coach for this round, asked and answered under the interview's card (issue 371)"),
+            (227, "2026-12-03", False, "an interview whose prep was written by hand says plainly it has no read-aloud prep, and counts where the prep disagrees with the record; a round in another city booked with no time zone shows its day alone"),
         ),
-        "fingerprint": "9e580ffbf0b45a58",
+        "fingerprint": "1d14912e386b5893",
     },
     "upskill": {
         "by": "upgrade", "priority": 4, "applies": "upskill_plans", "time": "~10 min",

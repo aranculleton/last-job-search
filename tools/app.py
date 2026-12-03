@@ -566,6 +566,24 @@ def live_behind_lines(model) -> list:
             out.append("The live prep for %s: %s." % (iv.get("company") or "", interview_live.MOVED % (
                 iv["live_moved"], iv.get("company") or "", iv.get("role") or "",
                 iv.get("next_stage") or "")))
+        if iv.get("zone_unsure"):
+            out.append("%s, %s: %s is booked with a time and no time zone, and it is held where "
+                       "the clock is %s's. Ask the person which zone the time is in, then book it "
+                       "again with `python3 tools/interview_pack.py book \"%s\" --role \"%s\" "
+                       "--stage \"%s\" --zone <zone>`; until then the page shows the day alone."
+                       % (iv.get("company") or "", iv.get("role") or "",
+                          iv.get("next_stage") or "the round", iv["zone_unsure"],
+                          iv.get("company") or "", iv.get("role") or "",
+                          iv.get("next_stage") or ""))
+        if iv.get("live_none"):
+            out.append("The prep for %s, %s was written by hand and has no live prep: build one "
+                       "from it with `python3 tools/interview_pack.py live \"%s\" --role \"%s\"` "
+                       "(the /interview command, Step 3b), or the page goes on saying it has none."
+                       % (iv.get("company") or "", iv.get("role") or "", iv.get("company") or "",
+                          iv.get("role") or ""))
+        for why in iv.get("prep_checks") or []:
+            out.append("The prep for %s, %s, against its record: %s." % (
+                iv.get("company") or "", iv.get("role") or "", why))
         if iv.get("live_unfit"):
             out.append("The live prep for %s: %s." % (iv.get("company") or "", interview_live.UNFIT % (
                 "its checks grew stricter since it was written", iv.get("company") or "",

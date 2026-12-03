@@ -493,6 +493,14 @@ _ONSITE = re.compile(r"\bon-?site\b", re.I)
 
 
 _PROBLEM_SOLVING = re.compile(r"\bproblem[- ]solving\b", re.I)
+# A round held in the room, or worked live in front of them.
+_IN_ROOM = re.compile(r"\bin[- ]person\b|\bon-?site\b|\bin the (?:room|office)\b|"
+                      r"\bat (?:the|their) office\b|\bface[- ]to[- ]face\b|\bwhiteboard\b|"
+                      r"\blive case\b|\bcase stud(?:y|ies) (?:in|on) the (?:day|room)\b", re.I)
+# Work done beforehand and brought to the round.
+_SENT_AHEAD = re.compile(r"take[- ]?home|present(?:ation|ing)? (?:back|your)|\bpresent\w*\b|"
+                         r"\bin advance\b|\bbeforehand\b|\bahead of\b|\bsent (?:to you|ahead)\b|"
+                         r"\bprepare[ds]?\b", re.I)
 
 
 def pieces(said, consulting=False) -> list:
@@ -504,6 +512,16 @@ def pieces(said, consulting=False) -> list:
                 if not (consulting and name == "technical" and _PROBLEM_SOLVING.fullmatch(m.group(0)))]
         if hits:
             found.append((hits[0].start(), name))
+    # A case study worked in the room is a case, never a take-home presented back: nothing
+    # was sent ahead to prepare (a report from a copy: an in-person case study and
+    # behavioural round was shaped as a presentation of work done at home).
+    at = dict((n, a) for a, n in found)
+    if "presenting" in at and _IN_ROOM.search(said or "") and not _SENT_AHEAD.search(said or ""):
+        del at["presenting"]
+        if "case" not in at:
+            m = re.search(r"case stud", said, re.I)
+            at["case"] = m.start() if m else len(said)
+        found = [(a, n) for n, a in at.items()]
     if consulting and "case" not in [n for _a, n in found]:
         m = _PROBLEM_SOLVING.search(said or "")
         # A problem-solving test is taken alone, never a case.
@@ -927,6 +945,17 @@ def employer_terms(ctx) -> dict:
     return out
 
 
+# The follow-up every method on the resume gets (issue 369, item 12).
+RESUME_FOLLOW = "Your resume says %s: how does it work, and why did you choose it?"
+# The parts that ask about the work, where a follow-up on a method fits.
+_WORK_PARTS = ("technical", "experience", "probes", "presenting", "personal", "case",
+               "behaviour")
+
+
+def by_id_kind(parts, pid) -> str:
+    return next((p["kind"] for p in parts if p["id"] == pid), "")
+
+
 def build(ctx) -> dict:
     """The live prep as the records make it, before Claude writes the words: the shape and its
     parts, each question placed with who asks it and the story it comes from, the stories, the
@@ -1018,6 +1047,21 @@ def build(ctx) -> dict:
              "follow": []}
         questions.append(q)
         part["questions"].append(q["id"])
+    # Every model and method the resume names gets a follow-up asking how it works and why it
+    # was chosen, under the question its answer comes from, or the first about the work: an
+    # interviewer holds the paper and may push on any of it (issue 369, item 12).
+    on_paper = P.resume_methods(ctx)
+    for method in on_paper:
+        if any(re.search(r"(?<!\w)%s(?!\w)" % re.escape(method), " ".join(
+                [q["q"]] + [_t(f.get("q")) for f in q["follow"]]), re.I) for q in questions):
+            continue
+        fit = [q for q in questions if re.search(r"(?<!\w)%s(?!\w)" % re.escape(method),
+                                                 " ".join(q.get("from") or []), re.I)]
+        work = [q for q in questions if by_id_kind(parts, q["part"]) in _WORK_PARTS]
+        host = (fit or work or [None])[0]
+        if host is not None:
+            host["follow"].append({"who": host["who"], "q": RESUME_FOLLOW % method, "also": [],
+                                   "simple": "", "detailed": "", "follow": []})
     # The known questions, each placed as a question of its own, or on the one it already is.
     known = []
     for i, k in enumerate(known_questions(ctx)):
@@ -1043,7 +1087,7 @@ def build(ctx) -> dict:
            "shape": shape, "shape_name": name, "assumed": assumed, "minutes": total,
            "wpm": wpm(), "lead": lead(), "room": list(room), "parts": parts, "questions": questions,
            "stories": stories, "ask": asks, "terms": employer_terms(ctx), "known": known,
-           "private": private_notes(ctx)}
+           "private": private_notes(ctx), "resume_methods": on_paper}
     return finish(doc)
 
 
@@ -2114,6 +2158,17 @@ def problems(doc, ctx=None) -> list:
     """[(where, what to fix)] for a live prep not yet fit to show, in plain words. Empty when
     it is ready. Drafts the person asked for are not problems: `drafts` lists them."""
     out = []
+    # Every model and method on the resume they hold is asked about somewhere (issue 369).
+    for method in doc.get("resume_methods") or []:
+        rx = re.compile(r"(?<!\w)%s(?!\w)" % re.escape(_t(method)), re.I)
+        asked = [_t(q.get("q")) for q in doc.get("questions") or []]
+        asked += [_t(f.get("q")) for q in doc.get("questions") or [] for f, _d, _w in _nodes(q)]
+        asked += [_t(f.get("q")) for p in doc.get("parts") or [] for f in p.get("follow") or []
+                  if isinstance(f, dict)]
+        if not any(rx.search(a) for a in asked):
+            out.append(("the resume", "it names %s, and nothing here asks about it: add a "
+                                      "follow-up that asks how it works and why you chose it, "
+                                      "with its answer" % method))
     terms = doc.get("terms") or {}
     company = _t(doc.get("company"))
     qids = {q["id"] for q in doc.get("questions") or []}
@@ -2373,6 +2428,24 @@ def grounding(doc, ctx=None) -> list:
         extra.append(" ".join((s.get("star") or {}).values()))
     allowed.add_text("\n".join(extra), nouns=False)
     out = []
+    # Pay is said from the records alone: the form, the target band and the range the
+    # employer stated. A range anywhere else in the prep was made up (a report from a copy).
+    pay_ok = P.pay_figures(ctx) if ctx and "folder" in ctx else set()
+    if pay_ok:
+        priv = doc.get("private") or {}
+        notes = [("your private notes", _t(priv.get("pay")), True)]
+        notes += [("your private notes", _t(x), False) for k in ("figures", "confirm")
+                  for x in priv.get(k) or []]
+        notes += [(where, text, True) for where, text, draft, question in spoken(doc)
+                  if not draft and re.search(P._PAY_Q, question or "", re.I)]
+        for where, text, about_pay in notes:
+            if not about_pay and not re.search(P._PAY_Q + r"|\brange\b|\bband\b", text, re.I):
+                continue
+            odd = [x for x in P._figures(text) if x not in pay_ok]
+            if odd:
+                out.append((where, "\"%s\" is a pay figure no record holds: say the range they "
+                                   "stated or your own band, never another"
+                            % "{:,}".format(odd[0])))
     for where, text, draft, question in spoken(doc):
         if draft:
             continue

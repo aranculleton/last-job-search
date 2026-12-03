@@ -83,6 +83,11 @@ job); each is read once, whole:
 
 ## Rules that hold everywhere
 
+- **An interview's day and time are read from the record, never remembered or worked out.**
+  Before saying when any round is, run `python3 tools/upcoming.py when "<Company>" [--stage
+  "<round>"]` and say the day and time it prints: the person's own zone, and the invite's
+  beside it where that differs. Never convert a time zone by hand (a chat did, and was 30
+  minutes out, issue 371). Where it prints no time, the time is not known: ask, never guess.
 - **This chat does whatever the page asks, here.** Everything the app's commands do is
   its to do: a draft rewritten (`reply.py finish`, which loads no skill), a rule changed or a
   reaction kept (`learned.py record`), a record corrected (`network/state.py`,

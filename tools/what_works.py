@@ -681,6 +681,11 @@ def outcome_stages(text: str, today: str = "") -> list[dict]:
     for line in body.splitlines():
         hit = _STAGE_LINE.match(line)
         if not hit:
+            # The round's format, kept under its line ("  - Format: in person, in Chicago"):
+            # where it names another city, a time with no zone is that city's (issue 369).
+            sub = _FORMAT_SUB.match(line)
+            if sub and out:
+                out[-1]["format"] = " ".join(sub.group(1).split())
             continue
         text_ = hit.group(2)
         when = _STAGE_WHEN.search(text_)
@@ -697,7 +702,7 @@ def outcome_stages(text: str, today: str = "") -> list[dict]:
                         "done": hit.group(1).lower() == "x", "date": "", "scheduled": True,
                         "kind": "", "minutes": 0,
                         "with": " ".join((offer.group("with") or "").split()), "time": "",
-                        "zone": "", "place": "", "tentative": False,
+                        "zone": "", "place": "", "tentative": False, "format": "",
                         "offered": re.findall(r"\d{4}-\d{2}-\d{2}", offer.group("days")),
                         "reply_by": offer.group("reply") or ""})
             continue
@@ -714,8 +719,49 @@ def outcome_stages(text: str, today: str = "") -> list[dict]:
                     "zone": (when.group("zone") or "") if when else "",
                     "place": " ".join((when.group("place") or "").split()) if when else "",
                     # Asked for, and not confirmed by them yet (2026-11-05): "not confirmed yet".
-                    "tentative": bool(when and when.group("tentative"))})
+                    "tentative": bool(when and when.group("tentative")), "format": ""})
     return _one_line_a_round(out) or _heading_stages(whole, today or dt.date.today().isoformat())
+
+
+_FORMAT_SUB = re.compile(r"^\s+[-*]\s*Format:\s*(.+?)\s*$", re.I)
+
+
+def away_zone(words, home=None) -> str:
+    """The time zone a round's own words place it in ("in person at their Chicago office"),
+    where that zone keeps another clock than the person's own; else "". `home` defaults to
+    the person's zone."""
+    import person
+    if home is None:
+        try:
+            home = person.home_zone_named(person.directory()) or ""
+        except person.NoProfile:
+            home = ""
+    words = " ".join(str(words or "").split())
+    if not words or not home:
+        return ""
+    there = person.zone_in(words, home)
+    if not there or there == home:
+        return ""
+    try:
+        import zoneinfo
+        now = dt.datetime.now(dt.timezone.utc)
+        if now.astimezone(zoneinfo.ZoneInfo(there)).utcoffset() == \
+                now.astimezone(zoneinfo.ZoneInfo(home)).utcoffset():
+            return ""
+    except Exception:  # noqa: BLE001  no zone data here: the names differ, so it may differ
+        pass
+    return there
+
+
+def zone_unsure(stage, home=None, format_="") -> str:
+    """For a round booked with a time and no zone whose own words (its name, its place, its
+    format) name a city on another clock: that city's zone, which the time may well be in;
+    else "". Read in the person's own zone it was five hours out (issue 369, item 11): a
+    reader shows the day alone and asks, never guesses."""
+    if not stage or not str(stage.get("time") or "").strip() or str(stage.get("zone") or "").strip():
+        return ""
+    return away_zone(" ".join(str(x or "") for x in (stage.get("label"), stage.get("place"),
+                                                     stage.get("format"), format_)), home)
 
 
 # The words a stage's name uses for a round of a hiring process (outcome_stages): a box with

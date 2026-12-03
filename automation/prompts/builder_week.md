@@ -22,6 +22,10 @@ builder."
 
 ## 1. Anything to do?
 
+First, file what the maintainer's copy held: `python3 tools/app_bug.py collect <the
+maintainer's copy>` (the copy pulled first, `git -C <copy> pull -q`). Chats in the copy never
+file anything themselves; they hold what they meet in `handoff/app_bugs/`, and this files it.
+
 **One call**: GitHub's list_issues (owner aranculleton, repo last-job-search, state OPEN). The
 work is every issue there, whoever opened it, except one labelled `needs-maintainer` (waiting
 for the maintainer, who takes that label off once they have answered), `fixed-unreleased`
