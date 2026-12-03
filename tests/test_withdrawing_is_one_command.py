@@ -60,7 +60,7 @@ def _run(root, *args):
     env.pop("CLAUDE_CODE_REMOTE", None)
     return subprocess.run([sys.executable, os.path.join(ROOT, "tools", "confirm.py"),
                            "withdraw", *args, "--today", TODAY], env=env,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def _rows(root, name):

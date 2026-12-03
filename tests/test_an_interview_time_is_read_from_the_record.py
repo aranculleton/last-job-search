@@ -55,7 +55,7 @@ def _env(root):
 def test_the_command_prints_the_round_in_the_persons_zone_and_the_invites(state):
     got = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "upcoming.py"), "when",
                           "Thornbury", "--today", "2026-10-25"], env=_env(state),
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert got.returncode == 0, got.stdout + got.stderr
     line = got.stdout.strip()
     assert "Panel interview" in line
@@ -68,10 +68,10 @@ def test_a_round_with_no_time_says_to_ask_and_none_on_record_says_so(tmp_path):
     root = app_state.small(str(tmp_path / "s"))
     cmd = [sys.executable, os.path.join(ROOT, "tools", "upcoming.py"), "when"]
     got = subprocess.run(cmd + ["Thornbury", "--today", "2026-10-25"], env=_env(root),
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert "no time on record yet. Ask, never guess it" in got.stdout
     none = subprocess.run(cmd + ["Nobody Such", "--today", "2026-10-25"], env=_env(root),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert none.returncode == 1 and "never from memory" in none.stdout
 
 
@@ -125,7 +125,7 @@ out.push(ivWhen({when: "2026-11-03T14:00:00Z", their_clock: "09:00 Toronto time"
 out.push(ivWhen({when: "2026-11-03T14:00:00Z"}));
 console.log(JSON.stringify(out));
 """ % m.group(0)
-    got = subprocess.run([NODE, "-e", script], capture_output=True, text=True, check=True)
+    got = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     assert json.loads(got.stdout) == [
         "Tue 3 Nov, 14:00 London time (09:00 Toronto time)",
         "Tue 3 Nov, 14:00 London time (09:00 Toronto time, 06:00 here)",
@@ -134,7 +134,8 @@ console.log(JSON.stringify(out));
 
 def test_chats_are_told_to_read_the_time_with_the_command():
     for rel in (os.path.join(".claude", "commands", "interview.md"),
-                os.path.join(".claude", "skills", "app", "SKILL.md"),
+                # Not SKILL.md: the listener's card has no room (the ring budget), and a time
+                # is said to the person only where chat.md is read.
                 os.path.join(".claude", "skills", "app", "chat.md")):
         with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
             assert "python3 tools/upcoming.py when" in fh.read(), rel

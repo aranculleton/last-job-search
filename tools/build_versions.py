@@ -523,7 +523,7 @@ METHODS: dict[str, dict] = {
             (67, "2026-12-03", False, "every interview chat works to the interview standard unasked (facts from the record, tailored to the round and its interviewers, every realistic question with three follow-ups, one parallel expert pass, on the page, gaps as FILL IN questions, cheap and fast); a coach for one booked round can be asked for on the page and is put away the day after the round; a round's Your part is filled from your profile (issue 371, issue 367); nothing made before needs making again"),
             (68, "2026-12-03", True, "a pack a chat rewrote by hand over a build is kept whole, never merged into; an in-person case study is prepared as a case, not a take-home; a career-moves answer is never paired with a question about what was left out; the pay in a live prep is the range the employer stated or your own band; a prep written by hand is read against its record; a time with no zone for a round in another city is asked; the record is read in date order and settled notes retire; every method on the resume gets a follow-up; a debrief after every round; one command from an edited prep to the page"),
         ),
-        "fingerprint": "580877a9a96f200e",
+        "fingerprint": "8c572f0b594ff191",
     },
     "research": {
         "by": "upgrade", "priority": 3, "applies": "live_applications", "time": "~5 min each",

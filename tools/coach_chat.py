@@ -132,7 +132,8 @@ def live_chats(rows=None, today=None) -> dict:
 def prompt(company, role, stage, day, folder, parent) -> str:
     """What the coach chat is told: one round, the interview standard, its files, and when
     it is put away."""
-    rel = os.path.relpath(folder) if os.path.isabs(folder) else folder
+    import local_path
+    rel = local_path.rel(folder) if os.path.isabs(folder) else folder
     files = ", ".join(f"{rel}/{f}" for f in PREP_FILES)
     return "\n".join([
         f"Coach the person for one interview round: {company}, {role}, {stage}, on {day}. "
@@ -168,7 +169,7 @@ def call(row, stage: dict, folder: str, parent: str) -> dict:
 def record(folder, chat, stage: dict, today: dt.date) -> str:
     path = os.path.join(folder, COACH_FILE)
     os.makedirs(folder, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"chat": chat, "stage": stage.get("label") or "", "date": stage.get("date") or "",
                    "started": today.isoformat()}, fh, indent=1)
         fh.write("\n")

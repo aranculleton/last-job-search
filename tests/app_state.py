@@ -128,7 +128,7 @@ def small(state: str) -> str:
            "- [x] Phone screen (2026-10-15, with the recruiter)\n"
            "- [ ] Panel interview (scheduled 2026-10-28, with the head of risk)\n")
     _write(os.path.join(thornbury, "interview_prep.md"),
-           "# Interview prep\n\n<!-- stages: Panel interview -->\n\n"
+           "# Interview prep: Risk Analyst at Thornbury Bank\n\n<!-- stages: Panel interview -->\n\n"
            "- **Q.** Tell me about a forecast you built (screen; source: posting)\n"
            "- **Q.** How do you check your data (screen; source: posting)\n")
 

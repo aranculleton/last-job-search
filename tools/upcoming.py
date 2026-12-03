@@ -43,6 +43,7 @@ for _p in (os.path.join(_HERE, "network"), _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import local_path  # noqa: E402
 import person  # noqa: E402
 
 KINDS = ("interview", "test", "call", "deadline", "event")
@@ -707,8 +708,8 @@ def round_times(ctx, employer: str, role: str = "", stage: str = "",
                         "label": label(x.get("label")) or "Interview", "date": x["date"],
                         "time": clock, "zone": str(x.get("zone") or ""), "mine": mine,
                         "theirs": theirs, "done": bool(x.get("done")),
-                        "record": os.path.relpath(os.path.join(folder, "outcome.md"),
-                                                  person.state())})
+                        "record": local_path.rel(os.path.join(folder, "outcome.md"),
+                                                 person.state())})
     out.sort(key=lambda r: (r["date"], r["time"]))
     return out
 
