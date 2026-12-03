@@ -530,9 +530,9 @@ HELD_DAYS = 21   # the builder collects twice a day; a held file older than this
 
 def prune(now: float | None = None) -> list[str]:
     """Take out held issues older than HELD_DAYS: the builder filed them long since, and its
-    own look for the key would otherwise meet a closed one it no longer lists."""
-    import time
-    now = time.time() if now is None else now
+    own look for the key would otherwise meet a closed one it no longer lists. Aged on the
+    files' own clock (file_clock), never the machine's."""
+    import file_clock
     gone = []
     try:
         names = os.listdir(_held_dir())
@@ -541,7 +541,7 @@ def prune(now: float | None = None) -> list[str]:
     for n in names:
         path = os.path.join(_held_dir(), n)
         try:
-            if n.endswith(".json") and now - os.path.getmtime(path) > HELD_DAYS * 86400:
+            if n.endswith(".json") and file_clock.age(path, now) > HELD_DAYS * 86400:
                 os.remove(path)
                 gone.append(n[:-5])
         except OSError:

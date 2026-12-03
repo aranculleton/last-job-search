@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import time
 
 import pytest
 
@@ -106,9 +105,11 @@ def test_a_held_bug_leaves_the_copy_once_the_builder_has_long_since_filed_it(cop
     old, new = d / "aaaaaa1111.json", d / "bbbbbb2222.json"
     for p in (old, new):
         p.write_text("{}", encoding="utf-8")
-    past = time.time() - (app_bug.HELD_DAYS + 1) * 86400
+    # On the files' own clock: a machine whose clock runs ahead takes out nothing new.
+    written = os.path.getmtime(new)
+    past = written - (app_bug.HELD_DAYS + 1) * 86400
     os.utime(old, (past, past))
-    assert app_bug.prune() == ["aaaaaa1111"]
+    assert app_bug.prune(now=written + 60) == ["aaaaaa1111"]
     assert not old.exists() and new.exists()
 
 
