@@ -54,8 +54,7 @@ without asking each time, its safety checks still on:
 <!-- checked 2026-12-03; https://code.claude.com/docs/en/permission-modes -->
 To let Claude carry on while you're away:
 1. In your job search chat, open the mode menu in the row under the message box (in the
-   Claude app on a phone: the + in the message box, then Permission, or More and then
-   Permission).
+   Claude app on a phone: the + in the message box, then Permission).
 2. Choose Auto. If it is greyed out or missing, this chat's model or your organization does
    not allow it: Claude then asks before some steps, so answer when it does.
 
