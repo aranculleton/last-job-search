@@ -143,7 +143,7 @@ def prompt(company, role, stage, day, folder, parent) -> str:
         f"unasked. Then work as {PROMPT_FILE} says, for this round only.",
         f"3. The round's files, read before you say anything about it: {files} (those that "
         "exist), and the page's prep for this round.",
-        f"4. Once the round has passed and its debrief is recorded (/outcome), you are done: "
+        "4. Once the round has passed and its debrief is recorded (/outcome), you are done: "
         "the daily tidy-up puts this chat away the day after the round.",
     ])
 
