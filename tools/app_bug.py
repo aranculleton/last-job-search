@@ -813,7 +813,7 @@ def copy_tokens(copy_dir: str, build=None) -> str:
     cache = _gate_cache()
     tokens, stamp = os.path.join(cache, "tokens"), os.path.join(cache, "tokens.head")
     head = subprocess.run(["git", "-C", copy_dir, "rev-parse", "HEAD"], capture_output=True,
-                          text=True).stdout.strip() or "none"
+                          text=True, encoding="utf-8", errors="replace").stdout.strip() or "none"
     try:
         with open(stamp, encoding="utf-8") as fh:
             same = fh.read().strip() == head
@@ -827,7 +827,8 @@ def copy_tokens(copy_dir: str, build=None) -> str:
         cwd=src, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900))
     with tempfile.TemporaryDirectory(prefix="ljs-app-bug-") as d:
         url = subprocess.run(["git", "-C", copy_dir, "remote", "get-url", "origin"],
-                             capture_output=True, text=True).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace").stdout.strip()
         src = os.path.join(d, "copy")
         cloned = bool(url) and subprocess.run(["git", "clone", "-q", url, src],
                                               capture_output=True).returncode == 0
