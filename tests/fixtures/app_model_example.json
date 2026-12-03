@@ -1,19 +1,19 @@
 {
  "model": 1,
  "made_at": "2026-10-25T18:00:00Z",
- "rev": "4ad255f04abb",
+ "rev": "54c1627e9c58",
  "app": {
-  "version": "4.17.0",
+  "version": "4.19.0",
   "url": null,
   "update_waiting": null,
   "news": [
-   "Every employer has a card of its own.",
-   "Each of your own job sites gets the time its jobs have earned.",
-   "One strong reason to want a job is no longer outweighed by many small ones. (set up for you)"
+   "Withdrawing from a process is one step.",
+   "An interview's time shows on both clocks.",
+   "A coach for one interview round."
   ],
   "privacy": "Only you can open this page unless you share it. It holds first names, employers, your drafts and your setup answers, so keep it unshared.",
   "repo": "https://github.com/aranculleton/last-job-search",
-  "page": 224,
+  "page": 227,
   "not_saved": 0,
   "app_bugs": []
  },
@@ -77,7 +77,7 @@
  ],
  "jobs": {
   "round": "r9",
-  "made_at": "2026-11-25T17:35:34Z",
+  "made_at": "2026-12-03T12:38:04Z",
   "met": false,
   "summary": "3 roles from the last search to look at, 1 of them scoring 75 or more. 3 left out, each with its reason.",
   "rows": [
@@ -1013,7 +1013,7 @@
    "when": "2026-10-28",
    "prep": {
     "path": "documents/applications/thornbury_bank_risk_analyst_thornbury/interview_prep.md",
-    "updated": "2026-11-25T17:35:34Z"
+    "updated": "2026-12-03T12:38:04Z"
    },
    "questions": 2,
    "all_day": true,
@@ -1507,7 +1507,41 @@
       "focus": "The interview: read your cheat sheet once, then go"
      }
     ],
-    "project": null
+    "project": {
+     "intro": "How a model at a bank or a financial firm usually runs, step by step. Those marked You lead are steps your own experience shows you doing: if they ask what you would actually do, walk along it from there.",
+     "steps": [
+      {
+       "name": "Frame it",
+       "what": "Set the business or risk question and who decides on it",
+       "you": false,
+       "from": null
+      },
+      {
+       "name": "Data and controls",
+       "what": "Source the data, with the checks a regulated firm needs",
+       "you": true,
+       "from": "Senior Operations Analyst at Brindle & Hart Logistics"
+      },
+      {
+       "name": "Build the model",
+       "what": "Build and test the model or the analysis",
+       "you": true,
+       "from": "Senior Operations Analyst at Brindle & Hart Logistics"
+      },
+      {
+       "name": "Validate and sign off",
+       "what": "Independent checks, governance and sign-off",
+       "you": false,
+       "from": null
+      },
+      {
+       "name": "Run and monitor",
+       "what": "Put it into production and watch it over time",
+       "you": true,
+       "from": "Supply Chain Data Analyst at Oakmere Foods"
+      }
+     ]
+    }
    },
    "sent_files": [
     {
@@ -1986,40 +2020,40 @@
   ]
  },
  "updates": {
-  "version": "4.17.0",
-  "newest": "4.17.0",
+  "version": "4.19.0",
+  "newest": "4.19.0",
   "mode": "auto",
   "waiting": null,
   "changed": [
    {
-    "version": "4.17.0",
-    "date": "2026-11-19",
+    "version": "4.19.0",
+    "date": "2026-12-03",
     "lines": [
-     "Every employer has a card of its own.",
-     "Each of your own job sites gets the time its jobs have earned.",
-     "One strong reason to want a job is no longer outweighed by many small ones. (set up for you)",
-     "What you want from a search is kept in one record, in your own words. (set up for you)",
-     "Where you search, your pay floor, and the signs of work-life balance and kinds of role you weigh are kept in the same record, in your words. (set up for you)",
-     "Employers nobody has judged are judged inside the search, before you see the list."
+     "Withdrawing from a process is one step.",
+     "An interview's time shows on both clocks.",
+     "A coach for one interview round.",
+     "Your part on the project now shows on a round's screen.",
+     "A short debrief after every interview round.",
+     "A change to your interview prep reaches your page in one step."
     ]
    },
    {
-    "version": "4.16.1",
-    "date": "2026-11-12",
+    "version": "4.18.0",
+    "date": "2026-11-25",
     "lines": [
-     "Interview preps are easier to use during the call.",
-     "Interview preps read the way you would really say them.",
-     "The chats Claude makes are explained.",
-     "LinkedIn work on your computer no longer asks you to tap Allow each time.",
-     "A read of your page just made is never called months old.",
-     "The morning brief gives an interview's time in your own time."
+     "Your interview has a screen of its own that gets you ready.",
+     "An interview in person comes with a plan for the day.",
+     "Practise with flashcards.",
+     "Your stories against the questions they answer.",
+     "A numbers card with a drill.",
+     "Cases to work through out loud, where you sit on the project, and a plan to the day."
     ]
    }
   ],
   "done": [],
   "pending": [],
   "changelog": "https://github.com/aranculleton/last-job-search/blob/master/CHANGELOG.md",
-  "since": true
+  "since": false
  },
  "applications": [
   {

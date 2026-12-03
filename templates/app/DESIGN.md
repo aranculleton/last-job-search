@@ -348,7 +348,9 @@ next?" in its first lines, and nothing asks for a decision a default could make.
   then how long to go in large type ("Tomorrow", "3 days to go"), where and who, today's step of
   the plan ("Today: ..."), how ready they are as one plain sentence ("You're about halfway
   ready (55 out of 100).") over its one next step and a quiet line of what was done, then
-  Practise, its one filled button, with Practise with Claude beside it. The one-screen summary
+  Practise, its one filled button, with Practise with Claude beside it; a round still to come
+  with its day booked also offers A coach for this round, quiet, which asks Claude under the
+  interview's own card and is answered there (issue 371). The one-screen summary
   leads with who they meet (each with what is known of them and what they are likely to ask
   about), the format and the cheat sheet, then Before you go in and the likely questions as
   before. The parts, a chip each and only where the round has something: On the day (in person
@@ -384,7 +386,9 @@ next?" in its first lines, and nothing asks for a decision a default could make.
   round's day now; where the read-aloud prep is held back, one plain line says why: the round
   changed since it was made (`live_moved`, what changed, its days in words) or it is being
   checked again (`live_unfit`), and this is the prep until Claude makes it again (issue 369).
-  (round screen test)
+  A prep written by hand with no read-aloud prep says so in one plain line (`live_none`), and
+  one more line counts where it disagrees with the interview's record (`prep_checks`), never
+  quoting the record's file names (issue 369). (round screen test)
 - A table in a prep is a table wherever a prep is drawn, read from the prep's own Markdown or
   from the lines of a part the engine read, never its raw "|---|" lines; under 600px each row
   is stacked, every cell under its column's name and an empty cell left out (issue 368).

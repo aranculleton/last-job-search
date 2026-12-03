@@ -34,6 +34,11 @@ first line of your answer: the reading cannot be whole without the rest.
 - Read for intent, not the literal words. Ask what the person is trying to get to, and name
   that as the requirement; the words they used are the evidence for it.
 - Nothing they said is dropped because it was said in passing, in a long message, or early on.
+- **A question asks for an answer, not for work.** "Why did...", "should I...", "what
+  happens if..." is one requirement: answer it, with nothing changed; its done line is the
+  answer itself. An action the answer points to is listed as "offer only, not done". A request
+  put as a question ("can you draft the reply?") is a request; where a message could be
+  either, read it as a question.
 
 ## Assumptions
 

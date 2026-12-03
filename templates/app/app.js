@@ -971,6 +971,19 @@
     if (t === null) return "";
     return fmtDay(s) + ", " + clockWords(t);
   }
+  // An interview's day and time: in the person's own zone, and where the invite gave it on
+  // another clock, that one beside it as the engine read it from the record ("Thu 10 Dec, 14:00
+  // London time (09:00 Toronto time)"), so nobody works it out by hand (issue 371).
+  function ivWhen(iv) {
+    iv = obj(iv);
+    const theirs = txt(iv.their_clock);
+    if (!theirs || !txt(iv.when) || isDateOnly(iv.when)) return fmtWhen(iv.when);
+    const t = tms(iv.when);
+    if (t === null) return fmtWhen(iv.when);
+    const p = clockParts(t);
+    const main = p.here ? p.main : p.main + " " + city(zone()) + " time";
+    return fmtDay(iv.when) + ", " + main + " (" + [theirs, p.here ? p.here + " here" : ""].filter(Boolean).join(", ") + ")";
+  }
   // A change made today says when ("today at 21:58"), an older one its day: "Wed 11 Nov" on the
   // day it was made did not say which rewrite was the latest (the maintainer, 2026-11-11: "if
   // its the same day can we have the time ... like the time it was rewritten").
@@ -4854,7 +4867,7 @@
       h("p", {class: "card-title", id: hid}, ctx.where === "todo" ? h("a", {href: "#interviews/" + iv.id, class: "title-link", "data-k": "open:interviews:" + iv.id, title: "Open in Coming up",
         onclick: (e) => { e.preventDefault(); go("interviews", {focus: false, item: iv.id}); }}, stageName(iv) + " with ", h("bdi", {}, txt(iv.company)))
         : [stageName(iv) + " with ", h("bdi", {}, txt(iv.company))]),
-      h("p", {class: "meta"}, withPen([fmtWhen(iv.when), has ? "Prep ready" : "No prep yet"].filter(Boolean).join(" · "), acts.pen)),
+      h("p", {class: "meta"}, withPen([ivWhen(iv), has ? "Prep ready" : "No prep yet"].filter(Boolean).join(" · "), acts.pen)),
       acts.tweak,
       ivDrillLine(iv),
       list.length ? alertLine(list[0], {where: "soon", section: "todo", item: iv.id, bare: true}) : null,
@@ -6652,7 +6665,7 @@
         act || (obj(iv.prep).updated ? btn("Read your prep", () => readPrep(iv), {kind: "primary", small: true, key: "bp-prep:" + iv.id})
           : btn("Prepare me", () => askPrep(iv), {kind: "primary", small: true, key: "bp-askprep:" + iv.id, wakes: "prep"})));
     };
-    const ivWhen = (iv) => fmtDay(dayOf(iv.when)) + (timeOf(iv.when) ? ", " + timeOf(iv.when) : "") + " · " + lc1(relWhen(iv.when));
+    const heroWhen = (iv) => (txt(obj(iv).their_clock) && timeOf(iv.when) ? ivWhen(iv) : fmtDay(dayOf(iv.when)) + (timeOf(iv.when) ? ", " + timeOf(iv.when) : "")) + " · " + lc1(relWhen(iv.when));
 
     // Today and Next are To do's own list in its own order (todoQueue): Today its first card,
     // with that card's own button, and Next the three after it, each in the card's own words
@@ -6711,7 +6724,7 @@
     } else if (first) {
       const face = faceOf(first);
       heroCounts = counted(first);
-      if (face.iv) hero = ivHero(face.iv, ivWhen(face.iv), face.node ? queueAct(face, "bp-first") : null);
+      if (face.iv) hero = ivHero(face.iv, heroWhen(face.iv), face.node ? queueAct(face, "bp-first") : null);
       else {
         const d = first.d || null;
         const who = d ? whoOf(dueContact(d)) : null;
@@ -10540,7 +10553,7 @@
         // The bin is on what is still live: one that ended has nothing left to end.
         h("span", {class: "top-end"}, phoneNow() && !offer ? null : ivPill(iv), acts.bin)),
       ((when) => (offer ? null : phoneNow() && ivPill(iv) ? h("div", {class: "iv-when-line"}, ivPill(iv), when) : when))(h("p", {class: "when"}, offered.length ? "They offer " + daysWords(offered) + (txt(iv.reply_by) ? " · tell them by " + fmtDay(iv.reply_by) : "")
-        : [(gone ? goneDay : fmtWhen(iv.when)) || "No day yet", formatWord(iv.format)].filter(Boolean).join(" \u00b7\u00a0"))),
+        : [(gone ? goneDay : ivWhen(iv)) || "No day yet", formatWord(iv.format)].filter(Boolean).join(" \u00b7\u00a0"))),
       // Whether the prep is ready is said only of what is still to come: "No prep yet" under
       // an interview that ended weeks ago asked for work nobody needs (2026-11-03).
       // When the prep was last made is one of its facts, said on its line beside its pencil, not
@@ -12451,7 +12464,7 @@
     // "First note") said nothing their state did not.
     const people = e.people.map((p) => dRow({label: txt(p.first_name) || "Someone", state: statusWord(p), sub: p.last ? "Last in touch " + fmtDayMonth(p.last) : "",
       lead: avatar(p, "av-sm"), open: () => openDetail("person", p.id), key: "emp-person:" + p.id}));
-    const ivs = e.ivs.map((iv) => dRow({label: ivTitle(iv), sub: iv.when ? (isPast(iv.when) ? fmtDay(txt(iv.when)) : fmtWhen(iv.when)) : "No day yet",
+    const ivs = e.ivs.map((iv) => dRow({label: ivTitle(iv), sub: iv.when ? (isPast(iv.when) ? fmtDay(txt(iv.when)) : ivWhen(iv)) : "No day yet",
       // A day away is said in the one neutral capsule, as on To do: in blue it read as work going on.
       state: iv.when && !isPast(iv.when) ? [cap1(relWhen(iv.when)), "plain"] : null, open: () => openDetail("interview", iv.id), key: "emp-iv:" + iv.id}));
     const said = [roles.length ? plural(roles.length, "role", "roles") : "", people.length ? plural(people.length, "person", "people") : "",
@@ -12523,7 +12536,7 @@
   // An interview coming up as a card's next thing: when, and its prep to read (or to make).
   function ivNext(iv, key) {
     const has = !!obj(iv.prep).updated;
-    return dNext("Your " + lc1(stageName(iv)) + ", " + lc1(relWhen(iv.when)) + (fmtWhen(iv.when) ? " (" + fmtWhen(iv.when) + ")" : "") + ".",
+    return dNext("Your " + lc1(stageName(iv)) + ", " + lc1(relWhen(iv.when)) + (ivWhen(iv) ? " (" + ivWhen(iv) + ")" : "") + ".",
       btn(has ? "Read your prep" : "Get ready for it", () => (has ? readPrep(iv) : openDetail("interview", iv.id)), {kind: "primary", small: true, key}));
   }
   // A card's "Next": the one thing to do there, in a line, and its one filled button.
@@ -12664,7 +12677,7 @@
         const open = who ? () => openDetail("person", who.id) : ivx ? () => openDetail("interview", ivx.id)
           : () => { closeDetail(true); const r = resolveSection(REL_SECTION[sec]) || {section: "todo"}; go(r.section, {focus: true, drafts: r.drafts, item: id}); };
         rows.push(dRow({label: cap1(l.replace(/^the role: /, "")), state: who && sec === "people" ? statusWord(who) : null,
-          sub: sec === "jobs" ? alsoJobLine(id) : ivx && ivx.when ? (isPast(ivx.when) ? fmtDay(txt(ivx.when)) : fmtWhen(ivx.when)) : "",
+          sub: sec === "jobs" ? alsoJobLine(id) : ivx && ivx.when ? (isPast(ivx.when) ? fmtDay(txt(ivx.when)) : ivWhen(ivx)) : "",
           open, key: "rel:" + (except || "") + ":" + sec + ":" + id}));
       }
     }
@@ -12920,7 +12933,7 @@
   function ivHead(iv) {
     const offer = ivOffer(iv);
     const rel = !offer && iv.when && !isPast(iv.when) ? relWhen(iv.when) : "";
-    return [rel, offer ? "" : (isPast(iv.when) ? (ivHad(iv) && !IV_OVER[txt(iv.status)] ? "You had it " : "") + fmtDayMonth(iv.when) : fmtWhen(iv.when)) || "No day yet", formatWord(iv.format), iv.with ? "with " + txt(iv.with) : ""].filter(Boolean).join(" · ");
+    return [rel, offer ? "" : (isPast(iv.when) ? (ivHad(iv) && !IV_OVER[txt(iv.status)] ? "You had it " : "") + fmtDayMonth(iv.when) : ivWhen(iv)) || "No day yet", formatWord(iv.format), iv.with ? "with " + txt(iv.with) : ""].filter(Boolean).join(" · ");
   }
   // A prep read after the day says "today" of the day it was written for (the audit,
   // 2026-11-03): said once, above it.
@@ -12935,7 +12948,11 @@
     const out = [has && (isPast(iv.when) || obj(iv.prep).stale) ? h("p", {class: "hint"}, obj(iv.prep).stale ? "This prep is for an earlier plan of rounds: Update my prep remakes it for this one."
       : "This prep was written for your " + lc1(stageName(iv)) + (day ? " on " + fmtDay(day) : "") + ".") : null,
     has && moved ? h("p", {class: "hint"}, "The round has changed since your read-aloud prep was made: " + isoDays(moved) + ". This is your prep until Claude makes it again.")
-      : has && iv.live_unfit === true ? h("p", {class: "hint"}, "Your read-aloud prep is being checked again, so this is your prep until it is ready.") : null].filter(Boolean);
+      : has && iv.live_unfit === true ? h("p", {class: "hint"}, "Your read-aloud prep is being checked again, so this is your prep until it is ready.") : null,
+    // A prep written by hand has no read-aloud prep until Claude makes one from it, and the
+    // page says so rather than leave the space empty (issue 369, item 10).
+    has && iv.live_none === true && !moved ? h("p", {class: "hint"}, "This prep was written by hand, so there is no read-aloud prep for this round yet. Claude makes one from it when it next updates your prep.") : null,
+    has && arr(iv.prep_checks).length ? h("p", {class: "hint"}, "Your prep and your interview record disagree in " + (arr(iv.prep_checks).length === 1 ? "one place" : arr(iv.prep_checks).length + " places") + ". Claude puts them right when it next updates your prep.") : null].filter(Boolean);
     return out.length ? out : null;
   }
   // Read your prep, wherever it is offered: the prep in a place of its own, full screen, never
@@ -13091,6 +13108,9 @@
       : offer ? null : btn("Practise with Claude", () => { closeDetail(true); startMock(iv); }, {kind: cards ? "secondary" : "primary", small: true, key: "pv-mock:" + iv.id, wakes: "talk"}),
     rd && livePrep(iv) ? btn("Read it as you'll say it", () => openDetail("interview", iv.id), {kind: "quiet", small: true, key: "pv-live:" + iv.id}) : null,
     has && !busy ? btn("Update my prep", () => askPrep(iv), {kind: "quiet", small: true, key: "pv-prep:" + iv.id, wakes: "prep"}) : null,
+    // A coach for this one booked round (issue 371): asked under the interview's own card, and
+    // Claude answers there; the coach is put away the day after the round.
+    rd && !offer && !iv.past && dayOf(iv.when) ? btn("A coach for this round", () => askCoach(iv), {kind: "quiet", small: true, key: "pv-coach:" + iv.id, wakes: "talk", aria: "A coach for this round with " + txt(iv.company)}) : null,
     // The day into the calendar from the prep too, as the card offered it beside the prep.
     calButton(iv, "pv-cal:" + iv.id)].filter(Boolean);
     const sid = pvId(iv, "x", "summary");
@@ -13279,6 +13299,15 @@
         board.length ? h("section", {class: "lp-box rd-box"}, h("h4", {class: "lp-lbl"}, "At the whiteboard"), h("ul", {class: "rd-list"}, board.map((t) => h("li", {}, t)))) : null),
       h("div", {class: "card-actions"}, btn(confirmed ? "Check the plan again" : "Confirm the plan", ask, {kind: confirmed ? "secondary" : "primary", small: true, key: "rd-confirm:" + iv.id, wakes: "talk", aria: (confirmed ? "Check the plan again for " : "Confirm the plan for ") + label})),
       h("div", {class: "rd-talk", "data-k": "rd-talk:" + seg(iv.id)}, rdTalk(iv)));
+  }
+  // Asks Claude for a coach for this one round, under the interview's own card (a `talk` with
+  // `ref: coach`, .claude/skills/app/work.md); the answer shows there.
+  function askCoach(iv) {
+    const label = "the interview with " + txt(iv.company);
+    return askCard({kind: "interview", id: txt(iv.id), label, ref: "coach"},
+      "Please set me up a coach for my " + lc1(stageName(iv)) + " with " + txt(iv.company) +
+      (dayOf(iv.when) ? " on " + fmtDay(dayOf(iv.when)) : "") + ": research, daily coaching and mock interviews, just for this round.",
+      cardThread("interview", iv.id));
   }
   function rdTalk(iv) {
     return guarded(() => cardTalk("interview", iv.id, "the interview with " + txt(iv.company)), () => null);

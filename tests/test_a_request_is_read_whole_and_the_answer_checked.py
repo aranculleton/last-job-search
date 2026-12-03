@@ -112,7 +112,7 @@ def test_the_interpreter_knows_every_agent_the_app_ships():
     assert missing == [], f"request-interpreter does not offer: {missing}"
 
 
-def test_the_checker_fails_on_each_of_the_six():
+def test_the_checker_fails_on_each_of_the_seven():
     _, body = _agent("result-checker")
     for phrase in (
         "Any requirement is unmet.",
@@ -120,6 +120,7 @@ def test_the_checker_fails_on_each_of_the_six():
         "Prose stood in for an agent run",
         "The content is generic",
         "It is not on the page",
+        "It acted on a question",
         "The person would have to ask again",
     ):
         assert _norm(phrase) in body, phrase

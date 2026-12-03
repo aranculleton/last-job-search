@@ -18,6 +18,7 @@ and keeps every chat that is:
 - bound to a scheduled task that is on (the job round, an older ops chat that relays to the
   phone, which is never rebuilt), or the ops chat itself;
 - a campaign chat for a process still live;
+- a coach chat for one round (tools/coach_chat.py), until the day after that round;
 - running, or used in the last two days (seven when it is waiting on the person), unless it
   ran one of the app's jobs and every work item it claimed has ended (done, failed or
   stopped) with none still going: a finished job's chat is put away at once, and the tidy-up
@@ -1615,9 +1616,21 @@ def _campaign_chats() -> set[str]:
         import open_actions
         import person
         rows = csv_store.read_rows(person.state("job_search_tracker.csv"))
-        return set(open_actions.campaigns(rows).values())
     except Exception:  # noqa: BLE001  no tracker yet: no campaign
         return set()
+    got = set()
+    try:
+        got |= set(open_actions.campaigns(rows).values())
+    except Exception:  # noqa: BLE001  a campaign that cannot be read is not kept
+        pass
+    try:
+        # A coach chat for one round (tools/coach_chat.py), kept only until the day after its
+        # round: then it is put away like any other, never kept for the whole process.
+        import coach_chat
+        got |= set(coach_chat.live_chats(rows))
+    except Exception:  # noqa: BLE001  a coach record that cannot be read is not kept
+        pass
+    return got
 
 
 def _repo() -> str:

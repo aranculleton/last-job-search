@@ -89,7 +89,7 @@ the app's address in full (`aranculleton/last-job-search`). A touched portal CLI
 
 ### Releasing
 
-- **When**: the maintainer says "release it", or at once, unasked, when a fix stops something
+- **When**: every week by itself (the weekly run, `automation/prompts/builder_week.md`, never held for the maintainer, in whichever chat it fires: 2026-12-03, "THIS IS ALL MEANT TO BE WITHOUT MY INPUT"); when the maintainer says "release it"; or at once, unasked, when a fix stops something
   working for people other than the maintainer. Every release costs the same, so a fix only
   the maintainer needs never makes one on its own.
 - **The number is the builder's call**: **patch** for fixes only, and for a release following
@@ -164,7 +164,7 @@ You are the builder for last-job-search, the public app at github.com/arancullet
 Before anything else, read MAINTAINING.md "Builder" (and "Developer rules" before your first change), docs/NEXT_BUILDER.md (background from the last release, never a list to start on), and templates/app/DESIGN.md before you touch the page. Then get set up, tell me in one line you are ready, and wait for my notes: build nothing until they ask for it, and work from docs/NEXT_BUILDER.md only when they say to.
 
 How we work:
-- Build only what my notes below ask, all of it into [Unreleased], with tests, and merge to master once Fast checks is green: my copy takes master the same day. Nothing is released until I say "release it", except at once when waiting a week would do real harm to people other than me (their private details could leak, their data could be lost, or the app cannot be used or updated at all); a release is the cut on the version's pull request and its merge, under 15 minutes, as MAINTAINING.md "Builder" says.
+- Build only what my notes below ask, all of it into [Unreleased], with tests, and merge to master once Fast checks is green: my copy takes master the same day. The weekly fixes-and-release run releases by itself, wherever it fires, this chat included, and never waits for me; otherwise nothing is released until I say "release it", except at once when waiting a week would do real harm to people other than me (their private details could leak, their data could be lost, or the app cannot be used or updated at all); a release is the cut on the version's pull request and its merge, under 15 minutes, as MAINTAINING.md "Builder" says.
 - Cheap: every step re-reads this chat, so take few steps. Never poll; GitHub wakes you. Read only the failing lines. The whole suite runs on GitHub for free, never by hand. Run tools/push_gate.sh before every push, push once per round of fixes and never with force, and start each pull request from origin/master.
 - Works everywhere: every change reaches a new install and an existing one by itself (a profile upgrade or a build version where an existing person would otherwise miss it), through the day's sync and the brief alone, on a pinned page left open with no chat running, and in a cloud chat and a chat on a computer alike. Rehearse it (tools/rehearse_sync.py) before calling it done.
 - Nothing private and no real person's name in the app, ever; the gate passes before any push.
@@ -181,28 +181,23 @@ a builder chat only for new work (2026-11-11). Filing costs a chat in their copy
 tool calls and no builder usage; one builder run a week, just after their weekly usage starts
 again, fixes and releases everything at once, and no Actions workflow runs Claude.
 
-1. **Filed by the copy, said to nobody.** A chat in the maintainer's own copy
-   (`sync_app.maintainers()`) that meets an app bug runs `python3 tools/app_bug.py check
+1. **Held by the copy, filed by the builder, said to nobody.** A chat in the maintainer's own
+   copy (`sync_app.maintainers()`) that meets an app bug runs `python3 tools/app_bug.py check
    <file> --title "<what breaks>" --key "<tool>:<function>"` (the app skill's "Something looks
-   wrong"). It scans the words as the push gate does (the denylist `build_app.py --tokens-out`
-   builds from the copy, kept 12 hours in its git folder, then `leak_scan` and `name_guard`
-   against the app's own words), keys the issue (`<!-- app-bug: <key> -->`, a hash of the tool
-   and function, else of the title, however spaced or capitalised) and prints the steps: first
-   a look for the same bug filed some other way, by hand or with no key (every open issue and
-   those closed in the last 30 days, whatever their labels: `app_bug.py similar`, issue #221),
-   then a short comment on the one that is the same, or a new issue labelled `from-copy`. A
-   chat that works round an app command runs `app_bug.py met --tool <file:function> --what
-   "..." --did "..."` at that moment, the same check and look from the words alone; the
-   refusals a chat recovers from (`tweak.py`, `app.py next` and `done`, `network/reply.py`)
-   print it ready to run in this copy only (`met_line`), and `met --person` files the
-   maintainer's complaint that something was not filed (issue #240). A cloud chat whose session lacks the app attaches it first (add_repo,
-   access push); every chat the page's helper starts there (the next helper, a job's or a Chat
-   question's chat, the computer starter) is told to as its first step (`app_bug.attach_app`,
-   issue 318), since create_session takes the copy as its one source. A chat with no GitHub
-   tools for the app (one on their computer) holds the
-   checked issue instead (`--hold`, into `handoff/app_bugs/`, saved like their other files),
-   and the next cloud chat's sync says so and files it (`app_bug.py held`, then `filed`). Any
-   other copy files nothing (exit 2) and keeps the link.
+   wrong"), or `app_bug.py met --tool <file:function> --what "..." --did "..."` the moment it
+   works round an app command (the refusals a chat recovers from print it, `met_line`; `met
+   --person` files the maintainer's complaint that something was not filed, issue #240). It
+   scans the words as the push gate does (the copy's denylist, `leak_scan`, `name_guard`), keys
+   the issue (`<!-- app-bug: <key> -->`) and keeps it in `handoff/app_bugs/`, saved and landed
+   like the person's other files. **No chat in the copy files anything or attaches the app**
+   (2026-12-03, issue 371 item 5, after #318 and #360: attaching the app needed a grant every new
+   chat asked for again, which Auto refused, so page chats asked for permission and filed
+   nothing). The builder, with both repositories attached, runs `python3 tools/app_bug.py collect
+   <the copy>` at the start of its twice-daily check and its weekly run: each held issue is
+   scanned again against the copy's denylist and filed with `gh api` (label `from-copy`) unless
+   one with its key is open or closed in the last 30 days. A held file leaves the copy after 21
+   days (`prune`). `check --now` prints the old filing steps, for a chat that has the app
+   attached. Any other copy files nothing (exit 2) and keeps the link.
 2. **The builder runs once a week.** The scheduled task "App builder: weekly fixes and
    release" runs in its own chat, made with the app attached, every Wednesday at 23:15 UK time, as the maintainer's weekly
    usage starts again (`automation/prompts/builder_week.md`). It takes every open issue, anyone's

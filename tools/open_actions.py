@@ -373,6 +373,10 @@ def _held_by_now(st, now) -> bool:
     thank-you is owed the same day, not the morning after (the audit, 2026-11-03)."""
     if now is None or not st.get("time"):
         return False
+    import what_works
+    # A time with no zone for a round in a city on another clock is not known yet.
+    if what_works.zone_unsure(st):
+        return False
     try:
         import datetime as _dt
         import zoneinfo
@@ -387,15 +391,17 @@ def _held_by_now(st, now) -> bool:
 
 
 def _stage_zone(word) -> str:
-    """The zone a stage line's word names, else the person's own."""
+    """The zone a stage line's word names; the person's own where it names none; "" where it
+    names one the app cannot place ("IST"), which the page shows as a day alone and so is
+    never read in the person's own zone here either (issue 369, item 11)."""
     import person
-    got = person.ZONE_WORDS.get(str(word or "").upper()) if word else ""
-    if got:
-        return got
     try:
-        return person.home_zone_named(person.directory()) or "UTC"
+        home = person.home_zone_named(person.directory()) or "UTC"
     except person.NoProfile:
-        return "UTC"
+        home = "UTC"
+    if not str(word or "").strip():
+        return home
+    return person.ZONE_WORDS.get(str(word).upper()) or person.zone_in(str(word), home) or ""
 
 
 def _last_word(row, files, stages, today):

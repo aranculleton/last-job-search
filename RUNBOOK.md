@@ -950,6 +950,16 @@ runs again on all the messages: a new message adds to the earlier ones and a com
 do more and better. A one-line question or a plain yes or no skips both; a request from the
 page is read and checked the same way as one in a chat.
 
+**A question is answered, and nothing more is done.** When the person asks a question ("why
+did it...", "should I...", "can we...", "what happens if..."), the chat answers it, in a few
+plain lines, and stops: no file changed, no draft made, no search or prep started, no record
+touched, however clearly the answer points at a next step. The next step is offered in one
+line at most ("Want me to redo it that way?"), and done only once they say so. A request in the
+form of a question ("can you draft the reply?") is a request, and is done; where it could be
+either, it is a question. Work started on a question was work the person never asked for, and
+they had to stop it (issue 371). The interpreter reads it the same way, and the checker fails a
+reply that acted on a question.
+
 ## Commands and skills: what routes where
 
 Several names are close enough to pick wrongly, so this is the map. **Skills** are
@@ -990,6 +1000,13 @@ command; its three actions are the command files `/network`, `/threads` and `/pr
   `/interview`. "Prep me for <employer>" is almost always `/interview`. If it is ambiguous,
   ask which. Each process keeps one living document, `interview_prep.md` in its folder,
   updated in place and sent again on every change.
+- **Withdrawing is one command, not `/outcome` by hand.** "Withdraw me from <employer>",
+  "I pulled out", "tell them I'm out" (the record of it; any email to them is drafted as a
+  message): `python3 tools/confirm.py withdraw "<Company>" [--role "<title words>"] [--why
+  "<their reason, if given>"]`. It sets the tracker, outcome.md's Status with a dated line,
+  and leaves nothing owed to the recruiter or anyone else who was part of it, so no follow-up
+  comes due (`--contact <name>` for someone it did not see). Show the lines it prints, then
+  `python3 tools/app.py view`.
 - **`job-scraper` vs `scrape`.** One skill. The directory is `job-scraper`, the declared
   `name:` is `scrape`, and `/scrape` is the command. Not three things.
 - **`.claude/skills/` vs `.agents/skills/`.** The first is the skills above. The second is

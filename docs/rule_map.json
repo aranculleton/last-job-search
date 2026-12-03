@@ -3707,6 +3707,46 @@
    "needed_by": [
     "every chat"
    ]
+  },
+  {
+   "id": "interview-standard",
+   "was": "new in 4.0",
+   "rule": "Every chat that touches an interview works to the interview standard unasked: facts from the record first, tailored to employer, round and named interviewers, every realistic question with three follow-ups on technical answers, one parallel expert pass led by the chat, on the page, gaps as FILL IN questions, cheap and fast, app defects filed silently (issue 371).",
+   "bold": "Every chat that touches an interview works to this standard, unasked and the first time",
+   "home": ".claude/commands/interview.md",
+   "anchor": "**Every chat that touches an interview works to this standard, unasked and the first time**",
+   "needed_by": [
+    "/interview"
+   ]
+  },
+  {
+   "id": "answer-first",
+   "was": "new in 4.0",
+   "rule": "A question is answered and nothing more is done: no file, draft, record or work started because of it; the next step is offered in one line and done only when asked (issue 371).",
+   "bold": "A question is answered, and nothing more is done.",
+   "home": "RUNBOOK.md",
+   "anchor": "**A question is answered, and nothing more is done.**",
+   "needed_by": [
+    "routing",
+    "page",
+    "/apply",
+    "/network",
+    "/reply",
+    "/prep",
+    "/interview",
+    "/outcome"
+   ]
+  },
+  {
+   "id": "answer-first-page",
+   "was": "new in 4.0",
+   "rule": "A question typed on the page is answered and nothing more is done (issue 371).",
+   "bold": "A question typed on the page is answered, and nothing more is done",
+   "home": ".claude/skills/app/chat.md",
+   "anchor": "**A question typed on the page is answered, and nothing more is done**",
+   "needed_by": [
+    "page"
+   ]
   }
  ]
 }

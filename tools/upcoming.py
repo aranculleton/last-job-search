@@ -12,6 +12,8 @@ do's, never the calendar's.
     python3 tools/upcoming.py list [--today D]       # the list, as the page gets it
     python3 tools/upcoming.py add "<what>" <day> [<HH:MM>] [--zone <zone>] [--note "..."]
     python3 tools/upcoming.py remove <id>
+    python3 tools/upcoming.py when <employer> [--role ...] [--stage ...] [--all]
+                                                     # a round's day and time, from the record
 
 A calendar is never connected and nothing is ever sent (CLAUDE.md: it never sends anything).
 Each item carries the three ways to add it that need no account: a Google Calendar link, an
@@ -41,6 +43,7 @@ for _p in (os.path.join(_HERE, "network"), _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import local_path  # noqa: E402
 import person  # noqa: E402
 
 KINDS = ("interview", "test", "call", "deadline", "event")
@@ -655,6 +658,79 @@ def calendar(events: list[str]) -> str:
             "CALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n" + "".join(events) + "END:VCALENDAR\r\n")
 
 
+# ------------------------------------------------------------------ a round's time, from the record
+
+
+def _said_at(t: dt.datetime, zone: str) -> str:
+    """"Thu 10 Dec 2026, 14:00 London time": a moment on one zone's clock, in words."""
+    import app_model
+    import zoneinfo
+    at = t.astimezone(zoneinfo.ZoneInfo(zone))
+    return "%s %d %s, %s %s time" % (at.strftime("%a"), at.day, at.strftime("%b %Y"),
+                                     at.strftime("%H:%M"), app_model.zone_words(zone))
+
+
+def round_times(ctx, employer: str, role: str = "", stage: str = "",
+                every: bool = False) -> list[dict]:
+    """Each round of `employer`'s interviews with its day and time as outcome.md records them,
+    converted by the code to the person's own zone and said on the invite's clock too
+    (issue 371: a chat told the person a time it had worked out from memory, and it was 30
+    minutes out). The rounds still to come, or the latest one held where none is; every
+    round with `every`. Each: {company, role, label, date, time, zone, mine, theirs, record,
+    done}, `mine` and `theirs` "" where the record holds no time."""
+    import app_model
+    import confirm
+    home = getattr(ctx, "zone", "") or "UTC"
+    today = ctx.today.isoformat()
+    out: list[dict] = []
+    for row in ctx.tracker:
+        if not confirm._employer(employer, row.get("company")):
+            continue
+        if role and not confirm._words(role) <= confirm._words(row.get("role")):
+            continue
+        folder, _files, stages = ctx.stages(row)
+        dated = [x for x in stages if x.get("date")]
+        if stage:
+            dated = [x for x in dated if stage.lower() in str(x.get("label") or "").lower()]
+        if not every:
+            ahead = [x for x in dated if not x.get("done") and x["date"] >= today]
+            held = sorted((x for x in dated if x not in ahead), key=lambda x: x["date"])
+            dated = ahead or held[-1:]
+        for x in dated:
+            clock = str(x.get("time") or "")
+            when = app_model.interview_when(x["date"], clock, x.get("zone"), home)
+            t = app_model.parse_time(when) if when and "T" in when else None
+            theirs_zone = app_model.round_zone(x.get("zone"), home) if t else ""
+            mine = _said_at(t, home) if t else ""
+            theirs = _said_at(t, theirs_zone) if t and theirs_zone and \
+                app_model.round_clock(x["date"], clock, x.get("zone"), home) else ""
+            out.append({"company": row.get("company") or "", "role": row.get("role") or "",
+                        "label": label(x.get("label")) or "Interview", "date": x["date"],
+                        "time": clock, "zone": str(x.get("zone") or ""), "mine": mine,
+                        "theirs": theirs, "done": bool(x.get("done")),
+                        "record": local_path.rel(os.path.join(folder, "outcome.md"),
+                                                 person.state())})
+    out.sort(key=lambda r: (r["date"], r["time"]))
+    return out
+
+
+def when_lines(rounds: list[dict]) -> list[str]:
+    """Each round as one line to say as it stands: the day and time in the person's zone, the
+    invite's own clock beside it where that differs, and the file it was read from."""
+    lines = []
+    for r in rounds:
+        head = f"{r['company']}, {r['label']}" + (" (held)" if r["done"] else "")
+        if r["mine"]:
+            said = r["mine"] + (f" ({r['theirs']}, as the invite gives it)" if r["theirs"] else "")
+        elif r["time"]:
+            said = (f"{r['date']} at {r['time']} {r['zone']}: that zone is not one this computer "
+                    "can place, so the time in yours is not known. Ask, never work it out")
+        else:
+            said = f"{r['date']}, no time on record yet. Ask, never guess it"
+        lines.append(f"{head}: {said}. From {r['record']}")
+    return lines
+
+
 # ------------------------------------------------------------------ command line
 
 
@@ -673,7 +749,26 @@ def main(argv=None) -> int:
     a_.add_argument("--zone", default="")
     r_ = sub.add_parser("remove")
     r_.add_argument("id")
+    # An interview's day and time, read from outcome.md and converted here: the one way a chat
+    # says when a round is (issue 371).
+    w_ = sub.add_parser("when")
+    w_.add_argument("employer")
+    w_.add_argument("--role", default="")
+    w_.add_argument("--stage", default="")
+    w_.add_argument("--all", action="store_true")
+    w_.add_argument("--today", default="")
     a = ap.parse_args(argv)
+    if a.cmd == "when":
+        import app_model
+        today, now = app_model.clock(a.today or None, None)
+        got = round_times(app_model.Ctx(today, now), a.employer, a.role, a.stage, a.all)
+        if not got:
+            print(f"upcoming: no interview with a day is on record for {a.employer}. Record it "
+                  "from the invite first (/outcome), never from memory")
+            return 1
+        for line in when_lines(got):
+            print(line)
+        return 0
     if a.cmd == "add":
         zone = ""
         if a.zone.strip():

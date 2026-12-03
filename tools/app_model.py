@@ -130,6 +130,45 @@ def clock(today: str | None = None, now: str | None = None) -> tuple[dt.date, dt
 _ZONE_WORDS = person.ZONE_WORDS
 
 
+def round_zone(written="", home="UTC") -> str:
+    """The zone a round's time is on: the one the invite wrote beside it, read as a place (a
+    word in `_ZONE_WORDS`, or a name like "America/Chicago"), else the person's own. "" for a
+    word nothing can place: a day alone, never a time in the wrong zone."""
+    written = str(written or "").strip()
+    # One reader of a zone's words, the person's (person.zone_in): "Toronto time" and "ET"
+    # alike.
+    if written:
+        return _ZONE_WORDS.get(written.upper()) or person.zone_in(written, home)
+    return str(home or "") or "UTC"
+
+
+def round_clock(day, clock="", written="", home="UTC") -> str:
+    """A round's time on the invite's own clock, in words ("09:00 Toronto time"), where that
+    zone is not the person's: the page shows it beside the time in theirs, so the two are
+    never worked out by hand (issue 371: a chat converted from memory and was 30 minutes
+    out). "" where the round is on their own clock, or its time or zone is not known."""
+    day, clock = str(day or "").strip(), str(clock or "").strip()
+    if not day or not re.fullmatch(r"\d{1,2}:\d{2}", clock) or not str(written or "").strip():
+        return ""
+    name = round_zone(written, home)
+    if not name or name == str(home or ""):
+        return ""
+    when = interview_when(day, clock, name, home)
+    t = parse_time(when) if when and "T" in when else None
+    if t is None:
+        return ""
+    try:
+        import zoneinfo
+        mine = t.astimezone(zoneinfo.ZoneInfo(str(home or "UTC")))
+        theirs = t.astimezone(zoneinfo.ZoneInfo(name))
+    except Exception:  # noqa: BLE001  no zone data here
+        return ""
+    if mine.utcoffset() == theirs.utcoffset():
+        return ""
+    h, m = clock.split(":")
+    return "%02d:%s %s time" % (int(h), m, zone_words(name))
+
+
 def interview_when(day, clock="", written="", home="UTC") -> str | None:
     """An interview's `when` for the page: the moment, as "YYYY-MM-DDTHH:MM:00Z", where its
     time is known (the page shows it in the person's own zone, and in this device's where
@@ -144,11 +183,7 @@ def interview_when(day, clock="", written="", home="UTC") -> str | None:
     m = re.fullmatch(r"(\d{1,2}):(\d{2})", clock)
     if not m:
         return day
-    written = str(written or "").strip()
-    # One reader of a zone's words, the person's (person.zone_in): "Toronto time" and "ET"
-    # alike; a word it cannot place gives the day alone, never a time in the wrong zone.
-    name = (_ZONE_WORDS.get(written.upper()) or person.zone_in(written, home)) if written \
-        else (str(home or "") or "UTC")
+    name = round_zone(written, home)
     if not name:
         return day
     try:
@@ -4459,6 +4494,8 @@ def _interviews(ctx: Ctx, targets: dict) -> list:
         # asks which one, a tap books it (the audit, 2026-11-03).
         offered = [d for d in (stage.get("offered") or []) if d >= today] \
             if not stage.get("date") else []
+        import what_works
+        unsure = what_works.zone_unsure(stage, ctx.zone_named) if live else ""
         item = {"id": iid, "company": row.get("company") or "", "role": row.get("role") or "",
                 "status": st,
                 # What the tracker says where outcome.md has resolved it: the chat sets the
@@ -4474,7 +4511,11 @@ def _interviews(ctx: Ctx, targets: dict) -> list:
                 "stage_details": _ISO_DAY.sub(_day_words, upcoming.label_details(stage.get("label"))) or None,
                 "offered": offered or None,
                 "reply_by": (stage.get("reply_by") or None) if offered else None,
-                "when": interview_when(stage.get("date"), clock, stage.get("zone"), ctx.zone),
+                # A time with no zone for a round held in a city on another clock is never
+                # read in the person's own: the day alone, and the chat asks (issue 369).
+                "when": interview_when(stage.get("date"), "" if unsure else clock,
+                                       stage.get("zone"), ctx.zone),
+                **({"zone_unsure": unsure} if unsure else {}),
                 # Asked for and not confirmed by them yet (the maintainer, 2026-11-05).
                 **({"tentative": True} if stage.get("tentative") and stage.get("date") else {}),
                 # When the prep was written (its commit), never when this checkout put the file
@@ -4490,8 +4531,14 @@ def _interviews(ctx: Ctx, targets: dict) -> list:
                 "questions": len(re.findall(r"^- \*\*Q\.\*\* ", text, re.M)),
                 # A stage's day is a whole day in the person's own zone; a time shows only
                 # where outcome.md gives one, with the zone written beside it or theirs.
-                "all_day": not clock, "time": clock or None,
-                "zone": (str(stage.get("zone") or "") or ctx.zone) if clock else None,
+                "all_day": not clock or bool(unsure), "time": (clock or None) if not unsure else None,
+                # The round's time on the invite's own clock where that is not theirs ("09:00
+                # Toronto time"), shown beside theirs (issue 371).
+                **({"their_clock": round_clock(stage.get("date"), clock, stage.get("zone"),
+                                               ctx.zone)}
+                   if not unsure and round_clock(stage.get("date"), clock, stage.get("zone"),
+                                                 ctx.zone) else {}),
+                "zone": (str(stage.get("zone") or "") or ctx.zone) if clock and not unsure else None,
                 "with": _third_party(stage.get("with"), ctx.names) or None,
                 # The rounds: an offer still to come is not one of them ("Offer received" sat
                 # among the interview stages, the audit, 2026-11-03).
@@ -4532,6 +4579,10 @@ def _interviews(ctx: Ctx, targets: dict) -> list:
                 # made: what changed, for the chat to build it again (issue 369).
                 **({"live_moved": _live_moved(folder, stage)}
                    if live and text and _live_moved(folder, stage) else {}),
+                # A prep written by hand: it has no read-aloud prep unless one was made from
+                # it, and the page says so plainly; what it says against the record is listed
+                # (issue 369, item 10).
+                **(_hand_prep(folder, text, ctx.names) if live and text else {}),
                 "sent_files": _sent_files(ctx, row),
                 "referrer": referrer_of(ctx, row),
                 "past": not live,
@@ -4601,6 +4652,23 @@ def _live_prep(folder: str, stage: dict, names) -> dict | None:
     if _live_unfit(folder, stage) or interview_live.details_changed(folder, stage):
         return None
     return _scrubbed(doc, names)
+
+
+def _hand_prep(folder: str, text: str, names) -> dict:
+    """{"live_none": True} for a prep written by hand with no live prep saved, and
+    {"prep_checks": [why]} for what it says that the process's record does not; {} for a prep
+    the tool built."""
+    import interview_live
+    import interview_pack
+    if not interview_pack.hand_written(folder, text):
+        return {}
+    out = {}
+    if interview_live.load(folder) is None:
+        out["live_none"] = True
+    found = [why for _w, why in interview_pack.record_checks(folder, text)]
+    if found:
+        out["prep_checks"] = [_third_party(w, names) for w in found]
+    return out
 
 
 def _live_moved(folder: str, stage: dict) -> str:

@@ -613,6 +613,12 @@ def _answer_for(question, answers, names=(), company="", fits=None) -> dict | No
     for a in answers:
         top = 0.0
         for alt in list(a.get("alternatives") or [a["question"]]) + list(a.get("use_for") or []):
+            # A wording that asks why they moved answers only a question asking that: "What
+            # did you leave out, and why?" shares "leave" with "Why did you leave?" and took
+            # the career-moves answer (a report from a copy, 2026-12).
+            told = motive(alt, company)
+            if told and told != kind:
+                continue
             score = similar(_unnamed(question, names), _unnamed(alt, names))
             if kind and motive(alt, company) == kind:
                 score = max(score, 0.75)
@@ -811,7 +817,58 @@ def _record(text) -> list:
         else:
             item.append(raw.strip())
     flush()
-    return out
+    # A note a later record has settled ("the day still to choose" once the round is booked)
+    # is retired, kept in the file and never read as news (issue 369, item 12).
+    stages = what_works.outcome_stages(text)
+    out = [(h, ln) for h, ln in out if not settled_note(ln, stages)]
+    # In date order, whatever order the lines were written in: a reader takes the last as the
+    # newest. An undated line keeps the day of the dated one before it under its heading.
+    keyed, last = [], {}
+    for i, (h, ln) in enumerate(out):
+        m = _RECORD_DAY.search(ln) or _RECORD_DAY.search(h)
+        day = m.group(0) if m else last.get(h, "")
+        last[h] = day
+        keyed.append((day, i, (h, ln)))
+    return [x for _d, _i, x in sorted(keyed)]
+
+
+def record_newest(text) -> list:
+    """`_record`, the newest first: what "last time" quotes."""
+    return list(reversed(_record(text)))
+
+
+_RECORD_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# A note waiting on a day, and one waiting on a round to happen: settled once the record has
+# the day, or the round done.
+_WAITS_DAY = re.compile(r"day still to choose|no (?:day|date|time) yet|(?:day|date|time) "
+                        r"(?:tbc|tbd|to be confirmed|to be set|still to (?:set|confirm))|"
+                        r"waiting (?:for|on) (?:a|the|their) (?:day|date|time)|not (?:yet )?booked",
+                        re.I)
+_WAITS_HELD = re.compile(r"\b(?:coming up|upcoming|to prepare for|prepare for|booked for|"
+                         r"is on \w+day|waiting for (?:the|it) to happen)\b", re.I)
+
+
+def settled_note(line, stages) -> bool:
+    """Is this note of the record waiting on something the record now has: a day for a round
+    now booked, or a round now held?"""
+    ln = _text(line)
+    day, held = _WAITS_DAY.search(ln), _WAITS_HELD.search(ln)
+    if not (day or held):
+        return False
+    for s in stages or []:
+        label = _text(s.get("label"))
+        if not label:
+            continue
+        named = label.lower() in ln.lower() or any(
+            _round_key(label) and _round_key(label) == _round_key(m.group(0))
+            for m in re.finditer(r"\b(?:round|stage)\s*\d+\b", ln, re.I))
+        if not named:
+            continue
+        if day and (s.get("date") or s.get("done")):
+            return True
+        if held and s.get("done"):
+            return True
+    return False
 
 
 def _ahead_key(s) -> tuple:
@@ -2787,11 +2844,62 @@ def _offer_lines() -> list:
     return out
 
 
+# A sentence about the employer's own pay range: "the recruiter said the range is 95 to 105k".
+_THEIR_PAY = re.compile(r"\b(?:range|band|budget|salary|base|pay|compensation|package|"
+                        r"paying|pays)\b", re.I)
+
+
+def their_range(ctx) -> dict | None:
+    """The pay range the employer stated, as it is on record: the process's outcome.md, the
+    notes on its contacts, then what they wrote ({"said", "low", "high", "source"}), or None.
+    It is what the private notes quote, never a range made up beside it (a report from a
+    copy, 2026-12: the live prep's notes gave a range neither the recruiter nor the profile
+    had said)."""
+    import profile_consistency as pc
+    here = _here(ctx) if ctx.get("contacts") and ctx.get("company") else {}
+    sources = [(ctx.get("outcome") or "", "%s/outcome.md" % _rel(ctx["folder"]))]
+    sources += [(_text(c.get("notes")), prep.CONTACTS_SOURCE) for c in here.values()]
+    sources += [(_text(r.get("full_text")), prep.THREADS_SOURCE) for r in ctx.get("threads") or []
+                if _text(r.get("contact_id")) in here and state._direction(r) != "out"]
+    for text, src in sources:
+        for sent in re.split(r"(?<=[.!?])\s+|\n+", str(text or "")):
+            if not _THEIR_PAY.search(sent) or re.search(r"\b(?:I|my|me)\b", sent) and \
+                    not re.search(r"\b(?:they|their|recruiter|said|told)\b", sent, re.I):
+                continue
+            m = pc._RANGE.search(sent)
+            if m:
+                lo, hi = pc._range_of(m)
+                if 1000 <= lo <= hi:
+                    return {"said": _text(sent).lstrip("-* "), "low": lo, "high": hi,
+                            "source": src}
+    return None
+
+
+def pay_figures(ctx) -> set:
+    """Every pay figure the records hold for this process: what the form said, the target
+    band and the range the employer stated. A pay figure anywhere else is invented."""
+    out = set()
+    _q, form = _form_value(ctx, _PAY_Q) if "form" in ctx else ("", "")
+    out.update(_figures(form))
+    target, floor = _band()
+    out.update(_figures(target))
+    if floor:
+        out.add(floor)
+    theirs = their_range(ctx)
+    if theirs:
+        out.update((theirs["low"], theirs["high"]))
+    return out
+
+
 def money(ctx) -> tuple:
     """(the one-screen line, the section's lines): what the form said, the band, the offer."""
     folder = _rel(ctx["folder"])
     said = [(q, a) for q, a in ctx["form"] if not a.startswith("[")]
     lines = []
+    theirs = their_range(ctx)
+    if theirs:
+        lines.append("- Their range, as they said it: \"%s\" (source: %s)"
+                     % (prep.clip(theirs["said"], 160), theirs["source"]))
     if said:
         lines.append("- The form said (source: %s/screening_answers.md):" % folder)
         lines += ["  - %s **%s**" % (q, a) for q, a in said[:MAX_FORM_LINES]]
@@ -2837,6 +2945,10 @@ def money(ctx) -> tuple:
     if ctx["step"] == "offer":
         one = "weigh the whole package, not the base pay%s, and keep your lowest figure to " \
               "yourself" % (", against your target %s" % target if target else "")
+    elif theirs and not said:
+        one = "they said their range is %s to %s%s, and keep your lowest figure to yourself" % (
+            "{:,}".format(theirs["low"]), "{:,}".format(theirs["high"]),
+            "; your target is %s" % target if target else "")
     elif said:
         one = "say what the form said, %s%s: a recruiter checks what you say against it" % (
             said, " (your target is %s)" % target if target and target not in said else "")
@@ -3107,8 +3219,9 @@ def earlier_lines(ctx) -> list:
                                        " " + s["date"] if s["date"] else "", src)
            for s in ctx["stages"] if s["date"]]
     record = _record(ctx["outcome"])
+    # The newest of them, in date order.
     out += ["- %s%s (source: %s)" % (h + ": " if h and h.lower() != "notes" else "", n, src)
-            for h, n in record[:MAX_RECORD]]
+            for h, n in record[-MAX_RECORD:]]
     if len(record) > MAX_RECORD:
         out.append("- And %d more in %s." % (len(record) - MAX_RECORD, src))
     out += ["- Earlier pack: %s/%s" % (_rel(ctx["folder"]), f) for f in ctx["earlier"]]
@@ -3700,7 +3813,7 @@ def _said_of(ctx, name) -> list:
     rx = re.compile(r"\b%s\b" % re.escape(first), re.I)
     return ["  - Last time: %s. Expect them to come back to it; have that answer ready first "
             "(source: %s/outcome.md)." % (prep.clip(ln, 160).rstrip("."), _rel(ctx["folder"]))
-            for _h, ln in _record(ctx["outcome"]) if rx.search(ln)][:2]
+            for _h, ln in record_newest(ctx["outcome"]) if rx.search(ln)][:2]
 
 
 def meeting_lines(ctx) -> list:
@@ -4240,7 +4353,7 @@ def format_lines(ctx) -> list:
     # the best source there is, and needs no research. Only what was said about this round:
     # the technical round's pack quoted the screen's "virtual, 30 minutes" as its own.
     fmt = [rx for f, rx in FORMATS if f in formats and f != "screen"]
-    told = [(h, ln) for h, ln in _record(ctx["outcome"])
+    told = [(h, ln) for h, ln in record_newest(ctx["outcome"])
             if _for_this_stage(ctx, h, ln) and _was_told(ln)
             and (any(rx.search(ln) for rx in fmt) or _SHAPE.search(ln))]
     out += ["- What you were told about this round: %s (source: %s/outcome.md)"
@@ -4632,6 +4745,17 @@ def methods_in(text) -> list:
     return out
 
 
+def resume_methods(ctx) -> list:
+    """The models and methods the resume they hold names, each once: an interviewer may ask
+    about any of them, so every one gets a follow-up in the live prep ("defend everything on
+    paper", issue 369). None for a process with nothing submitted, or a resume not on file."""
+    row = ctx.get("row") or {}
+    rel = _text(row.get("cv_file"))
+    if not rel or ctx.get("process"):
+        return []
+    return methods_in(_read(person.state(*rel.split("/"))))
+
+
 def recorded_methods(star_text, profile_text=None) -> list:
     """The models and methods the profile records for one story: those its own words name, and
     those of a profile line about the same work (one sharing a figure with it)."""
@@ -4818,10 +4942,76 @@ def check(path) -> list:
         if now and not places_told.same_place(now, m.group(2)):
             out.append(("the document", "it says you told %s you are in %s, and your profile "
                         "now says %s: build it again" % (m.group(1), m.group(2), now)))
+    # A prep written by hand is never rebuilt from the record, so it is read against it here.
+    folder = os.path.dirname(os.path.abspath(path))
+    if hand_written(folder, text):
+        out += record_checks(folder, text)
     return out
 
 
 _TOLD_LINE = re.compile(r"You told (.+?) you are in (.+?) \(source: profile/person\.json")
+
+
+def hand_written(folder, text=None) -> bool:
+    """Was the living document in `folder` written by hand rather than built by this tool: no
+    record of a build and none of the tool's marks, or a record it no longer resembles
+    (`rewritten_by_hand`)? Such a prep is never rebuilt over, so the record-against-prep
+    checks (`record_checks`) are what keep it honest (issue 369)."""
+    text = _read(os.path.join(folder, LIVING)) if text is None else str(text or "")
+    if not text.strip():
+        return False
+    record = built_record(folder)
+    if record is not None:
+        return rewritten_by_hand(text, record["generated"])
+    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    return not _TITLE.match(first) or not _STAGES_MARK.search(text)
+
+
+# A round the prep says was held: "Round 1 (done)", "we had the phone screen", a ticked box.
+_HELD_BOX = re.compile(r"^\s*[-*]\s*\[[xX]\]\s*(.+?)\s*(?:\(|$)")
+_HELD_SAID = re.compile(r"\b((?:round|stage)\s*\d+|phone screen|recruiter (?:screen|call)|"
+                        r"first interview|second interview|technical interview|case study)"
+                        r"\b[^.\n]{0,30}?\b(?:done|held|had|passed|completed|went well)\b", re.I)
+_FULL_NAME = re.compile(r"\b([A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)\s+([A-Z][a-z]+(?:[-'][A-Z][a-z]+)?)\b")
+_SAY_PAY = re.compile(r"\b(?:say|ask for|quote|tell them|expect\w*|asking)\b", re.I)
+
+
+def record_checks(folder, text=None, contacts=None, threads=None) -> list:
+    """[("the record", why)] where a prep says what the process's own record does not: a round
+    held that outcome.md does not have, the round's interviewers left out, a pay figure no
+    record holds (pay_differs). Run on a prep written by hand, which no rebuild re-reads from
+    the record (issue 369, item 10)."""
+    text = _read(os.path.join(folder, LIVING)) if text is None else str(text or "")
+    outcome = _read(os.path.join(folder, "outcome.md"))
+    if not text.strip():
+        return []
+    stages = what_works.outcome_stages(outcome)
+    out = []
+    held = [s["label"] for s in stages if s["done"]]
+    said_held = [m.group(1) for ln in text.splitlines() for m in (_HELD_BOX.match(ln),) if m]
+    said_held += [m.group(1) for m in _HELD_SAID.finditer(text)]
+    for label in dict.fromkeys(_text(x) for x in said_held if _text(x)):
+        if not any(_same_round(label, h) for h in held):
+            out.append(("the record", "the prep says %s was held, and outcome.md has no such "
+                        "round done: put it right in one of the two" % label))
+    nxt = next_stage(stages) if stages else {}
+    for first, last in _FULL_NAME.findall(_text(nxt.get("with"))):
+        if first not in text and last not in text:
+            out.append(("the record", "outcome.md says %s is with %s %s, and the prep never "
+                        "names them" % (nxt.get("label") or "the round", first, last)))
+    ctx = {"folder": folder, "outcome": outcome, "contacts": contacts, "threads": threads or [],
+           "form": _form_answers(_read(os.path.join(folder, "screening_answers.md")))}
+    ok = pay_figures(ctx)
+    if ok:
+        for ln in text.splitlines():
+            if re.search(_PAY_Q + r"|\brange\b|\bband\b", ln, re.I) and _SAY_PAY.search(ln) \
+                    and not re.search(r"\bmarket\b", ln, re.I):
+                odd = [x for x in _figures(ln) if x not in ok]
+                if odd:
+                    out.append(("the record", "the prep says to say %s, a pay figure no record "
+                                "holds: say the range they stated or your own band"
+                                % "{:,}".format(odd[0])))
+    return out
 
 
 def _ungrounded_numbers(text, said) -> list:
@@ -5645,6 +5835,32 @@ def _legacy(ours, new_doc, title, new=()) -> list:
     return left
 
 
+# A document holding less than this share of what the last build wrote was written again by
+# hand over it: a three-way merge then put the tool's title and one screen back above the
+# person's own and swapped their likely questions for empty ones (a report from a copy,
+# 2026-12). It is kept as theirs, as a document with no record is.
+HAND_SHARE = 0.3
+
+
+def rewritten_by_hand(old, base) -> bool:
+    """True when `old`, the document on disk, is not the one `base` (what the last build
+    wrote) became: most of the build's own lines are gone, its stages marker with them."""
+    if base is None or not str(old or "").strip():
+        return False
+    built = [ln.rstrip() for ln in str(base).splitlines() if ln.strip()]
+    if not built:
+        return False
+    from collections import Counter
+    have = Counter(ln.rstrip() for ln in str(old).splitlines())
+    kept = 0
+    for ln in built:
+        if have[ln]:
+            have[ln] -= 1
+            kept += 1
+    marker = not any(ln.startswith("<!-- stages:") for ln in str(old).splitlines())
+    return kept < HAND_SHARE * len(built) and marker
+
+
 def merge_living(old, new, base=None) -> tuple:
     """(the document to write, the lines kept from an older build at the end of Notes) for
     a rebuild of `old` as `new`, given `base`, what the tool wrote last time (None: no record).
@@ -5655,7 +5871,7 @@ def merge_living(old, new, base=None) -> tuple:
         return new, []
     o_lines, n_lines = old.splitlines(), new.splitlines()
     first = next((ln for ln in o_lines if ln.strip()), "")
-    if base is None and not _TITLE.match(first):
+    if (base is None and not _TITLE.match(first)) or rewritten_by_hand(old, base):
         raise WouldLose("the interview prep there was written by hand, not built by this tool, "
                         "so a rebuild would replace it: it is kept as it is and nothing was "
                         "written. Only if the person wants the tool's document as well: rename "
@@ -5878,6 +6094,156 @@ def add_asked(company, role, stage, question, story="", landed="", note="", date
                  "story": _text(story), "landed": landed, "note": _text(note), "source": source})
     csv_store.write_rows(path, rows, what_works.BANK_COLUMNS)
     return path
+
+
+# ---------------------------------------------------------------- after the round
+
+# How a round ended, as the person tells it: what usually comes before a next round, and what
+# usually comes before a no. Read as signs, never as a verdict (issue 371, item 8).
+_ENDED_WELL = re.compile(r"\bnext (?:round|step|stage)s?\b|\btimeline\b|\breferences?\b|"
+                         r"\bmeet the (?:team|rest)\b|\bwhen (?:could|can) you start\b|"
+                         r"\bran (?:over|long)\b|\bsell\w* (?:the role|us|me)\b|\bnotice\b|"
+                         r"\bintroduc\w+\b|\bwarm\b|\bpositive\b|\bgood (?:chat|feeling|rapport)\b",
+                         re.I)
+_ENDED_BADLY = re.compile(r"\bcut (?:it )?short\b|\bended early\b|\bwrapped up early\b|"
+                          r"\bother candidates\b|\bno (?:questions|time) for (?:mine|me)\b|"
+                          r"\bcold\b|\bflat\b|\bdistracted\b|\bnot sure\b|\bawkward\b|"
+                          r"\bwe'?ll be in touch\b", re.I)
+
+
+def read_of(asked, minutes=0, booked=0, ended="") -> tuple:
+    """(the honest read in a plain sentence, the reasons) from the debrief: how many answers
+    landed, how long it ran against the time booked, and how it ended. Never a number, and
+    never better than the signs."""
+    landed = [_text(x[2]).lower() for x in asked]
+    yes, part, no = landed.count("yes"), landed.count("partly"), landed.count("no")
+    good, bad, why = 0, 0, []
+    if landed:
+        if no == 0 and yes >= part:
+            good += 1
+            why.append("most answers landed")
+        elif no > yes:
+            bad += 1
+            why.append("more answers were shaky than landed")
+        else:
+            why.append("the answers were mixed")
+    if minutes and booked:
+        if minutes >= booked:
+            good += 1
+            why.append("it ran its full time or longer")
+        elif minutes <= 0.75 * booked:
+            bad += 1
+            why.append("it ended well before its time")
+    if _ENDED_WELL.search(_text(ended)):
+        good += 1
+        why.append("how it ended pointed to what comes next")
+    if _ENDED_BADLY.search(_text(ended)):
+        bad += 1
+        why.append("how it ended was cool")
+    if good >= 2 and not bad:
+        read = "A good chance: the signs point to a next step."
+    elif bad >= 2 and not good:
+        read = "Below even, honestly: the signs lean against it, so keep other processes moving."
+    elif good > bad:
+        read = "Better than even, though not certain."
+    elif bad > good:
+        read = "Hard to call, leaning against: keep other processes moving."
+    else:
+        read = "Hard to call: nothing points clearly either way."
+    return read, why
+
+
+def debrief(company, role, stage, asked, minutes=0, ended="", today=None) -> dict:
+    """Keep a round's debrief: each question asked (who asked it, the question, whether it
+    landed, what was shaky) in the question bank, the round ticked held, and one dated note
+    in outcome.md with its length, who asked what and how it ended. The next round's pack and
+    live prep start from it: the questions that did not land come first (issue 371, item 8).
+    Returns {"read", "why", "recorded", "note", "folder"}."""
+    today = _text(today) or person.today().isoformat()
+    tracker = what_works._csv(person.state("job_search_tracker.csv"))
+    row = _row(company, role, tracker, state.load_contacts(person.state("network_contacts.csv")))
+    company, role = _text(row.get("company")) or company, _text(row.get("role")) or role
+    folder = docpaths.app_folder(company, role)
+    path = os.path.join(folder, "outcome.md")
+    stages = what_works.outcome_stages(_read(path), today)
+    if not _text(stage):
+        held = [s for s in stages if s.get("date") and s["date"] <= today]
+        stage = held[-1]["label"] if held else ""
+    if not _text(stage):
+        raise ValueError("which round was it? give it with --stage, as outcome.md names it")
+    booked = next((int(s.get("minutes") or 0) for s in stages if _same_round(s["label"], stage)), 0)
+    recorded = 0
+    for who, question, landed, note in asked:
+        landed = _text(landed).lower()
+        if landed not in what_works.LANDED:
+            raise ValueError("whether it landed is one of %s" % ", ".join(what_works.LANDED))
+        said = "; ".join(x for x in (("asked by " + _text(who)) if _text(who) else "", _text(note)) if x)
+        if add_asked(company, role, stage, question, landed=landed, note=said, date=today):
+            recorded += 1
+    if os.path.exists(path):
+        tick_stage(path, stage)
+    read, why = read_of(asked, minutes, booked, ended)
+    parts = ["%s debrief" % stage]
+    if minutes:
+        parts.append("ran %d minutes%s" % (minutes, " of %d booked" % booked if booked else ""))
+    for who, question, landed, note in asked:
+        parts.append("%s asked \"%s\" (landed: %s%s)" % (
+            _text(who) or "they", _text(question), _text(landed).lower(),
+            "; " + _text(note) if _text(note) else ""))
+    if _text(ended):
+        parts.append("it ended: %s" % _text(ended))
+    note = "- %s: %s." % (today, "; ".join(parts).rstrip("."))
+    text = _read(path) or ("# Outcome: %s - %s\n\n**Status:** in_progress\n\n## Interview "
+                           "stages reached\n\n## Notes\n" % (company, role))
+    if note not in text:
+        if re.search(r"^## Notes\s*$", text, re.M):
+            text = text.rstrip("\n") + "\n" + note + "\n"
+        else:
+            text = text.rstrip("\n") + "\n\n## Notes\n" + note + "\n"
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    return {"read": read, "why": why, "recorded": recorded, "note": note, "folder": folder,
+            "company": company, "role": role, "stage": stage}
+
+
+def refresh(company, role="", today=None) -> dict:
+    """After an edit to a process's interview_prep.md, the one file a prep change touches:
+    what the page will show from it, read once (issue 371, item 9). The prep's own checks,
+    the record-against-prep checks for one written by hand, and whether its live prep is fit
+    to show, behind the edit, failing newer checks, made for another plan of the round, or
+    missing; each with the one command that puts it right. Returns {"path", "problems",
+    "live", "fix", "company", "role", "stage"}."""
+    import interview_live
+    ctx = gather(company, role, today=today)
+    path = living_path(ctx)
+    if not os.path.exists(path):
+        raise LookupError("no interview prep for %s yet: build it with pack --write" % ctx["company"])
+    problems = [(q, w) for q, w in check(path) if q != DRAFT]
+    folder = ctx["folder"]
+    doc = interview_live.load(folder)
+    stage = next((s for s in ctx["stages"] if _same_round(s["label"], ctx["stage"])),
+                 {"label": ctx["stage"]})
+    args = (ctx["company"], ctx["role"], ctx["stage"])
+    if doc is None:
+        live, fix = "none", ("python3 tools/interview_pack.py live \"%s\" --role \"%s\" --stage "
+                             "\"%s\" --out <scratch>/live.json, then live --fill <your words "
+                             "file> --write" % args)
+    elif _text(doc.get("stage")) and not _same_round(doc["stage"], ctx["stage"]):
+        live, fix = "other round", interview_live.MOVED % ("it was made for %s" % doc["stage"],) + args
+    elif interview_live.behind(folder, doc):
+        live, fix = "behind", interview_live.BEHIND % args
+    elif interview_live.details_changed(folder, stage):
+        live, fix = "moved", interview_live.MOVED % ((interview_live.details_changed(folder, stage),)
+                                                     + args)
+    elif interview_live.recheck(folder, doc):
+        live, fix = "unfit", interview_live.UNFIT % (("its checks grew stricter since it was "
+                                                      "written",) + args[:2])
+    else:
+        live, fix = "shown", ""
+    _touched(ctx["company"], ctx["role"])
+    return {"path": path, "problems": problems, "live": live, "fix": fix,
+            "company": ctx["company"], "role": ctx["role"], "stage": ctx["stage"]}
 
 
 def rework_entry(question, note, date=None, where="mock") -> str:
@@ -6675,6 +7041,28 @@ def main(argv=None) -> int:
                     "question (interview_live.words_into); a whole filled copy is taken too")
     lv.add_argument("--write", action="store_true", help="save it, once every check passes")
     lv.add_argument("--today", type=_day)
+    db = sub.add_parser("debrief", help="keep a round's debrief: who asked what, what landed, "
+                                        "how long it ran and how it ended; tick it held and give "
+                                        "an honest read")
+    db.add_argument("company")
+    db.add_argument("--role", default="")
+    db.add_argument("--stage", default="", help="as outcome.md names it; default the last held")
+    db.add_argument("--minutes", type=int, default=0, help="how long it actually ran")
+    db.add_argument("--ended", default="", help="how it ended, in the person's words")
+    db.add_argument("--asked", nargs=4, action="append", default=[],
+                    metavar=("WHO", "QUESTION", "LANDED", "NOTE"),
+                    help="one question: who asked it, the question, yes|partly|no, and what was "
+                         "shaky or what worked (\"\" for nothing); repeatable")
+    db.add_argument("--today", type=_day)
+    rf = sub.add_parser("refresh", help="after an edit to interview_prep.md: check it, say whether "
+                                        "its live prep is fit to show, and draw the page from it "
+                                        "in the same step")
+    rf.add_argument("company")
+    rf.add_argument("--role", default="")
+    rf.add_argument("--view", default="", metavar="OUT_DIR",
+                    help="draw the page too: app.py view into this folder")
+    rf.add_argument("--dump", default="", help="with --view: the page as read once already")
+    rf.add_argument("--today", type=_day)
     lc = sub.add_parser("live-check", help="is the saved live prep still fit to show")
     lc.add_argument("company")
     lc.add_argument("--role", default="")
@@ -6703,6 +7091,35 @@ def main(argv=None) -> int:
             return _logistics(a)
         if a.cmd in ("live", "live-check"):
             return _live(a)
+        if a.cmd == "debrief":
+            got = debrief(a.company, a.role, a.stage, [tuple(x) for x in a.asked], a.minutes,
+                          a.ended, a.today)
+            print("kept: %d question(s) in the question bank, and in %s/outcome.md: %s"
+                  % (got["recorded"], _rel(got["folder"]), got["note"][2:]))
+            print("honest read: %s%s" % (got["read"], " (%s)" % "; ".join(got["why"])
+                                         if got["why"] else ""))
+            print("next: once the next round is known, book it (book) and build its pack, which "
+                  "leads with what did not land: python3 tools/interview_pack.py pack \"%s\" "
+                  "--role \"%s\" --stage \"<the next round>\" --write" % (got["company"], got["role"]))
+            _touched(got["company"], got["role"])
+            return 0
+        if a.cmd == "refresh":
+            got = refresh(a.company, a.role, a.today)
+            for where, why in got["problems"]:
+                print("- %s: %s" % (where, why))
+            print("%s: %s" % (_rel(got["path"]), "%d thing(s) to fix before it is ready"
+                                                   % len(got["problems"]) if got["problems"]
+                                                   else "ready"))
+            print("live prep: %s%s" % (REFRESH_LIVE[got["live"]], ": " + got["fix"] if got["fix"] else ""))
+            if a.view:
+                import subprocess
+                cmd = refresh_view(a.view, a.dump)
+                sys.stdout.flush()
+                return subprocess.run(cmd).returncode
+            print("then draw the page once, from the read you already have: python3 tools/app.py "
+                  "view <out_dir> --dump <dump> (or refresh again with --view <out_dir> --dump "
+                  "<dump>)")
+            return 0
         if a.cmd == "feedback":
             answer = a.answer if a.answer is not None else _read(a.answer_file)
             if not _text(answer):
@@ -6759,6 +7176,17 @@ def main(argv=None) -> int:
                 raise ValueError("%r is not a time zone this can place: give its name, like "
                                  "America/Toronto or Europe/London" % a.zone)
             folder = docpaths.app_folder(company, role)
+            # A time with no zone for a round held in a city on another clock is asked about,
+            # never read in the person's own zone (issue 369, item 11).
+            if _text(a.time) and not _text(a.zone):
+                there = what_works.zone_unsure(dict(stage, label=label, time=a.time, zone=""),
+                                               format_=_text(a.format_) or stage_format(
+                                                   _read(os.path.join(folder, "outcome.md")), label))
+                if there:
+                    raise ValueError(
+                        "%s is held where the clock is %s's, and %s was given with no time zone. "
+                        "Ask which zone the time is in, then book it again with --zone (%s if "
+                        "the invite gives the time where it is held)" % (label, there, a.time, there))
             line = record_stage(folder, company, role, label, date, a.with_, today=today,
                                 time=a.time, zone=a.zone, minutes=a.minutes, due=a.due,
                                 format_=a.format_)
@@ -7000,6 +7428,22 @@ def _live(a) -> int:
     print("Every check passes%s." % ("" if a.write else ": run again with --fill and --write "
                                                        "to keep it"))
     return 0
+
+
+REFRESH_LIVE = {"shown": "fit to show, and the page shows it",
+                "none": "none saved, so the page shows the prep itself",
+                "other round": "made for another round, so the page shows the prep itself",
+                "behind": "behind this edit, so the page shows the prep itself until it is built again",
+                "moved": "made for an earlier plan of the round, so the page shows the prep itself",
+                "unfit": "failing checks added since, so the page shows the prep itself"}
+
+
+def refresh_view(out_dir, dump="") -> list:
+    """The page drawn from what changed, in the same step: app.py view, pinned to the versions
+    of the read already made (never a version written by hand)."""
+    cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py"),
+           "view", out_dir]
+    return cmd + (["--dump", dump] if dump else [])
 
 
 def _show(ctx, write=False) -> bool:

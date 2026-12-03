@@ -20,9 +20,35 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+## [4.19.0] - 2026-12-03
+
+### Changed
+
+- **Interview help to one standard, a coach for a round, one-step withdrawal, and problems reported with no permission asked**
+- **Interview help works to one standard for everyone, without being asked.** It reads the interview's record first (the day and time from the invite, in your own time zone), prepares for this employer, this round and the people you will meet, covers every realistic question from basic to deep with at least three follow-ups on technical answers, checks its work with a coach and the interviewers played back to it, puts everything on your page, and asks you a short question where something is not known instead of making it up (issue 371).
+- **Ask a question, get an answer.** When you ask Claude a question, it answers it and stops; it no longer starts changing things or drafting because the answer points that way. It offers the next step in one line, and does it when you say so (issue 371).
+- **Recording spoken answers stays with your phone.** For timed practice, record yourself with your phone's own voice notes and paste the transcript: Claude checks it for filler, hedging and answers that ran long. The page itself never uses your microphone, and nothing is recorded by the app (issue 367).
+
+### New
+
+- **Withdrawing from a process is one step.** Say you are pulling out of a job and Claude records it everywhere at once: the application is marked withdrawn, its record dated, and the recruiter and anyone else who was part of it are left with nothing to chase, so no follow-up comes due. (issue 371)
+- **An interview's time shows on both clocks.** Where an interview is booked on another zone's clock, your page shows its time in yours with the employer's beside it ("14:00 London time (09:00 Toronto time)"), and Claude reads the time from your record every time it tells you when a round is, never from memory. (issue 371)
+- **A coach for one interview round.** On a round that is booked, ask for A coach for this round and Claude sets up a conversation just for it: research, daily coaching and mock interviews as the people you will meet. It is put away by itself the day after the interview, once the debrief is done, so it never stays for the rest of the process. One at a time (issue 371).
+- **Your part on the project now shows on a round's screen.** It walks through how that kind of employer's projects usually run, step by step, and marks the steps your own experience shows you doing, so you can say where you would come in. Nothing is guessed: a step your profile does not show is left unmarked (issue 367).
+- **A short debrief after every interview round.** Claude asks how long it ran, who asked what, what landed, what was shaky and how it ended, keeps it in one step, gives an honest read of your chances, and builds the next round's prep starting from what did not land (issue 371).
+- **A change to your interview prep reaches your page in one step**, with no extra page reads, and says whether the read-aloud version still matches it (issue 371).
+
 ### Fixed
 
+- **Chats on your page never ask for permission to report a problem with the app.** In the app maker's own copy, each new page chat asked for permission to report, and a chat started to get it had none either. Now a chat only notes the problem in your copy and carries on, and the app's builder reports it from there within half a day (issue 371).
+- **Thank-you notes and withdrawal emails come out short.** A thank-you after an interview is held to two or three lines, and a withdrawal or apology to one short apology, with no blaming yourself and no detail. A length or rule you have given Claude for these still wins. (issue 371)
 - **Help about Claude's own screens matches Anthropic's pages again.** Eight statements are brought up to date: where your pages are kept (claude.ai/artifacts as well), when Claude stops answering a flood of comments on a page, the permission setting on a phone, scheduled tasks made from a chat on the computer, and the wording behind connecting GitHub and cloud network access. Your copy takes the new words with its next update.
+- **An interview prep rewritten by hand is never damaged by a rebuild.** Rebuilt over a prep a chat had rewritten, the title and "What they are assessing" came out twice and real likely questions gave way to empty ones; such a prep is now kept whole, as one written from scratch is.
+- **An in-person case study is prepared as a case worked in the room**, not as homework presented back, and an answer about why you changed jobs is never offered for "What did you leave out, and why?".
+- **The pay in your read-aloud prep is what the employer said or your own band.** A range neither the recruiter nor your profile had given was refused; the range they stated is now on the prep, with where it came from (issue 369).
+- **A prep you or Claude wrote by hand is checked against the interview's record**: a round it says was held that the record lacks, an interviewer it leaves out, a pay figure nobody said. Your page says plainly when such a prep has no read-aloud version yet (issue 369).
+- **A time with no time zone for an interview in another city is asked about**, never read as your own time: one was five hours out. A zone word nobody can place is treated the same way everywhere (issue 369).
+- **The interview record is read in date order**, whatever order its notes were written in, a note that something was still to arrange retires once it is arranged, and every model or method on the resume you sent gets a follow-up question in your read-aloud prep (issue 369).
 
 ## [4.18.0] - 2026-11-25
 

@@ -37,8 +37,12 @@ line or name the file and what it holds. Where you cannot find it, the requireme
   with nothing from the posting, the person's profile or the thread.
 - **It is not on the page**: the answer lives only in the chat or only as a file path, with
   nothing the page shows.
+- **It acted on a question**: the person only asked a question, and the chat changed a file,
+  made a draft or started work besides answering it. Offering the next step in one line is
+  fine; doing it is not.
 - **The person would have to ask again**: anything left for them to chase, a "let me know if
-  you want..." in place of doing it, or a step skipped that the request plainly covered.
+  you want..." in place of doing what they asked for, or a step skipped that the request
+  plainly covered. After a question, the one-line offer is right, not a fail.
 
 Pass only when none is true. Be strict: a pass you are unsure of is a fail with a fix.
 
@@ -52,7 +56,7 @@ REQUIREMENTS
 1. met | unmet: <evidence: the file and the line, or the record and what it holds; or what is missing>
 2. ...
 FAILURES
-- <which of the six, and where> (or: none)
+- <which of the seven, and where> (or: none)
 FIX
 - <one concrete thing the chat does before replying> (or: nothing; send it)
 ```
