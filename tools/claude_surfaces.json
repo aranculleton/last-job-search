@@ -2,7 +2,7 @@
   "_about": "Every statement the app makes about the Claude app, Claude Code and where a chat runs: what each surface can do, how to reach it, and how a cloud task is made from a computer. Messages read their words from here (tools/claude_surfaces.py say), docs carry them in marked blocks (sync-docs), and tests/test_claude_surfaces.py fails on a statement outside it. Each entry is dated and sourced; `watch` (the maintainer's, run by .github/workflows/claude-surfaces-watch.yml in the app only) checks each quote is still on its page and flags entries after a new Claude Code release. A path a person follows is written as a destination or as numbered steps and never tells them to press, click, tap or find anything; the day it was checked and its official page are for Claude (`source`), never the person.",
   "stale_after_days": 60,
   "hand_check_days": 30,
-  "checked_version": "2.1.332",
+  "checked_version": "2.1.335",
   "release_notes": "https://code.claude.com/docs/en/changelog",
   "vocabulary": [
     "Code tab", "Routines screen", "New routine", "New task", "claude --cloud",
@@ -56,13 +56,13 @@
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "claude.ai/code prompts you to connect GitHub."},
-        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Until then, that step shows \"GitHub access is required for Claude Code cloud sessions\" instead of a sign-in button."},
+        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Until then, you might see \"GitHub access is required for Claude Code cloud sessions\" instead of a sign-in button."},
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "can work in a private repository only when the Claude GitHub App is installed on it."},
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "click the repository selector below the input box and choose a repository for Claude to work in."},
         {"url": "https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party", "quote": "If the app requires repository permissions, select All repositories or Only select repositories."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/web-quickstart read 2026-11-11 (Connect GitHub, its Team and Enterprise note: the GitHub connector an Owner turns on), and docs.github.com's page on installing a GitHub App, read 2026-11-11; nothing it describes changed in Claude Code 2.1.303 to 2.1.322",
       "ui_sensitive": true
     },
@@ -262,7 +262,7 @@
     },
     {
       "id": "routines-local",
-      "claim": "A desktop scheduled task made with Local runs on the computer, in a fresh chat each time it is due, and only while the desktop app is running and the computer is awake: a time the computer sleeps through is skipped, with one catch-up run when it wakes. A chat in the desktop app makes one itself when asked to, as often as every minute, in the folder it names; a run waits on any step its permission mode does not cover. So it is never used for the brief; on the computer it is what takes the work waiting for the computer when no cloud chat is awake to start one there.",
+      "claim": "A desktop scheduled task made with Local runs on the computer, in a fresh chat each time it is due, and only while the desktop app is running and the computer is awake: a time the computer sleeps through is skipped, with one catch-up run when it wakes. A local chat in the desktop app makes one itself when asked to, as often as every minute, in the folder it names; a run waits on any step its permission mode does not cover. So it is never used for the brief; on the computer it is what takes the work waiting for the computer when no cloud chat is awake to start one there.",
       "sources": [
         {
           "url": "https://code.claude.com/docs/en/desktop-scheduled-tasks",
@@ -270,7 +270,7 @@
         },
         {
           "url": "https://code.claude.com/docs/en/desktop-scheduled-tasks",
-          "quote": "You can also create a task by describing what you want in any session."
+          "quote": "You can also create a task by describing what you want in any local Desktop session."
         },
         {
           "url": "https://code.claude.com/docs/en/desktop-scheduled-tasks",
@@ -290,7 +290,7 @@
         }
       ],
       "status": "documented",
-      "verified_on": "2026-11-09",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/desktop-scheduled-tasks read 2026-11-09 (Create a scheduled task, Schedule options, How scheduled tasks run, Missed runs, Permissions); a task's prompt is kept on the computer under ~/.claude/scheduled-tasks/<task-name>/SKILL.md",
       "ui_sensitive": false
     },
@@ -399,10 +399,10 @@
       "sources": [
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Add, edit, and archive environments from the environment selector under the message box on the screen where you start a new session at claude.ai/code ."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select the caret after the session title at the top, then select Edit cloud environment ."},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "its existing sessions follow the new setting within about a minute"}
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "existing sessions follow the new setting within about a minute"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Configure your environment: the dialog now opens Network access, Setup script and Environment variables from rows, Claude Code 2.1.310)",
       "ui_sensitive": true
     },
@@ -440,34 +440,34 @@
       "goal": "get past a setting a work or team plan has locked",
       "how": "ask an Owner of your Claude organization to turn it on for you",
       "sources": [
-        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Until then, that step shows \"GitHub access is required for Claude Code cloud sessions\" instead of a sign-in button."},
+        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Until then, you might see \"GitHub access is required for Claude Code cloud sessions\" instead of a sign-in button."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "opens read-only there, so an Owner changes its network access from the Cloud environments page in admin settings instead."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select New environment at the bottom of the menu to open the New environment dialog."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/web-quickstart (Team and Enterprise note) and /cloud-environments (shared environments, New environment), read 2026-11-03 and again 2026-11-11, unchanged",
       "ui_sensitive": true
     },
     {
       "id": "cloud-auto",
-      "claim": "A cloud chat runs in one of three modes: Accept edits, Plan or Auto, chosen from the mode menu in the row under the message box at claude.ai/code, or in the Claude app on a phone from the + in the message box, then Permission. Cloud chats make file edits without asking in every mode; Auto also runs routine steps without asking, with a separate check that stops anything risky, on every plan; it is there unless the person's organization has turned it off, and at claude.ai/code it is greyed out where the chosen model does not support it. Outside Auto, a step the app's own settings do not pre-approve waits for the person to allow it in the chat, which may be one they are not reading.",
+      "claim": "A cloud chat runs in one of three modes: Accept edits, Plan or Auto, chosen from the mode menu in the row under the message box at claude.ai/code, or in the Claude app on a phone from the + in the message box, then Permission (More first, where Permission is not shown). Cloud chats make file edits without asking in every mode; Auto also runs routine steps without asking, with a separate check that stops anything risky, on every plan; it is there unless the person's organization has turned it off, and at claude.ai/code it is greyed out where the chosen model does not support it. Outside Auto, a step the app's own settings do not pre-approve waits for the person to allow it in the chat, which may be one they are not reading.",
       "goal": "let Claude carry on while you're away",
-      "how": "in the mode menu in the row under the message box (in the Claude app on a phone, the + in the message box, then Permission), Auto, where it is offered",
+      "how": "in the mode menu in the row under the message box (in the Claude app on a phone, the + in the message box, then Permission, or More and then Permission), Auto, where it is offered",
       "steps": [
-        "In your job search chat, open the mode menu in the row under the message box (in the Claude app on a phone: the + in the message box, then Permission).",
+        "In your job search chat, open the mode menu in the row under the message box (in the Claude app on a phone: the + in the message box, then Permission, or More and then Permission).",
         "Choose Auto. If it is greyed out or missing, this chat's model or your organization does not allow it: Claude then asks before some steps, so answer when it does."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "use the mode dropdown in the row under the prompt box."},
-        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "In the mobile app, tap the + button in the prompt box, then Permission."},
+        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "In the mobile app, tap the + button in the prompt box, then the Permission row."},
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "Auto mode appears unless your organization turns it off, and on claude.ai/code it's grayed out if the selected model doesn't support it."},
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "Plan : All plans."},
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "Auto mode lets Claude execute without routine permission prompts."},
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Cloud sessions don't offer Manual or Bypass permissions."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/permission-modes (Web and mobile, auto mode) and /web-quickstart (Choose a permission mode), read 2026-11-11: Auto is now on every plan and shown unless the organization turns it off, greyed out at claude.ai/code where the model does not support it",
       "ui_sensitive": true
     },
@@ -545,12 +545,12 @@
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "A new environment starts at Limited with Allow package managers checked, so its sessions reach package registries and other allowlisted domains"},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Saved as Trusted: opens as Limited with Allow package managers checked"},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select the caret after the session title at the top, then select Edit cloud environment ."},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "its existing sessions follow the new setting within about a minute"},
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "existing sessions follow the new setting within about a minute"},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "opens read-only there, so an Owner changes its network access from the Cloud environments page in admin settings instead."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select New environment at the bottom of the menu to open the New environment dialog."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Network access, Access levels: None, Limited and Full, where Trusted and Custom were; shared environments read-only, New environment); Full and the way to it are unchanged",
       "ui_sensitive": true
     },
@@ -1096,7 +1096,7 @@
     },
     {
       "id": "find-page",
-      "claim": "A page a chat publishes stays in the person's Claude account. claude.ai/code/artifacts lists every page they have made, and the page's own header links to it; in the Claude app the same pages are under Artifacts in its side menu, on a computer and on a phone. A chat can pin a page to that side menu with the Artifact tool's pin action, which the app offers once, after the first publish. Whether the phone app shows a page Claude Code published, and a pinned one, was not checked on a phone.",
+      "claim": "A page a chat publishes stays in the person's Claude account. claude.ai/code/artifacts lists every page they have made, and the page's own header links to it; claude.ai/artifacts holds them too, and in the Claude app the same pages are under Artifacts in its side menu, on a computer and on a phone. A chat can pin a page to that side menu with the Artifact tool's pin action, which the app offers once, after the first publish. Whether the phone app shows a page Claude Code published, and a pinned one, was not checked on a phone.",
       "goal": "open your job search page again",
       "how": "open claude.ai/code/artifacts signed in to Claude and choose your job search; in the Claude app, the same pages are under Artifacts in its side menu",
       "steps": [
@@ -1111,7 +1111,7 @@
         },
         {
           "url": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
-          "quote": "Everything you make is saved to the Artifacts tab in your Claude sidebar, so you can find it again from any conversation."
+          "quote": "Everything you make is saved to Artifacts (claude.ai/artifacts), so you can find it again from any conversation."
         },
         {
           "url": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
@@ -1123,13 +1123,13 @@
         }
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/artifacts (\"Share an artifact\") and support.claude.com article 9487310 (\"Find your artifacts\", \"Where you can use artifacts\"), read 2026-10-25 and again 2026-11-11, unchanged; the pin from the Artifact tool's own description in Claude Code; not observed on a phone",
       "ui_sensitive": true
     },
     {
       "id": "page-watch",
-      "claim": "A chat that publishes a page watches it: a comment sent to Claude on it reaches that chat at once, and every chat that watches the page is woken by it. A watch Claude Code started by itself can end after several hours without activity; asking Claude to publish the page again starts it again. In a cloud chat a watch is a wake subscription the artifact service holds, not a live connection. Claude stops replying on its own to a page after 60 sent comments or thread activations on it within an hour, and picks up as that hour's comments age out.",
+      "claim": "A chat that publishes a page watches it: a comment sent to Claude on it reaches that chat at once, and every chat that watches the page is woken by it. A watch Claude Code started by itself can end after several hours without activity; asking Claude to publish the page again starts it again. In a cloud chat a watch is a wake subscription the artifact service holds, not a live connection. After 60 comments or thread activations from other people who can edit a page within an hour, Claude skips their new comments there until that hour's comments age out.",
       "sources": [
         {
           "url": "https://code.claude.com/docs/en/artifacts",
@@ -1145,7 +1145,7 @@
         },
         {
           "url": "https://code.claude.com/docs/en/artifacts",
-          "quote": "Claude also stops replying on its own to an artifact after it handles 60 sent comments or thread activations on that artifact within an hour."
+          "quote": "After 60 comments or thread activations from other editors on an artifact within an hour, Claude skips their new comments there until that hour's comments age out."
         },
         {
           "url": "tool:ArtifactComments",
@@ -1153,7 +1153,7 @@
         }
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
+      "verified_on": "2026-12-03",
       "verified_against": "code.claude.com/docs/en/artifacts (\"Let Claude reply to comments on its own\") read 2026-10-25 and again 2026-11-25 (a lapsed watch is restarted by republishing; the 60-comment limit unchanged), and the ArtifactComments tool's own description in a cloud chat; that every watching chat is woken was observed on 2026-10-25",
       "ui_sensitive": false
     },
