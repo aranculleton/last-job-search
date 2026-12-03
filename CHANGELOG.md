@@ -20,6 +20,10 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Help about Claude's own screens matches Anthropic's pages again.** Eight statements are brought up to date: where your pages are kept (claude.ai/artifacts as well), when Claude stops answering a flood of comments on a page, the permission setting on a phone, scheduled tasks made from a chat on the computer, and the wording behind connecting GitHub and cloud network access. Your copy takes the new words with its next update.
+
 ## [4.18.0] - 2026-11-25
 
 ### Changed
