@@ -1006,8 +1006,9 @@ METHODS: dict[str, dict] = {
             (97, "2026-11-18", False, "the brief, in a cloud chat, runs the day's tidy-up of the app's own old chats whenever nothing has run it today, whichever chat answers the page or none, judged from a fresh read of the page so the page's own day mark counts; it never puts away the page's chat or its own; nothing made before needs making again"),
             (98, "2026-11-18", False, "the week's sweep of one-off tasks that have fired is marked done only by the tidy-up that did it, never when it is asked for, and a ring asks for it as a check-in does; nothing made before needs making again"),
             (99, "2026-11-18", False, "the daily tidy-up never puts away a chat of the person's own titled like a page chat (the page chat's names are matched exactly), keeps the brief's own chat while the brief is off, keeps an older page chat used well after its last save until that is saved or it has been quiet a day, judges again a chat recorded as put away whose archive never took, puts away the 3.x ops chat once no task of the search is bound to it, names the starter on the page by the last name a rename made, and never renames the computer's own chat from the cloud: that chat renames itself on the computer, once; nothing made before needs making again"),
+            (100, "2026-12-03", False, "the words about scheduled tasks made from a chat on the computer follow Anthropic's page as it reads today (a local Desktop session); nothing made before needs making again"),
         ),
-        "fingerprint": "62b2018fbde3f6d3",
+        "fingerprint": "8adbdbe2ecd90a5d",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
