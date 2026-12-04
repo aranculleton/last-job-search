@@ -1881,7 +1881,7 @@ def parts_plan(built: dict, url: str = "", listing: str | None = None,
     if url and listed is None:
         got["gone"] = []         # never taken off unseen: the Artifact tool asks for a list
     # Kept beside the build, so `app.py published --parts` records it with what the page holds.
-    with open(os.path.join(folder, LEFT_FILE), "w", encoding="utf-8") as fh:
+    with open(os.path.join(folder, LEFT_FILE), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(left, fh)
     new_kb = kb(sum(sizes[p] for p in got["new"])) if got["new"] else 0
     # Each code file is named from the page's own folder (`root`), so a publish carries its
