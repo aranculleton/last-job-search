@@ -1,6 +1,6 @@
 # The weekly builder: fix what the week reported, and release it
 
-The maintainer's scheduled task "App builder: weekly fixes and release" started this run, in its
+The maintainer's scheduled task "Last Job Search · Builder, weekly" started this run, in its
 own chat made with the app attached: every Wednesday at 23:15 UK time, just after their weekly usage starts again, or
 at once when a chat in their copy poked it for a bug that stops their search
 (`tools/app_bug.py wake`). During the week, reports only queue. This file stands alone: it is
@@ -81,7 +81,7 @@ the release.
 **One only the maintainer's hand can finish** (a permission rule in `.claude/settings.json`,
 which Auto never lets a chat change, or a check on their own computer): do all the rest of it
 on a branch of its own, with its test, pushed; then one comment naming the one step left in
-the words they act on: "Open the chat App builder (weekly fixes and release), switch it to
+the words they act on: "Open the chat Last Job Search · Builder, switch it to
 Accept edits, and send: do the maintainer items." Label it `needs-maintainer`. When the
 maintainer sends "do the maintainer items" in this chat: for each such issue, make the step
 left on its branch, run its tests and the gate, merge it the usual way (no release unless

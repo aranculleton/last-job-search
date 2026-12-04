@@ -1014,8 +1014,9 @@ METHODS: dict[str, dict] = {
             (99, "2026-11-18", False, "the daily tidy-up never puts away a chat of the person's own titled like a page chat (the page chat's names are matched exactly), keeps the brief's own chat while the brief is off, keeps an older page chat used well after its last save until that is saved or it has been quiet a day, judges again a chat recorded as put away whose archive never took, puts away the 3.x ops chat once no task of the search is bound to it, names the starter on the page by the last name a rename made, and never renames the computer's own chat from the cloud: that chat renames itself on the computer, once; nothing made before needs making again"),
             (100, "2026-12-03", False, "the words about scheduled tasks made from a chat on the computer follow Anthropic's page as it reads today (a local Desktop session); nothing made before needs making again"),
             (101, "2026-12-03", False, "the daily tidy-up keeps a coach for one round until the day after that round, then puts it away like any other chat the app made (issue 371)"),
+            (102, "2026-12-04", False, "the daily tidy-up never puts away a chat named \"Last Job Search \u00b7 Builder\", the app maintainer's builder chats"),
         ),
-        "fingerprint": "5a1b07753effa689",
+        "fingerprint": "8f77432640326c2b",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",

@@ -332,7 +332,7 @@ def test_the_builders_task_runs_wednesday_night_uk_time_in_a_chat_made_with_the_
     args = trig["args"]
     assert "create_new_session_on_fire" not in args and "notifications" not in args
     assert args["persistent_session_id"] == app_bug.BUILDER_CHAT
-    assert args["name"] == app_bug.BUILDER_TASK == "App builder: weekly fixes and release"
+    assert args["name"] == app_bug.BUILDER_TASK == "Last Job Search \u00b7 Builder, weekly"
     # Just after the maintainer's weekly usage starts again, Wednesdays at 23:00 UK time.
     assert args["cron_expression"] == "CRON_TZ=Europe/London 15 23 * * 3"
     assert routines.read_cron(args["cron_expression"])["days"] == [3]
@@ -412,15 +412,16 @@ def test_a_builder_hands_over_to_its_successor_moves_its_tasks_and_archives_itse
     for kind in ("week", "version"):
         got = app_bug.handover(kind, "example-owner/my-search", "session_EXAMPLECHAT")
         tools = [c["tool"] for c in got["calls"]]
-        assert tools == ["create_session", "list_triggers", "create_trigger", "delete_trigger",
-                         "archive_session"], tools
+        assert tools == ["create_session", "set_session_title", "list_triggers", "create_trigger",
+                         "delete_trigger", "archive_session"], tools
         made = got["calls"][0]["args"]
         assert made["source_url"] == f"https://github.com/{app_setup.APP_REPO}"
         assert made["permission_mode"] == "auto"
         # The next builder runs on the builders' own setup, which pre-approves its hand-over.
         assert app_bug.BUILDER_ENV_NAME in made["environment_id"]
-        assert "session_EXAMPLECHAT" in got["calls"][1]["why"]
-        moved = got["calls"][2]["args"]
+        assert got["calls"][1]["args"]["title"] == made["title"]
+        assert "session_EXAMPLECHAT" in got["calls"][2]["why"]
+        moved = got["calls"][3]["args"]
         assert moved["persistent_session_id"] != "session_EXAMPLECHAT"
         assert "word for word" in moved["prompt"]
         assert got["calls"][-1]["args"] == {"session_id": "session_EXAMPLECHAT"}
@@ -432,6 +433,26 @@ def test_a_builder_hands_over_to_its_successor_moves_its_tasks_and_archives_itse
     # The next weekly chat can still be asked for the maintainer items with no other context.
     assert "do the maintainer items" in app_bug.BUILDER_CHAT_PROMPT
     assert app_bug.BUILDER_PROMPT in app_bug.BUILDER_CHAT_PROMPT
+
+
+def test_the_builder_chats_are_named_like_the_apps_others_and_never_tidied_away():
+    """The maintainer, 2026-12-04: the builder chats are named like the app's other chats. A
+    version's builder came up as "last-job-search builder", not the title asked for, so the
+    hand-over sets the name again; and the copy's tidy-up puts away a finished chat named
+    "Last Job Search \u00b7 ...", so a builder chat (both builder tasks fire into one) is never
+    taken for one."""
+    import computer
+    import tidy
+    version = app_bug.handover("version", "example-owner/my-search", "session_EXAMPLECHAT")
+    week = app_bug.handover("week", "example-owner/my-search", "session_EXAMPLECHAT")
+    assert version["calls"][0]["args"]["title"] == "Last Job Search \u00b7 Builder"
+    assert week["calls"][0]["args"]["title"] == "Last Job Search \u00b7 Builder, weekly"
+    assert app_bug.OLD_BUILDER_TASK in version["calls"][3]["args"]["name"]
+    assert app_bug.OLD_BUILDER_TASK in app_bug._fire("") and app_bug.OLD_BUILDER_TASK in app_bug._fire("trig_EXAMPLE")
+    for name in (app_bug.VERSION_TITLE, app_bug.BUILDER_TASK):
+        assert not tidy.APP_TITLE.match(name) and not computer.APP_CHAT.match(name), name
+    for job in ("Last Job Search \u00b7 Finding jobs, 16 Nov", "Last Job Search \u00b7 Builders prep, 16 Nov"):
+        assert tidy.APP_TITLE.match(job) and computer.APP_CHAT.match(job), job
 
 
 def test_the_next_version_builder_gets_the_builder_prompt_with_no_notes_and_the_copy_named():

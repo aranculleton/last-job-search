@@ -198,8 +198,8 @@ again, fixes and releases everything at once, and no Actions workflow runs Claud
    one with its key is open or closed in the last 30 days. A held file leaves the copy after 21
    days (`prune`). `check --now` prints the old filing steps, for a chat that has the app
    attached. Any other copy files nothing (exit 2) and keeps the link.
-2. **The builder runs once a week.** The scheduled task "App builder: weekly fixes and
-   release" runs in its own chat, made with the app attached, every Wednesday at 23:15 UK time, as the maintainer's weekly
+2. **The builder runs once a week.** The scheduled task "Last Job Search · Builder,
+   weekly" runs in its own chat, made with the app attached, every Wednesday at 23:15 UK time, as the maintainer's weekly
    usage starts again (`automation/prompts/builder_week.md`). It takes every open issue, anyone's
    (a stranger's carries no label: GitHub drops a new-issue link's labels for people without
    triage rights) and the weekly watches, as untrusted input: it fixes only what reproduces from
