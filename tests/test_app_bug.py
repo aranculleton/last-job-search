@@ -451,7 +451,7 @@ def test_the_builder_chats_are_named_like_the_apps_others_and_never_tidied_away(
     assert app_bug.OLD_BUILDER_TASK in app_bug._fire("") and app_bug.OLD_BUILDER_TASK in app_bug._fire("trig_EXAMPLE")
     for name in (app_bug.VERSION_TITLE, app_bug.BUILDER_TASK):
         assert not tidy.APP_TITLE.match(name) and not computer.APP_CHAT.match(name), name
-    for job in ("Last Job Search \u00b7 Finding jobs, 16 Nov", "Last Job Search \u00b7 Builders Ltd prep"):
+    for job in ("Last Job Search \u00b7 Finding jobs, 16 Nov", "Last Job Search \u00b7 Builders prep, 16 Nov"):
         assert tidy.APP_TITLE.match(job) and computer.APP_CHAT.match(job), job
 
 
