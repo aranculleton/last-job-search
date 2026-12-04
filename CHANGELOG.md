@@ -20,6 +20,10 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page updated many times can be updated again.** Each update left the page's old code files on it, so a page republished about 90 times reached the most files a page may hold and every update after that was refused. Claude now keeps count, checks the page's own list of files before it fills up, and takes the old ones off first; a page that is already full is cleared the next time it updates, with nothing for you to do (issue 379).
+
 ## [4.19.0] - 2026-12-03
 
 ### Changed

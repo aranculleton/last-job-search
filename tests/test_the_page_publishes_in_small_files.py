@@ -504,9 +504,10 @@ def _published_older(copy, out: str, pick) -> tuple:
     build of each file `pick(held)` names: the page as last published, before an update
     changed those files. The files picked, as the build now names them."""
     copy.page(current=True)
-    copy.run("page", "--out-dir", out, "--url", PAGE)
+    _with_list(copy, out, '- "index.html"  text/html  900 bytes')             # the first publish in parts, planned from the page's own list
     copy.run("published", PAGE, "--parts", out)
     rec = _app_json(copy)
+    assert rec["left"] == [], rec                      # it holds nothing it no longer loads
     older = tuple(pick(rec["code"]))
     swap = {p: re.sub(r"\.[0-9a-f]{6,}\.(js|css)$", r".0a1b2c3d4e.\1", p) for p in older}
     assert all(swap[p] != p for p in older), swap
@@ -546,6 +547,7 @@ def test_the_list_is_asked_for_only_where_the_record_cannot_say(copy, tmp_path):
     said = copy.run("page", "--out-dir", out, "--url", PAGE)
     assert "action list, scope files" in said and f"--url {PAGE} --on-page -" in said, said
     assert "Artifact, action publish" not in said, said
+    _with_list(copy, out, '- "index.html"  text/html  900 bytes')
     copy.run("published", PAGE, "--parts", out)
     other = PAGE + "-other"
     said = copy.run("page", "--out-dir", out, "--url", other)
@@ -586,3 +588,63 @@ def test_a_list_copied_short_or_with_placeholder_sizes_is_refused(copy):
     # --whole, the way out the refusal names, puts every file up whatever the list says.
     said = copy.run("page", "--out-dir", out, "--url", PAGE, "--on-page", path, "--whole")
     assert len(_files_named(said)) == len(_app_json(copy)["code"]), said
+
+
+def _stale(n: int) -> tuple:
+    return tuple(f"code/js/old-part-{i:03d}.0a1b2c3d4e.js" for i in range(n))
+
+
+def test_a_page_full_of_old_builds_is_emptied_before_anything_goes_up(copy):
+    """A page republished about 90 times held 511 files, most of them code from old builds,
+    since each publish keeps every file it does not name; the next republish was refused
+    ("manifest exceeds 512 entries") and retrying could not help (issue #379). An older
+    copy's record says nothing of what was left, so the page's own list is read first, every
+    old file comes off in publishes of their own of at most GONE_MAX, before the page goes
+    up, and the record then says nothing is left."""
+    import app_listen
+    out = os.path.join(copy.root, "built")
+    copy.page(current=True)
+    _with_list(copy, out, '- "index.html"  text/html  900 bytes')
+    copy.run("published", PAGE, "--parts", out)
+    rec = _app_json(copy)
+    rec.pop("left")                                    # a record written before this fix
+    with open(os.path.join(copy.profile, "app.json"), "w", encoding="utf-8") as fh:
+        json.dump(rec, fh)
+    said = copy.run("page", "--out-dir", out, "--url", PAGE)
+    assert "action list, scope files" in said and "--on-page -" in said, said
+    assert "Artifact, action publish" not in said, said
+    old = _stale(511 - len(rec["code"]) - 1)
+    said = _with_list(copy, out, _listing(out, extra=old))
+    publishes = [ln for ln in said.splitlines() if "Artifact, action publish" in ln]
+    named = [json.loads(m.group(1)) if (m := re.search(r"files (\{.*\})$", ln)) else {}
+             for ln in publishes]
+    assert all(len(m) <= app_listen.GONE_MAX for m in named), [len(m) for m in named]
+    off = [p for m in named for p, v in m.items() if v is None]
+    assert sorted(off) == sorted(old), said            # every old file, once
+    firsts = len(old) // app_listen.GONE_MAX + bool(len(old) % app_listen.GONE_MAX)
+    assert all(v is None for m in named[:firsts] for v in m.values()), said
+    assert len(publishes) == firsts + 1 and "url " + PAGE in publishes[0], said
+    copy.run("published", PAGE, "--parts", out)
+    assert _app_json(copy)["left"] == []
+
+
+def test_files_left_by_record_publishes_are_counted_and_cleared_before_the_page_fills(copy):
+    """Planned from the record, nothing is taken off unseen (issue #229), so the record
+    counts what each such publish leaves on the page; once the page would pass
+    PAGE_FILES_SAFE files, the page's own list is read and they come off."""
+    import app_listen
+    out = os.path.join(copy.root, "built")
+    changed = _published_older(copy, out, lambda held: [p for p in held if p.endswith(".js")][:3])
+    said = copy.run("page", "--out-dir", out, "--url", PAGE)
+    assert "action list, scope files" not in said and set(_files_named(said)) == set(changed)
+    copy.run("published", PAGE, "--parts", out)
+    rec = _app_json(copy)
+    assert len(rec["left"]) == 3 and not set(rec["left"]) & set(rec["code"]), rec
+    # Many updates later: the record says the page holds nearly all it may.
+    rec["left"] = sorted(set(rec["left"]) | set(_stale(app_listen.PAGE_FILES_SAFE - len(rec["code"]) - 2)))
+    rec["code"] = sorted(re.sub(r"\.[0-9a-f]{6,}\.(js|css)$", r".0a1b2c3d4e.\1", p)
+                         if i < 5 else p for i, p in enumerate(rec["code"]))
+    with open(os.path.join(copy.profile, "app.json"), "w", encoding="utf-8") as fh:
+        json.dump(rec, fh)
+    said = copy.run("page", "--out-dir", out, "--url", PAGE)
+    assert "action list, scope files" in said and "Artifact, action publish" not in said, said
