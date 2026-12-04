@@ -424,6 +424,7 @@ JSON_NAMES = {
     ".kept-in.json": "beside a batch's body files, the dump folders that kept it as landed, so the hook knows where to say it went (page_db.keep_landed); never committed",
     ".refused.json": "the record a page save was refused for, in the view's own folder, read once by the next run; never committed",
     ".finished.json": "each finish made from a page dump, with its batches, in the dump's own scratch folder, so the same finish run again gives the same batch (page_db.finished_here); never committed",
+    "left.json": "beside a page built in parts in the chat's scratch folder, the code files the published page still holds and no longer loads (app_listen.LEFT_FILE, issue 379); read once by app.py published --parts, never committed",
     "merged.json": "what a tweak round's own merges left, in that round's folder in the chat's scratch folder, so a second pass on the round starts from its own result (tweak.ROUND_RESULTS); never committed",
     ".versions.json": "the versions a read of the page listed, in the dump's own scratch folder (page_db.listed_here); never committed",
     ".fresh.json": "when a read of the page's work was asked for now, in the dump's own scratch folder, so a command judges running or queued work only from a read under two minutes old (page_reads.fresh_read); never committed",

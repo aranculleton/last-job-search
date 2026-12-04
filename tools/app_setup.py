@@ -151,9 +151,19 @@ def record_page(url: str, chat: str = "", now: dt.datetime | None = None,
     if held:
         import app_page
         got.update(code=held, caps=app_page.caps_hash())
+        # What the page still holds and no longer loads, as the plan worked it out
+        # (app_listen.LEFT_FILE): unknown without it, so the next republish reads the
+        # page's own list first and takes them off (issue #379).
+        where = os.path.join(parts, "left.json")
+        if os.path.isfile(where):
+            left = _read_json(where, [])
+            got["left"] = sorted(str(p) for p in left if str(p) not in held)
+        else:
+            got.pop("left", None)
     else:
         got.pop("code", None)
         got.pop("caps", None)
+        got.pop("left", None)
     got.pop("none", None)        # a chat published it: whatever a chat said before is past
     got.update(url=url, published_at=app_model.stamp(now or dt.datetime.now(dt.timezone.utc)),
                by=chat or got.get("by") or "", title_name=_first_name())

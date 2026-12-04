@@ -1778,6 +1778,15 @@ def _last_known_publish(url: str) -> str:
         return ""
 
 
+# A published page holds at most 511 files a version (the Artifact tool), and a publish keeps
+# every file it does not name: past this many, the page's own list is read before a
+# republish, so the files it no longer loads come off (issue #379). One publish names at most
+# 255 files; GONE_MAX keeps each publish that takes files off well under that.
+PAGE_FILES_SAFE = 450
+GONE_MAX = 200
+LEFT_FILE = "left.json"
+
+
 def list_needed(rec: dict, url: str) -> str:
     """Why the published page's own list of files is needed before a republish, or "" when
     this copy's record of its last publish (app.py published --parts) says what it holds: no
@@ -1841,7 +1850,24 @@ def parts_plan(built: dict, url: str = "", listing: str | None = None,
 
     def kb(n: int) -> int:
         return max(1, round(n / 1024))
-    if url and listing is None and list_needed(rec, url):
+    listed = app_page.on_page(listing) if listing is not None else None
+    if listed is not None and not whole:
+        why = bad_listing(listed, rec.get("code") if same else None)
+        if why:
+            raise ValueError(SAY_BAD_LIST.format(why=why, url=url))
+    got = app_page.plan(built, rec.get("code") if same else None,
+                        str(rec.get("caps") or "") if same else "", url, listed=listed, whole=whole)
+    # What the page will still hold that it no longer loads: nothing once a list has been read
+    # (every such file comes off), else what the record says was left plus what this build
+    # drops. A page holds 511 files a version and each publish keeps every file it does not
+    # name, so old builds piled up until no republish fit (issue #379): once the page would
+    # pass PAGE_FILES_SAFE, or the record cannot say what was left, the list is read first.
+    left = [] if listed is not None or not same else sorted(
+        set(rec.get("left") or []) | (set(rec.get("code") or []) - set(built["files"])))
+    full = (same and listed is None and bool(rec.get("code"))
+            and ("left" not in rec
+                 or len(set(rec.get("code") or []) | set(left) | set(got["new"])) > PAGE_FILES_SAFE))
+    if url and listing is None and (list_needed(rec, url) or full):
         again = (f"python3 tools/app.py page --out-dir {folder} --url {url}"
                  + (" --whole" if whole else "") + " --on-page - <<'EOF'")
         return [f"app: the page is built in parts: {built['page']} ({kb(sizes['page.html'])} KB) "
@@ -1852,15 +1878,11 @@ def parts_plan(built: dict, url: str = "", listing: str | None = None,
                 f"2. Artifact, action list, scope files, url {url}.",
                 f"3. {again}, then every line that list printed, exactly as it came, then a line "
                 "EOF; and make exactly the publishes that prints, in order."]
-    listed = app_page.on_page(listing) if listing is not None else None
-    if listed is not None and not whole:
-        why = bad_listing(listed, rec.get("code") if same else None)
-        if why:
-            raise ValueError(SAY_BAD_LIST.format(why=why, url=url))
-    got = app_page.plan(built, rec.get("code") if same else None,
-                        str(rec.get("caps") or "") if same else "", url, listed=listed, whole=whole)
     if url and listed is None:
         got["gone"] = []         # never taken off unseen: the Artifact tool asks for a list
+    # Kept beside the build, so `app.py published --parts` records it with what the page holds.
+    with open(os.path.join(folder, LEFT_FILE), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(left, fh)
     new_kb = kb(sum(sizes[p] for p in got["new"])) if got["new"] else 0
     # Each code file is named from the page's own folder (`root`), so a publish carries its
     # short path once, not the scratchpad's twice; the page is read once (E-1).
@@ -1878,10 +1900,18 @@ def parts_plan(built: dict, url: str = "", listing: str | None = None,
     first_at = f"url {url}" if url else "icon briefcase"
     later = f"url {url}" if url else "url <the url the first publish gave>"
     n = 1
-    for i, batch in enumerate(got["batches"]):
+    # Files taken off ride with the first publish when they are few; many (a page that filled
+    # up, issue #379) come off first, in publishes of their own of at most GONE_MAX each, so
+    # no publish names more files than one may and the page has room before anything goes up.
+    gone_all = got["gone"]
+    alone = len(gone_all) + len(got["batches"][0]) > GONE_MAX
+    takes = ([gone_all[i:i + GONE_MAX] for i in range(0, len(gone_all), GONE_MAX)]
+             if alone else [])
+    batches = [[]] * len(takes) + got["batches"]
+    for i, batch in enumerate(batches):
         # Each file sits at its published path under the folder, so a plain list names it
         # once; a publish that also takes files off needs the map, where null removes one.
-        gone = got["gone"] if i == 0 else []
+        gone = takes[i] if i < len(takes) else (gone_all if i == 0 and not alone else [])
         files = ({p: p for p in batch} | {p: None for p in gone} if gone
                  else [{"path": p} for p in batch])
         tail = (f", root {folder}, files {json.dumps(files, ensure_ascii=False)}"
@@ -1889,7 +1919,7 @@ def parts_plan(built: dict, url: str = "", listing: str | None = None,
         out.append(f"{n}. Artifact, action publish, file_path {built['page']}, "
                    f"{first_at + caps if i == 0 else later}{tail}")
         n += 1
-    if len(got["batches"]) > 1:
+    if len(batches) > 1:
         out.append(f"Where this chat's window holds {SMALL_WINDOW:,} tokens or fewer, give each "
                    "publish after the first to an agent of its own (Agent tool), one after "
                    "another, each told: \"Read page.html and each file this publish names "
