@@ -17,8 +17,6 @@ private page. It never sends anything for you.
 ## What you need
 
 - A GitHub account (free) and a paid Claude plan. Nothing to install: a phone is enough.
-  Claude reading LinkedIn profiles for you needs the Claude desktop app on a computer; on a
-  phone you paste them instead.
 - Using another agent tool? See [AGENTS.md](AGENTS.md).
 
 ## Get started
@@ -66,28 +64,20 @@ Anything else, ask in **Chat** on the page.
 
 ## The chats you'll see
 
-Claude works in chats of its own, so your list of chats shows a few named "Last Job Search"
-that you didn't start: the app itself is your page, and these chats run behind it. Nothing is wrong, and you never need to open or type in them unless a card
-on your page's **To do** says so: your page is the one place you use. Delete one by mistake
-and nothing is lost: the app starts it again when it's needed.
+Claude works in chats of its own, named "Last Job Search · ...", behind your page. Leave them
+be: your page is the one place you use, and a card on its **To do** says if a chat ever needs
+you. Each is tidied away by itself when its work is done, and one deleted by mistake comes back
+when it's needed.
 
-| Chat | What it does | How long it stays |
-|---|---|---|
-| **Last Job Search · Page** | Answers your page and its **Chat** | Replaced often: each day you use your page, or sooner once it grows long, a fresh one takes over; the old one is called "Last Job Search · Page (finishing up)" for a little while, then is put away by itself. An old one is safe to delete |
-| **Last Job Search · Brief** | Writes your brief on its days, in a chat of its own so your page still answers at once | Stays for good. When it grows long, a fresh one takes over and the old one is put away by itself |
-| **Last Job Search · Computer link** | Only if you use your computer for LinkedIn: starts the chats there | Stays for good, so you allow it only once (below). One made by an older version takes this name at the next daily tidy-up |
-| **Last Job Search · *the work*, *its day*** (for example "Last Job Search · Finding jobs, 16 Nov") | One big job: finding jobs, drafting, finding people, an interview prep, or a question in **Chat** while the page is busy ("Chat questions") | Put away by itself when the work is done |
-| **Last Job Search · *the work*** | A job that reads LinkedIn on your computer | Put away by itself when the work is done, except the first one, which stays as the one below |
-| **Last Job Search · Your computer** | Only if you use your computer for LinkedIn: takes every later LinkedIn job there by itself, so nothing new needs your OK | Stays open on your computer |
+| Chat | What it does |
+|---|---|
+| **Last Job Search · Page** | Answers your page and its **Chat** |
+| **Last Job Search · Brief** | Writes your brief |
+| **Last Job Search · *the work*** | One big job, such as finding jobs or drafting |
+| **Last Job Search · Computer link** and **· Your computer** | Only if Claude reads LinkedIn on your computer |
 
-So you'll normally see three that stay (two if you don't use a computer), plus the one on your
-computer and one for each job while it runs. Chats an older version made are put away by
-themselves too, and each can be brought back; the ones that stay take these names by
-themselves.
-
-**The first time Claude uses your computer**, "Last Job Search · Computer link" asks "Let Claude use your computers and other sessions from here?". Choose Allow, once. A
-card on your page's **To do** says which chat and what to choose. After that first job, the
-chat on your computer takes the next ones by itself, with nothing to allow.
+**The first time Claude uses your computer**, "Last Job Search · Computer link" asks "Let Claude
+use your computers and other sessions from here?". Choose Allow, once.
 
 ## Why it's different
 

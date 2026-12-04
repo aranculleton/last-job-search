@@ -16,8 +16,8 @@
 The maintainer asked (2026-11-11) never to carry the app's bugs between chats by hand again,
 and never to hear of them in a chat: a chat in their own copy that meets one files it on the
 app's public page as an issue labelled `from-copy`, says nothing, and carries on round it.
-Filed issues queue, costing nothing more: the builder's one scheduled task ("App builder:
-weekly fixes and release", automation/prompts/builder_week.md) runs every Wednesday at 23:15
+Filed issues queue, costing nothing more: the builder's one scheduled task ("Last Job Search · Builder,
+weekly", automation/prompts/builder_week.md) runs every Wednesday at 23:15
 UK time, just after the maintainer's weekly usage starts again, takes every open one, fixes
 them and releases. Only a bug the person says stops their search pokes that task at once
 (`wake`), once an hour at most from a copy.
@@ -75,7 +75,11 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 LABEL = "from-copy"
 FIXED = "fixed-unreleased"            # fixed on master; the release closes it
 NEEDS = "needs-maintainer"            # the builder left it for the maintainer
-BUILDER_TASK = "App builder: weekly fixes and release"
+# Named like the app's other chats (the maintainer, 2026-12-04), "Builder" so the tidy-up never
+# takes one for a finished job (tidy.APP_TITLE, computer.APP_CHAT). The old name is still
+# looked for: a task made before is found under it until it is renamed.
+BUILDER_TASK = "Last Job Search \u00b7 Builder, weekly"
+OLD_BUILDER_TASK = "App builder: weekly fixes and release"
 BUILDER_PROMPT = "automation/prompts/builder_week.md"
 # Wednesdays at 23:15 UK time: the maintainer's weekly usage starts again at 23:00, and the
 # release merges before 07:30 so their 07:56 brief takes it.
@@ -89,7 +93,7 @@ BUILDER_CHAT_PROMPT = ("This chat runs the app's weekly builder on its schedule,
                        "do what it says of them. Nothing to do now: reply with the one word Ready.")
 # The chat a version's builder hands over to: the builder prompt in MAINTAINING.md, its notes
 # empty, with the maintainer's copy filled in where the prompt leaves a place for it.
-VERSION_TITLE = "App builder: next version"
+VERSION_TITLE = "Last Job Search \u00b7 Builder"
 # The maintainer's own setup for builder chats alone (2026-11-19): it pre-approves the hand-over's
 # calls for those chats only, never in a person's copy, whose settings stay as the app ships them.
 BUILDER_ENV_NAME = "last-job-search builder"
@@ -329,10 +333,10 @@ def issue(title: str, body: str, key: str, version: str = "", commit: str = "",
 def _fire(trig: str) -> str:
     if trig:
         return (f"fire_trigger with trigger_id {trig} (not found: list_triggers, fire the one "
-                f"named \"{BUILDER_TASK}\", then python3 tools/app_bug.py woken --trigger <its "
-                "id>)")
-    return (f"list_triggers, fire the one named \"{BUILDER_TASK}\", then python3 "
-            "tools/app_bug.py woken --trigger <its id>")
+                f"named \"{BUILDER_TASK}\" or \"{OLD_BUILDER_TASK}\", then python3 "
+                "tools/app_bug.py woken --trigger <its id>)")
+    return (f"list_triggers, fire the one named \"{BUILDER_TASK}\" or \"{OLD_BUILDER_TASK}\", "
+            "then python3 tools/app_bug.py woken --trigger <its id>")
 
 
 def wake(now: float | None = None) -> str:
@@ -478,10 +482,13 @@ def handover(kind: str, copy: str, chat: str) -> dict:
         {"tool": "create_session", "args": made,
          "why": f"the next builder's chat; its id is {new} below. Refused or failed: stop here, "
                 "move nothing and archive nothing, and say so in your one line"},
+        {"tool": "set_session_title", "args": {"session_id": new, "title": made["title"]},
+         "why": "its name for sure: a chat once came up under another name than the one asked"},
         {"tool": "list_triggers", "args": {"limit": 100},
          "why": f"every scheduled task whose persistent_session_id is {chat}, this chat"},
         {"tool": "create_trigger", "for_each": "of those tasks",
-         "args": {"name": "<its name>", "cron_expression": "<its cron_expression, if it has one>",
+         "args": {"name": f"<its name; \"{OLD_BUILDER_TASK}\" becomes \"{BUILDER_TASK}\">",
+                  "cron_expression": "<its cron_expression, if it has one>",
                   "run_once_at": "<its run_once_at, if it has one and it is still to come>",
                   "prompt": "<its prompt, word for word>", "persistent_session_id": new,
                   "initiation": "human_schedule"},

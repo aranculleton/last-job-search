@@ -3044,7 +3044,7 @@ def session_prompt(wid: str, title: str, url: str, copy: str) -> str:
 # away is made again, asking for that OK again.
 APP_CHAT = re.compile(r"^\s*(?:Job search\s+\u00b7\s+\S.*\s+\u00b7\s+\S.*|Last Job Search\s+\u00b7\s+"
                       r"(?!(?:Your computer|Brief|Page|Scheduled runs|Computer link|Starts chats on "
-                      r"your computer)\s*$)\S.*)$", re.I)
+                      r"your computer)\s*$)(?!Builder\b)\S.*)$", re.I)
 _RUNNING = ("running", "working", "busy", "active", "progress", "streaming", "waiting",
             "requires", "blocked", "paused", "input", "permission")
 # The states that say a chat has finished, as whole words ("incomplete" is not "complete").

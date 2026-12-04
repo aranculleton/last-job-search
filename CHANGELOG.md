@@ -20,6 +20,11 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Changed
+
+- **A shorter README.** "The chats you'll see" is now a few lines and a four-row table instead of a wall of text.
+- **The app maintainer's builder chats are named like the app's other chats**: "Last Job Search · Builder" and "Last Job Search · Builder, weekly". The daily tidy-up never puts one away.
+
 ## [4.19.1] - 2026-12-04
 
 ### Changed

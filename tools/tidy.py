@@ -89,7 +89,7 @@ if _HERE not in sys.path:
 APP_NAME = "Last Job Search"
 APP_TITLE = re.compile(r"^(?:[^\w\s]{1,3}\s*)?(?:Job search(?::\s*\S.{0,60}|\s+(?:helper|page|ops)\b.{0,60}"
                        r"|\s+\u00b7\s+\S.{0,60}\s+\u00b7\s+\S.{0,40})"
-                       r"|Last Job Search\s+\u00b7\s+\S.{0,80})$",
+                       r"|Last Job Search\s+\u00b7\s+(?!Builder\b)\S.{0,80})$",
                        re.I)
 # The page's helper, under its name since 4.10 ("Job search page", app_listen.HELPER_CHAT_TITLE)
 # and every older one ("Job search helper", "... (finishing up)"). Only the live one, the chat
