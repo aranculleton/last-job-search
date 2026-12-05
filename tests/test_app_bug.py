@@ -328,7 +328,7 @@ def test_the_builders_task_runs_wednesday_night_uk_time_in_a_chat_made_with_the_
     chat, trig = got["calls"]
     assert chat["tool"] == "create_session" and trig["tool"] == "create_trigger"
     assert chat["args"]["source_url"] == f"https://github.com/{app_setup.APP_REPO}"
-    assert chat["args"]["permission_mode"] == "auto" and chat["args"]["title"] == app_bug.BUILDER_TASK
+    assert chat["args"]["permission_mode"] == "auto" and chat["args"]["title"] == app_bug.VERSION_TITLE
     args = trig["args"]
     assert "create_new_session_on_fire" not in args and "notifications" not in args
     assert args["persistent_session_id"] == app_bug.BUILDER_CHAT
@@ -446,7 +446,8 @@ def test_the_builder_chats_are_named_like_the_apps_others_and_never_tidied_away(
     version = app_bug.handover("version", "example-owner/my-search", "session_EXAMPLECHAT")
     week = app_bug.handover("week", "example-owner/my-search", "session_EXAMPLECHAT")
     assert version["calls"][0]["args"]["title"] == "Last Job Search \u00b7 Builder"
-    assert week["calls"][0]["args"]["title"] == "Last Job Search \u00b7 Builder, weekly"
+    # One builder chat, whichever kind made it: the weekly task and the bug check fire into it.
+    assert week["calls"][0]["args"]["title"] == "Last Job Search \u00b7 Builder"
     assert app_bug.OLD_BUILDER_TASK in version["calls"][3]["args"]["name"]
     assert app_bug.OLD_BUILDER_TASK in app_bug._fire("") and app_bug.OLD_BUILDER_TASK in app_bug._fire("trig_EXAMPLE")
     for name in (app_bug.VERSION_TITLE, app_bug.BUILDER_TASK):

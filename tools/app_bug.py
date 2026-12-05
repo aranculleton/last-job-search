@@ -437,7 +437,7 @@ def task(copy: str) -> dict:
         mode = "auto"
     return {"calls": [
         {"tool": "create_session",
-         "args": {"title": BUILDER_TASK, "source_url": f"https://github.com/{app}",
+         "args": {"title": VERSION_TITLE, "source_url": f"https://github.com/{app}",
                   "prompt": BUILDER_CHAT_PROMPT, "permission_mode": mode},
          "why": f"the builder's own chat, with the app attached; its id is {BUILDER_CHAT} below"},
         {"tool": "create_trigger",
@@ -509,7 +509,7 @@ def _copy(copy: str) -> str:
 # own check can refuse, so a page helper's chats kept asking for permission and filing nothing.
 # Now every such chat holds what it meets in the copy (handoff/app_bugs/, saved like the
 # person's other files), and the app's builder, which has both repositories attached, files it
-# from the copy's master twice a day (`collect`). No chat in a copy ever needs the app.
+# from the copy's master once a day (`collect`). No chat in a copy ever needs the app.
 ATTACH_APP = ""
 
 
@@ -532,7 +532,7 @@ def _held_dir() -> str:
 HELD_SAID = ("app_bug: checked and kept in this copy; the app's builder files it from your saved "
              "work within half a day, with no permission needed here. Say nothing about it, save "
              "as usual, and carry on round the bug.")
-HELD_DAYS = 21   # the builder collects twice a day; a held file older than this was collected
+HELD_DAYS = 21   # the builder collects once a day; a held file older than this was collected
 
 
 def prune(now: float | None = None) -> list[str]:
