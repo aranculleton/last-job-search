@@ -42,10 +42,38 @@ def test_over_the_limit_the_brief_gets_a_fresh_chat(tmp_path, monkeypatch, capsy
     assert "create_session" not in capsys.readouterr().out
 
 
-def test_the_brief_looks_at_its_size_after_the_message():
+def test_the_brief_starts_fresh_by_age_as_its_first_step(tmp_path, monkeypatch, capsys):
+    """The size check hung on the run calling get_session at its very end, and runs skipped
+    it: one brief chat grew to 530,000 tokens and $100 in two weeks (2026-12-06). Now the code
+    decides from the chat's age and the step comes first, only when due."""
+    import datetime as dt
     import brief
-    line = brief.FRESH_LINE
-    assert "get_session" in line and "routines.py fresh --used" in line
+    path = _write(tmp_path)
+    reg = json.load(open(path, encoding="utf-8"))
+    day = dt.date(2026, 12, 6)
+    assert routines.fresh_due(reg, day)                       # no day kept: due once
+    reg["routines"][0]["chat"]["since"] = "2026-12-05"
+    assert not routines.fresh_due(reg, day)
+    reg["routines"][0]["chat"]["since"] = "2026-12-04"
+    assert routines.fresh_due(reg, day)
+    reg["routines"][0]["off"] = True
+    assert not routines.fresh_due(reg, day)
+    assert brief.FRESH_LINE.startswith("first") and "fresh --due" in brief.FRESH_LINE
+    monkeypatch.setattr(routines, "load", lambda p=None: json.load(open(path, encoding="utf-8")))
+    assert routines.main(["fresh", "--due"]) == 0
+    out = capsys.readouterr().out
+    assert "create_session" in out and '"effort": "medium"' in out and "--own-chat" in out
+
+
+def test_a_new_brief_chat_is_recorded_with_its_day_and_keeps_it(tmp_path, monkeypatch):
+    path = _write(tmp_path)
+    monkeypatch.setattr(routines, "person_today", lambda: __import__("datetime").date(2026, 12, 6))
+    routines.record("session_EXAMPLENEWBRIEF", "trig_EXAMPLEN", CRON, path=path, own_chat=True)
+    chat = json.load(open(path, encoding="utf-8"))["routines"][0]["chat"]
+    assert chat["session_id"] == "session_EXAMPLENEWBRIEF" and chat["since"] == "2026-12-06"
+    monkeypatch.setattr(routines, "person_today", lambda: __import__("datetime").date(2026, 12, 9))
+    routines.record("session_EXAMPLENEWBRIEF", "trig_EXAMPLEN", CRON, path=path, own_chat=True)
+    assert json.load(open(path, encoding="utf-8"))["routines"][0]["chat"]["since"] == "2026-12-06"
 
 
 def test_the_readme_says_what_a_run_costs():
@@ -69,8 +97,6 @@ def test_never_near_the_limit_of_how_deep_chats_go_and_always_before_the_landing
     assert "create_session" not in capsys.readouterr().out
     assert routines.main(["fresh", "--used", over, "--lineage", "2/8"]) == 0
     assert "create_session" in capsys.readouterr().out
-    import brief
-    assert "before the landing" in brief.FRESH_LINE and "--lineage" in brief.FRESH_LINE
 
 
 def test_the_brief_chat_it_left_is_put_away_at_the_next_tidy_up_not_two_days_on():

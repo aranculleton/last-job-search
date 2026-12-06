@@ -548,7 +548,13 @@ def brief_chat_call(repo: str = "") -> dict:
     except Exception:  # noqa: BLE001
         mode = "auto"
     return {"title": BRIEF_CHAT_TITLE, "source_url": copy_url(repo), "prompt": BRIEF_CHAT_PROMPT,
-            "permission_mode": mode}
+            "permission_mode": mode, "effort": BRIEF_EFFORT}
+
+
+# The brief is the code's own message with a short news search: medium effort writes it as
+# well, where the account's default (the maintainer's was xhigh) paid for thinking it never
+# needed (2026-12-06).
+BRIEF_EFFORT = "medium"
 
 
 def mode_refused() -> str:
@@ -684,6 +690,26 @@ def own_chat_calls(reg: dict, r: dict, old_id: str, repo: str,
 # last the night, so each run paid for the whole history again: about $6.8 a run, against $1 to
 # $2 in a fresh chat (audit BT-2). Past this, the run gives itself a fresh chat of its own.
 BRIEF_CHAT_MAX = 250_000
+
+# The same, decided by the code from the chat's age, about 100,000 tokens a day: the size check
+# hung on the run calling get_session at its very end, and runs skipped it, so one brief chat
+# grew to 530,000 tokens and $100 in two weeks, about $2.60 a run (2026-12-06). Now the brief's
+# first step, printed only when it is due, gives it a fresh chat once its chat is this old.
+BRIEF_CHAT_DAYS = 2
+
+
+def fresh_due(reg: dict, today: datetime.date | None = None) -> bool:
+    """Is the brief's own chat old enough for a fresh one? A chat the registry gives no day
+    (every one made before 4.19.2) is: its age is not known, and one fresh chat costs little."""
+    r = _brief(reg) or {}
+    chat = r.get("chat") if isinstance(r.get("chat"), dict) else {}
+    if not chat.get("own") or not r.get("cron") or not r.get("trigger_id") or r.get("off"):
+        return False
+    try:
+        since = datetime.date.fromisoformat(str(chat.get("since") or ""))
+    except ValueError:
+        return True
+    return ((today or person_today()) - since).days >= BRIEF_CHAT_DAYS
 
 
 # Each fresh brief chat is started by the one before, one level deeper, and chats nest only so
@@ -1147,7 +1173,10 @@ def record(session: str, trigger: str, cron: str = "", path: str | None = None,
         # set-up: written only in a field the app does not read, it was moved to a new chat
         # about once a day (audit BT-1). The daily tidy-up makes it again where it is gone,
         # archived or approved computer access.
-        entry["chat"] = {"session_id": session, "title": title or BRIEF_CHAT_TITLE, "own": True}
+        same = was_chat.get("own") and str(was_chat.get("session_id") or "") == session
+        entry["chat"] = {"session_id": session, "title": title or BRIEF_CHAT_TITLE, "own": True,
+                         "since": (was_chat.get("since") if same else "")
+                         or person_today().isoformat()}
     elif was_chat.get("own") and str(was_chat.get("session_id") or "") in (session, ""):
         entry["chat"] = dict(was_chat)          # a later record never drops its own chat
     elif reg["setup"] == "chat_per_briefing":
@@ -2140,6 +2169,20 @@ def main(argv: list[str]) -> int:
         for i, c in enumerate(own_chat_calls(reg, brief, tid, _repo()), 1):
             print(f"adopt {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)}"
                   if c.get("tool") else f"adopt {i}: {c['run']}")
+        return 0
+    if argv[0] == "fresh" and "--due" in argv:
+        reg = load()
+        brief = _brief(reg) or {}
+        if not fresh_due(reg):
+            print("fresh: not due; nothing to do")
+            return 0
+        for i, c in enumerate(own_chat_calls(reg, brief, brief.get("trigger_id", ""), _repo(),
+                                             "its chat has grown long, and each morning's run "
+                                             "pays for all of it again"), 1):
+            print(f"fresh {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)} ({c['why']})"
+                  if c.get("tool") else f"fresh {i}: {c['run']} ({c['why']})")
+        print("fresh: make these in order, stopping at the first that fails, asking nobody and "
+              "saying nothing; this chat is put away by the daily tidy-up")
         return 0
     if argv[0] == "fresh":
         try:

@@ -1938,10 +1938,12 @@ def _computer_lines(b: dict) -> list[str]:
     return out
 
 
-# The brief's chat keeps every run's history, which each morning pays for again: once it has
-# grown long, the run gives itself a fresh chat of its own (routines.fresh_calls, audit BT-2).
-FRESH_LINE = ("before the landing, saying nothing: get_session; python3 tools/routines.py fresh "
-              "--used <used_tokens> --lineage <depth>/<limit>; do what it prints")
+# The brief's chat keeps every run's history, which each morning pays for again: once it is
+# routines.BRIEF_CHAT_DAYS old, the run gives itself a fresh chat of its own, as its first step
+# and only when the code says it is due (a last line asking the run to measure itself was
+# skipped run after run, 2026-12-06).
+FRESH_LINE = ("first, before anything else and saying nothing: python3 tools/routines.py fresh "
+              "--due, and make each call it prints, in order, stopping at the first that fails")
 
 
 def claude_lines(b: dict) -> list[str]:
@@ -2117,7 +2119,13 @@ def claude_lines(b: dict) -> list[str]:
     if push:
         out.append(push)
     if b.get("written"):
-        out.append(FRESH_LINE)
+        try:
+            import routines
+            due = routines.fresh_due(routines.load())
+        except Exception:  # noqa: BLE001  no registry: no brief chat to renew
+            due = False
+        if due:
+            out.insert(0, FRESH_LINE)
     return out
 
 
