@@ -202,7 +202,8 @@ def test_a_brief_in_a_chat_not_made_for_it_gets_one_of_its_own_never_set_up(tmp_
     routines.record("session_EXAMPLENEWCHAT", "trig_EXAMPLENEW",
                     "CRON_TZ=Europe/London 38 7 * * 1,4", path=str(path), own_chat=True)
     reg = json.loads(path.read_text(encoding="utf-8"))
-    assert reg["routines"][0]["chat"] == {"session_id": "session_EXAMPLENEWCHAT",
+    chat = dict(reg["routines"][0]["chat"])
+    assert chat.pop("since") and chat == {"session_id": "session_EXAMPLENEWCHAT",
                                           "title": routines.BRIEF_CHAT_TITLE, "own": True}
     assert routines.check(reg) == [] and routines.owns_chat(reg["routines"][0])
     # Out of a fresh chat each run, the registry becomes a chat set-up.
@@ -272,7 +273,7 @@ def test_the_plan_gives_the_brief_a_chat_of_its_own_with_the_copy_attached(monke
     assert got["create_session"] == {
         "title": "Last Job Search \u00b7 Brief",
         "source_url": "https://github.com/example-owner/my-job-search",
-        "prompt": routines.BRIEF_CHAT_PROMPT, "permission_mode": "auto"}
+        "prompt": routines.BRIEF_CHAT_PROMPT, "permission_mode": "auto", "effort": "medium"}
     assert "session_EXAMPLEHELPER" not in json.dumps(got)
     task = got["create_trigger"]
     assert task["persistent_session_id"] == routines.NEW_CHAT

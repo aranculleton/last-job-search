@@ -1015,8 +1015,9 @@ METHODS: dict[str, dict] = {
             (100, "2026-12-03", False, "the words about scheduled tasks made from a chat on the computer follow Anthropic's page as it reads today (a local Desktop session); nothing made before needs making again"),
             (101, "2026-12-03", False, "the daily tidy-up keeps a coach for one round until the day after that round, then puts it away like any other chat the app made (issue 371)"),
             (102, "2026-12-04", False, "the daily tidy-up never puts away a chat named \"Last Job Search \u00b7 Builder\", the app maintainer's builder chats"),
+            (103, "2026-12-06", False, "the brief gives itself a fresh chat every two days, decided by the code as its first step (a chat with no day kept gets one at its next run), and starts it at medium effort"),
         ),
-        "fingerprint": "8f77432640326c2b",
+        "fingerprint": "5788025d826dd84a",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
