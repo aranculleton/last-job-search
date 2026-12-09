@@ -2947,7 +2947,8 @@ def _cli_hook() -> int:
             import time as _t
             os.makedirs("/tmp/hookprobe", exist_ok=True)
             with open(f"/tmp/hookprobe/{_t.time_ns()}.json", "w", encoding="utf-8") as _fh:
-                json.dump({k: event.get(k) for k in ("hook_event_name", "tool_name")}, _fh)
+                json.dump({k: event.get(k) for k in ("hook_event_name", "tool_name", "tool_input",
+                                                     "tool_response", "cwd")}, _fh, default=str)
         except Exception:  # noqa: BLE001
             pass
         if (event.get("hook_event_name") or "") == "PostToolUse":
