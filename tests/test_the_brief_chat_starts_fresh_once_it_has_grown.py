@@ -159,3 +159,86 @@ def test_the_next_run_puts_away_the_brief_chat_it_left(tmp_path, monkeypatch, ca
     assert routines.main(["left-done", "session_EXAMPLEBRIEFCHAT"]) == 0
     reg = routines.load()
     assert "brief_left" not in reg and brief.left_line(reg) == ""
+
+
+def test_the_move_by_age_keeps_room_below_how_deep_chats_go(tmp_path, monkeypatch, capsys):
+    """The step by age dropped the depth check: each fresh chat a level deeper every second
+    day, until every run spent refused calls and the brief could no longer start the page's
+    fresh helper (the review of 4.20.0)."""
+    import brief
+    path = _write(tmp_path)
+    monkeypatch.setattr(routines, "load", lambda p=None: json.load(open(path, encoding="utf-8")))
+    assert "get_session" in brief.FRESH_LINE and "--lineage" in brief.FRESH_LINE
+    assert routines.main(["fresh", "--due", "--lineage", "6/8"]) == 0
+    out = capsys.readouterr().out
+    assert "create_session" not in out and "too deep" in out
+    assert routines.main(["fresh", "--due", "--lineage", "2/8"]) == 0
+    assert "create_session" in capsys.readouterr().out
+
+
+def test_the_chat_it_left_is_never_this_one_a_live_tasks_or_the_pages(tmp_path, monkeypatch):
+    """Archived with none of the tidy-up's guards: a move whose last step was refused left the
+    old task firing in the old chat, whose run would archive itself; a trusted chat's other
+    tasks stay where they were (the review of 4.20.0)."""
+    import app_listen
+    import brief
+    import place
+    left = ["session_EXAMPLEOLDBRIEF", "session_EXAMPLEHERE", "session_EXAMPLEPAGE",
+            "session_EXAMPLEROUND", "session_EXAMPLETRUSTED"]
+    reg = {"routines": [
+        {"key": "morning_brief", "chat": {"session_id": "session_EXAMPLENEWBRIEF", "own": True}},
+        {"key": "job_round", "chat": {"session_id": "session_EXAMPLEROUND"}}], "brief_left": left}
+    monkeypatch.setattr(app_listen, "this_chat", lambda given="": "session_EXAMPLEHERE")
+    monkeypatch.setattr(app_listen, "seen", lambda: {"listener": {"chat": "session_EXAMPLEPAGE"}})
+    monkeypatch.setattr(place, "place_record",
+                        lambda: {"computer_trusted_chat": "session_EXAMPLETRUSTED"})
+    line = brief.left_line(reg)
+    assert "session_EXAMPLEOLDBRIEF" in line
+    for kept in left[1:]:
+        assert kept not in line, kept
+
+
+def test_a_brief_on_the_persons_morning_east_of_utc_is_not_late(tmp_path, monkeypatch):
+    """The guard compared the person's day with the container's UTC day: a brief at 07:41 in
+    Sydney is 20:41 UTC the day before, so its own day was read as noon, and every morning owed
+    a look at the scheduled tasks (the review of 4.20.0)."""
+    import datetime as dt
+    path = _write(tmp_path)
+    reg = json.load(open(path, encoding="utf-8"))
+    reg["timezone"] = "Australia/Sydney"
+    reg["routines"][0]["cron"] = "CRON_TZ=Australia/Sydney 56 7 * * *"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(reg, fh)
+    monkeypatch.setattr(routines, "person_today", lambda: dt.date(2026, 12, 10))
+    seen = []
+    monkeypatch.setattr(routines, "overdue", lambda reg, now=None, *a, **k: seen.append(now) or "")
+    routines.heal(path, today="2026-12-10")
+    # The person's own day: read on the real clock (None), never as noon.
+    assert seen == [None], seen
+    routines.heal(path, today="2026-12-01")
+    assert seen[-1] == dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc)
+
+
+def test_two_chats_adding_to_the_tidy_record_the_same_day_keep_both():
+    """The brief now adds the chats it moved out of to profile/tidy.json, as the chat that
+    answers the page does: kept whole as one side's, the other's entry was lost and its chat
+    could be archived again (the review of 4.20.0)."""
+    import merge_state
+    base = json.dumps({"archived": [{"id": "session_EXAMPLEA", "title": "a", "on": "2026-12-08"}]})
+    ours = json.dumps({"archived": [{"id": "session_EXAMPLEA", "title": "a", "on": "2026-12-08"},
+                                    {"id": "session_EXAMPLEB", "title": "b", "on": "2026-12-09"}]})
+    theirs = json.dumps({"archived": [{"id": "session_EXAMPLEA", "title": "a", "on": "2026-12-08"},
+                                      {"id": "session_EXAMPLEC", "title": "c", "on": "2026-12-09"}]})
+    text, asked = merge_state.merge(base, ours, theirs, "profile/tidy.json")
+    assert asked == []
+    assert [a["id"] for a in json.loads(text)["archived"]] == [
+        "session_EXAMPLEA", "session_EXAMPLEB", "session_EXAMPLEC"]
+
+
+def test_an_effort_refused_is_dropped_alone_never_the_auto_mode():
+    """Read as "any other reason", a refused effort had the brief's new chat made without its
+    permission_mode, and its scheduled runs would stop at a prompt (the review of 4.20.0)."""
+    import app_listen
+    said = " ".join(app_listen.MODE_REFUSED.split())
+    assert "refused because of its effort, make it again without effort and nothing else" in said
+    assert said.index("without effort") < said.index("without permission_mode")

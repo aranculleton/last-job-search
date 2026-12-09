@@ -372,6 +372,14 @@ def test_a_short_correction_of_a_draft_is_a_reaction(said):
     "Be blunt with me, is this any good?",
     "find me more normal companies",
     "I am not sorry I left that job",
+    # The review of 4.20.0: ordinary questions and pasted text held as reactions.
+    "Can I just apply the normal way through their website?",
+    "I want to be normal about salary",
+    "It's so cold in London today",
+    "Would being too blunt in the interview hurt me?",
+    "the commute is far colder",
+    "Duties include lecturing to new analysts",
+    "No apologies needed, can you find me jobs",
 ])
 def test_words_near_those_that_correct_nothing_are_no_reaction(said):
     assert learned.reaction(said) == "", said

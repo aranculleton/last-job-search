@@ -149,6 +149,15 @@ def test_a_name_broken_across_a_comment_line_is_still_caught(tmp_path, monkeypat
                              "tools/y.py:1: denylist entry 1"]
 
 
+
+def test_a_long_entry_wrapped_a_word_a_line_is_still_caught(tmp_path, monkeypatch):
+    """Read two lines either side of its longest word, an entry of five words wrapped one a
+    line was missed (the review of 4.20.0)."""
+    t = _tree(tmp_path, {"tools/x.py": "# Bo\n# Zorblax\n# Quux\n# Wim\n# Vee\n"})
+    found = _scan(t, "Bo Zorblax Quux Wim Vee\n", monkeypatch=monkeypatch)
+    assert found == ["tools/x.py:1: denylist entry 1 (across a line break)"]
+
+
 def test_a_name_in_a_filename_slug_or_handle_is_caught(tmp_path, monkeypatch):
     """`\\w` counts "_" as a letter, so "First_Last_CV.pdf" once passed with the
     name in it. Any separator, or none, between an entry's words still matches."""

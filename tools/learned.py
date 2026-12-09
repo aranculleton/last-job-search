@@ -1931,15 +1931,17 @@ REACTION = re.compile("|".join([
     # very blunt isn't it", "less bite than what u said which is far ruder"): four in a row
     # went unrecorded and the chat drafted the same message again and again (the
     # maintainer's copy, 2026-11-27 and 12-01).
-    r"\b(?:too|so|very|really|way too|a bit|bit|quite|pretty|kinda|rather|far|much)\s+"
-    r"(?:blunt|harsh|cold|curt|abrupt|preachy|aggressive|needy|desperate|over the top|ruder"
-    r"|harsher|blunter|colder)\b",
-    r"\b(?:ruder|preachy|moralis\w*|moraliz\w*|lecturing)\b",
-    r"\bno (?:exclamation(?: marks?)?|emojis?|em ?dash(?:es)?|apolog(?:y|ies|ising|izing)"
-    r"|hedging|sign-?off)\b",
+    # Each said of what was shown ("that's", "it's", "this is", "sounds", "reads"): "so cold in
+    # London today", "too blunt in the interview" and "the normal way" were held as reactions,
+    # and the turn held until a skip (the review of 4.20.0).
+    r"\b(?:that'?s|it'?s|this is|that is|it is|sounds|reads|feels|seems|looks)\s+(?:a bit\s+|a "
+    r"little\s+|kind of\s+|kinda\s+)?(?:too|so|very|really|way too|quite|pretty|rather|far|much"
+    r"|bit)?\s*(?:blunt|harsh|curt|abrupt|preachy|aggressive|needy|desperate|over the top"
+    r"|ruder|harsher|blunter)\b",
+    r"\bno (?:exclamation(?: marks?)?|emojis?|em ?dash(?:es)?|hedging|sign-?off)\b",
     r"^\W*(?:but\s+)?not sorry\b",
-    r"\b(?:just|make it|keep it|sound|be)\s+(?:a\s+)?(?:bit\s+)?(?:more\s+)?normal\b",
-    r"\bnormal (?:msg|message|note|reply|text|email|tone|way)\b",
+    r"\b(?:make it|keep it|sound|sounds)\s+(?:a\s+)?(?:bit\s+)?(?:more\s+)?normal\b",
+    r"\bnormal (?:msg|message|note|reply|text|email|tone)\b",
     r"\bstfu\b",
 ]), re.I | re.M)
 
@@ -2559,7 +2561,9 @@ def hook(event: dict) -> dict:
         # A chat that answers the page and that the person also writes in directly grew past
         # 750,000 tokens over nine days, and its hand-over was looked for only when the page
         # rang (2026-12-02): their own prompt asks too.
-        return _with_context(_on_prompt(text), "" if _MACHINE_TURN.search(text) else _grown())
+        relayed = _MACHINE_TURN.search(text) or _RELAYED.search(text) or \
+            "<cross-session-message" in text
+        return _with_context(_on_prompt(text), "" if relayed else _grown())
     if name != "Stop":
         return {}
     items = _this_turn(_transcript_texts(event.get("transcript_path") or ""))

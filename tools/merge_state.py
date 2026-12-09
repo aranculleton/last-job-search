@@ -146,6 +146,12 @@ JSON_FILES = {
     # Each thing said once, and its day (app_setup.save_said: a card's Done, `app.py told`,
     # the start line about unsaved work): the later day stands.
     "profile/said_once.json": {"dated": ("*",), "indent": 2, "sort": "all"},
+    # The old chats tidied away (tools/tidy.py _record): the chat that answers the page adds
+    # to it once a day, and since 4.20 the brief adds the chats it moved out of
+    # (routines.py left-done), so two chats add entries the same day: each kept, known by its
+    # id. Kept whole as one side's, the other's entry was lost, and its chat could be archived
+    # again (the review of 4.20.0).
+    "profile/tidy.json": {"lists": {"archived": ("id",), "rename_refused": ()}, "indent": 2},
     # Their settings (app_actions._save_person_json) and the place each employer heard
     # (told.record): nothing in it dates a change, and its lists are settings (an order, the
     # words to avoid), each replaced whole, so a value both changed is settled by each
@@ -508,11 +514,6 @@ JSON_NAMES = {
                      # a state folder outside git (a test's): the ledger in the computer's
                      # temporary folder, named for that folder (app_actions._kept_ledger_path)
                      "tools/app_actions.py: ljs-applied-*.json"), _OUTSIDE),
-    # profile/tidy.json (tools/tidy.py): the old chats tidied away, a list only ever added
-    # to, by the one chat that answers the page once a day; a second chat that took the page
-    # over adds other chats' ids, never a different value for one already there.
-    "tidy.json": "written by the chat that answers the page alone, once a day, a list only "
-                 "added to: two chats never write one entry differently",
     # documents/briefs/watched.json (tools/brief.py, 4.7): the day each thing the brief's news
     # watches was last searched, written by the brief once a day.
     "watched.json": "written by the brief once a day, a day per watched thing: two chats can "

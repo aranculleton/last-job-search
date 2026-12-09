@@ -829,3 +829,4 @@ Monte Carlo             # a method, not a person: tools/interview_pack.py _METHO
 Avery Quill
 Robin Reed
 Blorvak Tesh            # invented person, tests/test_app_watch.py
+Bo Zorblax Quux Wim     # invented, tests/test_the_leak_scan_catches_a_person.py

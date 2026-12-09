@@ -214,9 +214,15 @@ def test_a_ring_a_small_chat_or_the_persons_own_chat_is_never_told(tmp_path, mon
     assert _said_to("what is next?") == ""                    # grown 70,000 only
     _session(tmp_path, monkeypatch, [82_000, 110_000, 130_000], [150_000, 300_000])
     assert _said_to("[app] The page rang: a tap waits.") == ""   # the page's ring: its own path
+    # Another chat's message is no prompt of the person's (the review of 4.20.0).
+    assert _said_to("Another Claude session sent a message: what is next?") == ""
     assert _said_to("what is next?")
     # The chat the person published from, and writes in, is theirs: never handed on.
     monkeypatch.setattr(app_listen, "RENEW_RETRY_S", 0)
     app_listen._remember({"chat": CHAT, "kind": "cloud", "helper": False,
                           "since": "2026-11-16T08:20:00Z"}, NOW)
     assert _said_to("what is next?") == ""
+    # In its first hour on the page, as renewal() itself: never said where it would not hand on.
+    app_listen._remember({"chat": CHAT, "kind": "cloud", "helper": True,
+                          "since": "2026-11-16T14:30:00Z"}, NOW)
+    assert app_listen.grown_here(NOW) == ""

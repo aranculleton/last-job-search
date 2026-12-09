@@ -177,8 +177,13 @@ def test_a_listing_of_only_the_apps_own_chats_judges_the_same_and_asks_for_the_r
     2026-12-09). The step passes only the app's own chats; what it leaves out is never judged
     gone or archived, and a chat a record names is asked for."""
     import app
-    assert "only the chats whose title starts" in app.TIDY_GIVE
+    assert "only the chats whose title starts, after any mark or emoji" in app.TIDY_GIVE
     assert "never an earlier listing" in app.TIDY_GIVE
+    # A chat a scheduled task started carries a mark before its title (tidy.APP_TITLE allows
+    # it): a literal starts-with dropped those, the very chats a busy account has most of.
+    assert tidy.APP_TITLE.match("\u26a1 Job search: morning brief")
+    assert "next_cursor" in app.TIDY_GIVE
+    assert app.TIDY_GIVE.isascii()          # printed on a Windows console too
     theirs = [c for c in CHATS if tidy.APP_TITLE.match(c["title"])]
     assert len(theirs) < len(CHATS)
     whole, part = _plan(), _plan(chats=theirs)

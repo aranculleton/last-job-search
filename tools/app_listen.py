@@ -87,14 +87,19 @@ WAKE_PROMPT = "Look after my job search page from now on."
 # a chat nobody reads, the wake's agent, the brief or the starter (the local review,
 # 2026-11-11, 6).
 SESSION_MODE = "auto"
+# An effort the platform will not take (it refuses one where create_session is pre-approved)
+# is dropped alone: read as "any other reason", the brief's new chat was made without its
+# permission_mode, and its scheduled runs would stop at a prompt (the review of 4.20.0).
 MODE_REFUSED = (" If it is refused because of its permission_mode: where the refusal says "
                 "this chat (the parent) is not in auto mode, python3 tools/app.py mode-refused "
                 "--chat <this chat's id>, which puts one card on the person's page with this "
                 "chat's link and the steps to switch it to Auto; say nothing about it in this "
                 "chat and wait for nothing: what the call was for is tried again at a later "
                 "wake, in Auto once they have switched (a chat whose mode menu said Auto was refused as "
-                "default on 2026-11-10: the menu is not the proof, the refusal is). Only where "
-                "it is refused for any other reason, make it again without permission_mode.")
+                "default on 2026-11-10: the menu is not the proof, the refusal is). If it is "
+                "refused because of its effort, make it again without effort and nothing else "
+                "changed. Only where it is refused for any other reason, make it again without "
+                "permission_mode.")
 WAKE_COMMAND = "python3 tools/app.py start --listen --helper"
 REPUBLISH_TITLE = "Bringing your page up to date"
 # All the person hears about their page after an update: one line. A chat that took an
@@ -942,6 +947,17 @@ def grown_here(now: dt.datetime | None = None) -> str:
         return ""
     if chat_kind() != "cloud":
         return ""
+    # renewal()'s own gates, so it is never said where the hand-over would not be made (the
+    # review of 4.20.0): its first hour on the page, and while its own hand-over is open.
+    since = _time(lis.get("since"))
+    if since is None or (now - since).total_seconds() < RENEW_MIN_S:
+        return ""
+    try:
+        import tidy
+        if tidy.retiring(lis, now):
+            return ""
+    except Exception:  # noqa: BLE001  no record of what was put away: the rest decides
+        pass
     if history_tokens() < RENEW_TOKENS and grown_tokens() < RENEW_GROWTH:
         return ""
     told = _time(got.get("grown_told_at"))

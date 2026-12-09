@@ -1022,8 +1022,9 @@ METHODS: dict[str, dict] = {
             (104, "2026-12-09", False, "the brief's next run puts away the chat it moved out of, as a step of its own, never left to the daily tidy-up"),
             (105, "2026-12-09", False, "a brief still running is never reported as one that did not come (the day was read as its noon)"),
             (106, "2026-12-09", False, "a new brief chat's first message says the app's start and update check wait for the brief's own run"),
+            (107, "2026-12-09", False, "a brief east of UTC is judged on the person's own day; the move to a fresh chat keeps room below how deep chats go; the chats it left are archived only where no task, the page or computer access still uses them"),
         ),
-        "fingerprint": "b5478c245544a718",
+        "fingerprint": "8a130ef2db4e6319",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",

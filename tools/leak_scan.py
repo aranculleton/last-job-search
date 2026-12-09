@@ -479,10 +479,13 @@ def _across_lines(rel: str, lines: list[str], tokens, show: bool) -> list[str]:
             continue                   # one-word entries cannot straddle a line break
         # Read only around the lines holding the entry's longest word, which any match
         # holds whole (a gap falls between words, never inside one): the whole file once
-        # an entry was most of the watch's time (2026-12-09). Two lines either side.
+        # an entry was most of the watch's time (2026-12-09). As many lines either side as the
+        # entry has words, so one wrapped a word a line is still read whole (two either side
+        # missed an entry of four or more words, the review of 4.20.0).
+        span = max(2, pat.pattern.count(_GAP) + 1)
         for j in _lines_holding(key, joined):
-            a = starts[max(0, j - 2)]
-            b = starts[min(len(joined) - 1, j + 2)] + len(joined[min(len(joined) - 1, j + 2)])
+            a = starts[max(0, j - span)]
+            b = starts[min(len(joined) - 1, j + span)] + len(joined[min(len(joined) - 1, j + span)])
             for m in pat.finditer(text, a, b):
                 if (n, m.start()) in seen:
                     continue

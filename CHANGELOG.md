@@ -23,7 +23,7 @@ make sense to somebody whose repo just received it.
 ### Fixed
 
 - **Old brief chats are put away.** When the brief moves to a fresh chat, its next run now archives the chat it left behind, so your list no longer fills with "Last Job Search · Brief" chats.
-- **No more false "your brief didn't come".** The check read today as noon while the morning's brief was still running, so every brief owed a needless look at the scheduled tasks.
+- **No more false "your brief didn't come".** The check read today as noon while the morning's brief was still running, and for anyone well east of UTC (Australia, Japan) it read their own morning as another day, so every brief owed a needless look at the scheduled tasks.
 - **The page's own version numbers are kept after every read again.** The step that keeps them never ran in a cloud chat, so writes to the page were pinned to stale numbers and some were refused.
 - **The check that your private details are not in the public app finishes again.** It started over whenever your tracker changed and never finished in its five minutes; it now reads only what is new, keeps what it read, and is about four times faster, with the same findings.
 - **An improvement that cannot be applied to your copy is no longer offered every morning.** It can be put aside until the app changes it again.

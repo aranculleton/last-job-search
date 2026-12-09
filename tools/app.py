@@ -2707,15 +2707,17 @@ def _load_first(*names: str) -> str:
 # with over a hundred chats was too much to pass, so a chat passed the day before's list and
 # the old brief chat was never put away (the maintainer's copy, 2026-12-09). A chat the plan
 # needs that is not passed (one a record names) it asks for by get_session, never judges gone.
-TIDY_GIVE = ("list_sessions (mine: true) and list_triggers, every page (after_id until "
-             "has_more is false), today's, never an earlier listing "
+TIDY_GIVE = ("list_sessions (mine: true; after_id until has_more is false) and list_triggers "
+             "(cursor until there is no next_cursor), every page, today's, never an earlier "
+             "listing "
              + _load_first("list_sessions", "list_triggers", "get_session", "archive_session",
                            "set_session_title") + "; then python3 "
              "tools/tidy.py plan --dump \"$D\" --stdin with one JSON object on standard input "
              "(a quoted heredoc): {\"sessions\": <what list_sessions returned>, \"triggers\": "
              "<what list_triggers returned>}, each page as it came (a list of them for several), "
-             "no file. Shortened, pass only the chats whose title starts \"Last Job Search\" or "
-             "\"Job search\" (the app's own; the plan asks for any other it needs), each with "
+             "no file. Shortened, pass only the chats whose title starts, after any mark or emoji, "
+             "\"Last Job Search\" or \"Job search\" (the app's own; the plan asks for "
+             "any other it needs), each with "
              "id, title, origin, session_status and updated_at, and for each task id, name, "
              "enabled, persistent_session_id, cron_expression, run_once_at, created_at, "
              "last_run and prompt: the plan reads nothing else. Do what it prints.")

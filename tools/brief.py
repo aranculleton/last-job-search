@@ -1957,8 +1957,10 @@ def _computer_lines(b: dict) -> list[str]:
 # routines.BRIEF_CHAT_DAYS old, the run gives itself a fresh chat of its own, as its first step
 # and only when the code says it is due (a last line asking the run to measure itself was
 # skipped run after run, 2026-12-06).
-FRESH_LINE = ("first, before anything else and saying nothing: python3 tools/routines.py fresh "
-              "--due, and make each call it prints, in order, stopping at the first that fails")
+FRESH_LINE = ("first, before anything else and saying nothing: get_session (no session_id: this "
+              "chat), then python3 tools/routines.py fresh --due --lineage \"<its lineage, as "
+              "depth/limit>\", and make each call it prints, in order, stopping at the first "
+              "that fails")
 
 
 # The brief's chats it moved out of (routines.json `brief_left`), put away by the next run in
@@ -1970,15 +1972,32 @@ LEFT_LINE = ("put away the brief's old chats, saying nothing: archive_session fo
 
 
 def left_line(reg: dict, here: str = "") -> str:
-    """The step that archives the brief's old chats, or "" with none left behind."""
+    """The step that archives the brief's old chats, or "" with none left behind. Never this
+    chat (a move whose last step was refused left the old task firing in it, and it would put
+    itself away mid-run), never a chat a registered task still fires into (a trusted chat's
+    other tasks stay where they were), never the chat that answers the page and never the one
+    that approved computer access: the tidy-up's own guards (the review of 4.20.0)."""
     r = None
     try:
         import routines
         r = routines._brief(reg) or {}
     except Exception:  # noqa: BLE001
         r = {}
-    mine = str(((r or {}).get("chat") or {}).get("session_id") or "")
-    ids = [x for x in reg.get("brief_left") or [] if x and x not in (mine, here)]
+    keep = {str(((r or {}).get("chat") or {}).get("session_id") or ""), here}
+    try:
+        import app_listen
+        keep.add(app_listen.this_chat())
+        keep.add(str((app_listen.seen().get("listener") or {}).get("chat") or ""))
+    except Exception:  # noqa: BLE001  nothing known here: the rest still guards
+        pass
+    for x in reg.get("routines") or []:
+        keep.add(str(((x or {}).get("chat") or {}).get("session_id") or ""))
+    try:
+        import place
+        keep.add(str(place.place_record().get("computer_trusted_chat") or ""))
+    except Exception:  # noqa: BLE001
+        pass
+    ids = [x for x in reg.get("brief_left") or [] if x and x not in keep]
     return LEFT_LINE.format(ids=" ".join(ids)) if ids else ""
 
 
