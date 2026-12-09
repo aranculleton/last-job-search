@@ -2722,7 +2722,7 @@ def _method_check(name: str):
     def check() -> str:
         import build_versions as B
         late = B.behind(name)
-        if not late or not B.applies(name):
+        if not late or not B.applies(name) or B.parked(name):
             return ""
         hook = B.METHODS[name].get("check")
         if hook:
@@ -3755,7 +3755,9 @@ def _main(argv: list[str] | None = None) -> int:
                   f"checkout first ({MERGE_MASTER}), then check again.")
             return 2
         why = upgrade.pending()
-        print(why or "done")
+        # "pending:" first: the line alone read as a description, not as not done (a brief
+        # chat could not tell, 2026-12-08).
+        print(f"pending: {why}" if why else "done")
         if why and upgrade.every:
             # The pending line names a few; /upgrade asks about each (upgrade.md step 5).
             for item in upgrade.every():

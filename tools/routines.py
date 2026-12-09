@@ -1681,7 +1681,11 @@ def heal(path: str | None = None, today: str = "", now: datetime.datetime | None
         reg = load(path)
     except (OSError, ValueError):
         return []
-    if today and now is None:
+    if today and now is None and today != datetime.date.today().isoformat():
+        # Noon of a day that is not today (a test, or a chat told another day). For today the
+        # real clock: noon passed the brief's two hours' grace while the brief itself was still
+        # running at 08:10, so every run owed a look for a brief that "had not come"
+        # (the maintainer's copy, 2 to 9 December).
         d = datetime.date.fromisoformat(today)
         now = datetime.datetime(d.year, d.month, d.day, 12, tzinfo=datetime.timezone.utc)
     today = today or datetime.date.today().isoformat()
@@ -2218,8 +2222,10 @@ def main(argv: list[str]) -> int:
                                               if argv.index("--lineage") + 1 < len(argv) else "")
         got = fresh_calls(load(), used, lineage=lineage)
         if not got:
-            print(f"fresh: not now ({used:,} of {BRIEF_CHAT_MAX:,} tokens, or too deep a chat to "
-                  "start another); nothing to do")
+            print(f"fresh: not now (under {BRIEF_CHAT_MAX:,} tokens, or too deep a chat to start "
+                  "another); nothing to do" if used <= BRIEF_CHAT_MAX else
+                  f"fresh: not now ({used:,} tokens, but too deep a chat to start another); "
+                  "nothing to do")
             return 0
         for i, c in enumerate(got, 1):
             print(f"fresh {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)} ({c['why']})"

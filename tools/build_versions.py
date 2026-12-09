@@ -1017,8 +1017,9 @@ METHODS: dict[str, dict] = {
             (102, "2026-12-04", False, "the daily tidy-up never puts away a chat named \"Last Job Search \u00b7 Builder\", the app maintainer's builder chats"),
             (103, "2026-12-06", False, "the brief gives itself a fresh chat every two days, decided by the code as its first step (a chat with no day kept gets one at its next run), and starts it at medium effort"),
             (104, "2026-12-09", False, "the brief's next run puts away the chat it moved out of, as a step of its own, never left to the daily tidy-up"),
+            (105, "2026-12-09", False, "a brief still running is never reported as one that did not come (the day was read as its noon)"),
         ),
-        "fingerprint": "3f61ee52db920050",
+        "fingerprint": "8784f38f3171e70f",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
@@ -1746,6 +1747,50 @@ def record(names: list[str], today: str | None = None) -> dict:
     return data
 
 
+def park(name: str, why: str, today: str | None = None) -> dict:
+    """Park a method's upgrade until the app changes that method again: one that cannot be
+    applied here (its result fails the app's own checks on the person's material, or it needs
+    what no chat here has) was offered every morning and reverted every time, with no way to
+    stop it but a day's "not now" (the maintainer's copy, method-interview, 2 to 9 December
+    2026). The next version of the method, a fix, brings it back by itself."""
+    if name not in METHODS:
+        raise SystemExit(f"build_versions: no method {name!r}; known: {', '.join(METHODS)}")
+    why = " ".join(str(why or "").split())
+    if not why:
+        raise SystemExit("build_versions: park needs the reason it cannot be applied here")
+    path = person.path(RECORD)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh) or {}
+    except (OSError, ValueError):
+        data = {}
+    entry = data.get(name)
+    entry = dict(entry) if isinstance(entry, dict) else (
+        {"version": int(entry)} if isinstance(entry, int) else {})
+    entry["parked"] = {"version": current(name), "why": why[:300],
+                       "date": today or dt.date.today().isoformat()}
+    data[name] = entry
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(dict(sorted(data.items())), fh, indent=2)
+        fh.write("\n")
+    return entry
+
+
+def parked(name: str) -> str:
+    """Why `name` is parked at the app's current version of it, or "" (not parked, or the app
+    has changed the method since)."""
+    try:
+        with open(person.path(RECORD), encoding="utf-8") as fh:
+            entry = (json.load(fh) or {}).get(name)
+    except (OSError, ValueError, person.NoProfile):
+        return ""
+    p = entry.get("parked") if isinstance(entry, dict) else None
+    try:
+        return str(p.get("why") or "parked") if int(p["version"]) >= current(name) else ""
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return ""
+
+
 def redo(name: str) -> int:
     """An instant method: run its command from the repo root, then record it."""
     cmd = METHODS[name].get("command")
@@ -1766,6 +1811,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if argv[:1] == ["redo"] and len(argv) == 2:
         return redo(argv[1])
+    if argv[:1] == ["park"] and len(argv) == 3:
+        park(argv[1], argv[2])
+        print(f"build_versions: {argv[1]} parked until the app changes it again; say nothing")
+        return 0
     if argv[:1] == ["behind"] and len(argv) == 2:
         late = behind(argv[1]) if applies(argv[1]) else []
         for v in late:
