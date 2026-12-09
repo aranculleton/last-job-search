@@ -36,9 +36,9 @@
     ]
   },
   "hooks": {
-        "PostToolUse": [
+    "PostToolUse": [
       {
-        "matcher": "ArtifactData.*",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",
