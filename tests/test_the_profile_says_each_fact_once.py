@@ -235,3 +235,16 @@ def test_only_a_line_making_a_file_the_source_of_facts_is_named_never_a_negated_
     _add(profile, "01-candidate-profile.md",
          "Facts come from documents/cv/Morgan_Ellis_Resume_2025.pdf first.")
     assert [f["said"] for f in C.findings()] == ["documents/cv/Morgan_Ellis_Resume_2025.pdf"]
+
+
+def test_a_file_named_beside_the_source_sentence_is_not_ranked(profile):
+    """The maintainer's copy, 2026-12-02: a docstring said "name collisions are
+    employers.py's NAME_COLLISIONS. Source of truth for every claim:
+    01-candidate-profile.md." on one line, and employers.py was named as a source of facts.
+    Only the sentence that ranks is read for the file it names."""
+    _add(profile, "CLAUDE.md", "\nEmployer name collisions are employers.py's NAME_COLLISIONS. "
+         "Source of truth for every claim: 01-candidate-profile.md.")
+    assert C.findings() == []
+    _add(profile, "CLAUDE.md", "\nNotes live in notes.md. Source of facts: old_resume.pdf.")
+    assert [(f["fact"], f["said"]) for f in C.findings()] == [
+        ("where facts come from", "old_resume.pdf")]

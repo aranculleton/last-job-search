@@ -262,3 +262,29 @@ def test_a_leak_is_reported_on_every_look_until_it_is_gone(tmp_path, monkeypatch
     assert capsys.readouterr().out.startswith("App watch: clean")
     assert app_watch.main([]) == 0
     assert asked[-1] == "2026-10-20T00:00:00Z"
+
+
+def test_a_grown_list_reads_old_files_for_the_new_entries_only(tmp_path, monkeypatch, capsys):
+    """The list changes with the tracker nearly every day, and every change started the whole
+    look again: it never once finished in its five minutes (2026-12-09). Old files are read
+    again only for what the list gained, and a name it gained is still found in them."""
+    app, _ = _setup(tmp_path, monkeypatch, body="Met Blorvak Tesh at the fair.\n")
+    assert app_watch.main([]) == 0
+    capsys.readouterr()
+    monkeypatch.setattr(build_app, "recorded", lambda: {"Zorblax Quux": None, "Blorvak Tesh": None})
+    assert app_watch.main([]) == 1
+    out = capsys.readouterr().out
+    assert "Blorvak Tesh" in out or "APP LEAK" in out
+
+
+def test_a_look_that_runs_out_of_time_keeps_what_it_read(tmp_path, monkeypatch, capsys):
+    """Saved only at its end, a look that ran out kept nothing, and the next began from
+    nothing again (2026-12-09)."""
+    app, _ = _setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(app_watch, "BUDGET_S", -1)
+    assert app_watch.main([]) == 0
+    assert "the next sync carries on" in capsys.readouterr().out
+    monkeypatch.setattr(app_watch, "BUDGET_S", 200)
+    assert app_watch.main([]) == 0
+    out = capsys.readouterr().out
+    assert "1 branch(es), 1 new file" in out          # the cut look kept the list it used

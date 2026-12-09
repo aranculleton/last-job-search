@@ -371,6 +371,35 @@ def _patch_chunks(text: str):
     return [c for c in chunks if c[2]]
 
 
+_RUN = re.compile(r"[a-z0-9]+")
+_HELD: dict = {}
+
+
+def _lines_holding(word: str, lines: list[str]) -> list[int]:
+    """The indexes of the lines whose lowercased text holds `word`, found by searching the
+    whole text once rather than line by line."""
+    key = id(lines)
+    got = _HELD.get(key)
+    if got is None or got[0] is not lines:
+        import bisect
+        low = "\n".join(ln.lower() for ln in lines)
+        starts, pos = [], 0
+        for ln in lines:
+            starts.append(pos)
+            pos += len(ln.lower()) + 1
+        got = (lines, low, starts, bisect)
+        _HELD.clear()
+        _HELD[key] = got
+    _l, low, starts, bisect = got
+    out, at = [], low.find(word)
+    while at != -1:
+        j = bisect.bisect_right(starts, at) - 1
+        if not out or out[-1] != j:
+            out.append(j)
+        at = low.find(word, starts[j + 1] if j + 1 < len(starts) else len(low))
+    return out
+
+
 def _scan_text(rel: str, text: str, rules, keyed, show: bool) -> list[str]:
     findings: list[str] = []
     # One way of writing each accented letter, the list's: "e" and a combining accent is "é".
@@ -378,9 +407,27 @@ def _scan_text(rel: str, text: str, rules, keyed, show: bool) -> list[str]:
     # Only the entries whose longest word is somewhere in the file run
     # at all: a handful, against 1,200 on every line.
     low = text.lower()
-    file_tokens = [t for k, t in keyed if k in low]
+    # A one-word entry of letters and digits alone is looked up among the file's own such
+    # words: it matches only with no letter or digit either side. An entry of several words
+    # may be written run together ("ZorblaxQuux"), and any other is found the slow way. Each
+    # entry's search of the whole text was most of the time (2026-12-09).
+    # A word of letters and digits sits inside one of the file's runs of them, so the
+    # file's distinct runs, far shorter than the file, are searched instead.
+    runs = set(_RUN.findall(low))
+    distinct = "\n".join(runs)
+    present = [(k, t) for k, t in keyed
+               if (k in distinct if _RUN.fullmatch(k) else k in low)
+               and (_GAP in t[0].pattern or not _RUN.fullmatch(k) or k in runs)]
+    lines = text.splitlines()
+    # Each entry is tried only on the lines that hold its longest word, the same test the
+    # file passed: every entry on every line was 70 million searches for the maintainer's
+    # 1,200 entries, and the watch of the public app never finished (2026-12-09).
+    on_line: dict[int, list] = {}
+    for i, (k, t) in enumerate(present):
+        for j in _lines_holding(k, lines):
+            on_line.setdefault(j, []).append((i, t))
     kept = []                      # each line after the allowances, for the joined pass
-    for ln, line in enumerate(text.splitlines(), 1):
+    for ln, line in enumerate(lines, 1):
         for rx in rules:
             line = rx.sub(" ", line)
         kept.append(line)
@@ -397,12 +444,12 @@ def _scan_text(rel: str, text: str, rules, keyed, show: bool) -> list[str]:
             if not PLACEHOLDER_HANDLE.match(h) and not h.startswith(("<", "%", "[")):
                 findings.append(f"{rel}:{ln}: LinkedIn profile" + (f" {h}" if show else ""))
         hit = set()                # an entry's forms report its line once
-        for pat, n in file_tokens:
+        for _i, (pat, n) in on_line.get(ln - 1, ()):
             m = None if n in hit else pat.search(line)
             if m:
                 hit.add(n)
                 findings.append(f"{rel}:{ln}: denylist entry {n}" + (f" ({m.group(0)})" if show else ""))
-    findings += _across_lines(rel, kept, file_tokens, show)
+    findings += _across_lines(rel, kept, present, show)
     return findings
 
 
@@ -415,6 +462,8 @@ _LEAD = re.compile(r"^\s*(?:#+|//+|/?\*+|>+|--+|;+)?\s*")
 
 
 def _across_lines(rel: str, lines: list[str], tokens, show: bool) -> list[str]:
+    """`tokens`: (its longest word, (pattern, n)) for each entry the file holds."""
+    import bisect
     out, joined, starts = [], [], []
     pos = 0
     for line in lines:
@@ -423,17 +472,30 @@ def _across_lines(rel: str, lines: list[str], tokens, show: bool) -> list[str]:
         joined.append(piece)
         pos += len(piece) + 1
     text = " ".join(joined)
-    done = set()                   # two forms of an entry, one match: reported once
-    for pat, n in tokens:
+    found = []
+    seen = set()                   # two forms of an entry, one match: reported once
+    for key, (pat, n) in tokens:
         if _GAP not in pat.pattern:
             continue                   # one-word entries cannot straddle a line break
-        for m in pat.finditer(text):
-            first = max(i for i, st in enumerate(starts) if st <= m.start())
-            last = max(i for i, st in enumerate(starts) if st <= m.end() - 1)
-            if first != last and (n, m.start()) not in done:
-                done.add((n, m.start()))
-                out.append(f"{rel}:{first + 1}: denylist entry {n} (across a line break)"
-                           + (f" ({m.group(0)})" if show else ""))
+        # Read only around the lines holding the entry's longest word, which any match
+        # holds whole (a gap falls between words, never inside one): the whole file once
+        # an entry was most of the watch's time (2026-12-09). Two lines either side.
+        for j in _lines_holding(key, joined):
+            a = starts[max(0, j - 2)]
+            b = starts[min(len(joined) - 1, j + 2)] + len(joined[min(len(joined) - 1, j + 2)])
+            for m in pat.finditer(text, a, b):
+                if (n, m.start()) in seen:
+                    continue
+                seen.add((n, m.start()))
+                first = bisect.bisect_right(starts, m.start()) - 1
+                last = bisect.bisect_right(starts, m.end() - 1) - 1
+                if first != last:
+                    found.append((m.start(), n, first, m.group(0)))
+    # In the order a whole-file read finds them: entry by entry, each by where it starts.
+    order = {n: i for i, (_k, (_p, n)) in enumerate(tokens)}
+    for start, n, first, said in sorted(found, key=lambda f: (order[f[1]], f[0])):
+        out.append(f"{rel}:{first + 1}: denylist entry {n} (across a line break)"
+                   + (f" ({said})" if show else ""))
     return out
 
 

@@ -521,8 +521,12 @@ NEW_CHAT = "<the brief's new chat id>"
 # The brief's chat's name in the person's list: the app's name, then what it is for (issue
 # #289). Its scheduled task keeps BRIEF_NAME, which also sets the minute it runs (_back).
 BRIEF_CHAT_TITLE = "Last Job Search \u00b7 Brief"
+# Nothing else first, the app's start and the day's update check included: the app's hook asks
+# every new turn for them, and a brief chat's first turn read the two as contradicting each
+# other (2026-12-07). The brief's own run does both.
 BRIEF_CHAT_PROMPT = ("This chat runs the job search's morning brief on its schedule, and "
-                     "nothing else. Nothing to do now: reply with the one word Ready.")
+                     "nothing else. Nothing to do now, not the app's start or its update check "
+                     "either (the brief's own run does them): reply with the one word Ready.")
 
 
 def copy_url(repo: str = "") -> str:

@@ -3696,8 +3696,9 @@ def _main(argv: list[str] | None = None) -> int:
     mode.add_argument("--no", metavar="ID",
                       help="record the person's no to one question, dated: it is asked again "
                            "when the question changes or after REASK_DAYS")
-    mode.add_argument("--not-now", metavar="WHY", dest="not_now",
-                      help="why this chat cannot start the listed improvements today")
+    mode.add_argument("--not-now", "--reason", metavar="WHY", dest="not_now",
+                      help="why this chat cannot start the listed improvements today "
+                           "(--reason is the same: a chat typed it, 2026-12-02)")
     a = ap.parse_args(argv)
     if not person.exists():
         return 0                                    # the app, or a repo before /setup

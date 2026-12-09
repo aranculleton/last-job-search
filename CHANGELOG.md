@@ -20,6 +20,17 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Old brief chats are put away.** When the brief moves to a fresh chat, its next run now archives the chat it left behind, so your list no longer fills with "Last Job Search · Brief" chats.
+- **No more false "your brief didn't come".** The check read today as noon while the morning's brief was still running, so every brief owed a needless look at the scheduled tasks.
+- **The page's own version numbers are kept after every read again.** The step that keeps them never ran in a cloud chat, so writes to the page were pinned to stale numbers and some were refused.
+- **The check that your private details are not in the public app finishes again.** It started over whenever your tracker changed and never finished in its five minutes; it now reads only what is new, keeps what it read, and is about four times faster, with the same findings.
+- **An improvement that cannot be applied to your copy is no longer offered every morning.** It can be put aside until the app changes it again.
+- **A refused page update is tried again** next time, instead of being recorded as done.
+- **No false profile mismatch** for a code file named on the same line as where your facts come from.
+- Smaller fixes: a page read that comes back in parts is read to the end; the count of records in a page update note is right; `--reason` works for "not now"; a note about old unsaved work no longer claims you were told.
+
 ### Changed
 
 - **Your morning brief costs about a third of what it did.** Its chat now starts fresh every two days, as the brief's first step, so each morning no longer pays to re-read weeks of history; and it runs at medium effort, which is all a brief needs. One brief chat had grown to about $2.60 a morning.

@@ -1018,8 +1018,9 @@ METHODS: dict[str, dict] = {
             (103, "2026-12-06", False, "the brief gives itself a fresh chat every two days, decided by the code as its first step (a chat with no day kept gets one at its next run), and starts it at medium effort"),
             (104, "2026-12-09", False, "the brief's next run puts away the chat it moved out of, as a step of its own, never left to the daily tidy-up"),
             (105, "2026-12-09", False, "a brief still running is never reported as one that did not come (the day was read as its noon)"),
+            (106, "2026-12-09", False, "a new brief chat's first message says the app's start and update check wait for the brief's own run"),
         ),
-        "fingerprint": "8784f38f3171e70f",
+        "fingerprint": "b5478c245544a718",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",

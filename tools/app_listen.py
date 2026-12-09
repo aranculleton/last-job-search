@@ -1743,8 +1743,11 @@ def _publish_now(url: str, n: int) -> list[str]:
             "unchanged, send it once more as it is: the build is the whole page, so nothing on "
             "the live page is lost). If the read says the page is not there or not this person's, build a new one "
             f"({REBUILD}) and publish that instead, then use its new url below. Only if a "
-            f"publish is refused twice: python3 tools/app.py published {url}, then tell the "
-            f"person this one line and stop: \"{say(SAY_NOT_UPDATED, url)}\"",
+            # Never `published` here: it kept the page as up to date when nothing went up,
+            # so the next run sent data for the new code to the old page (a brief chat,
+            # 2026-12-04). Left unrecorded, the next run tries the update again.
+            "publish is refused twice: record nothing, tell the person this one line and "
+            f"stop: \"{say(SAY_NOT_UPDATED, url)}\"",
             f"{n + 1}. ArtifactData query (url {url}, collection work, where kind == republish, "
             f"out_dir <your scratchpad>/published), then python3 tools/app.py published {url} "
             "--parts <your scratchpad>/page --dump <your scratchpad>/published, and do what it "
