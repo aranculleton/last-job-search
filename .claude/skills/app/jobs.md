@@ -117,7 +117,9 @@ that helper and `tidy.py retire`, which puts it away as soon as its work is save
 else. The daily one is the way out for a job's chat that never reported, and for every old
 helper. `list_sessions` (`mine: true`) and `list_triggers` (with `include_completed: true` only where the line says so, once a week), every page, then
 `python3 tools/tidy.py plan --dump "$D" --stdin` with `{"sessions": ..., "triggers": ...}`
-on standard input in a quoted heredoc, each as the tool returned it, never typed into files.
+on standard input in a quoted heredoc, each as the tool returned it, never typed into files
+(today's listing, every page; shortened, only the app's own chats, titled "Last Job Search"
+or "Job search": the plan asks `get_session` for any other a record names).
 It asks for `get_session` on the chats it must check first (their results go under
 `"details"` the same way); then it prints the brief's move into a chat of its own where its
 chat is gone, archived or approved computer access (four steps, in order, stopping at the

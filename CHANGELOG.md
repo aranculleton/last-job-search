@@ -29,7 +29,17 @@ make sense to somebody whose repo just received it.
 - **An improvement that cannot be applied to your copy is no longer offered every morning.** It can be put aside until the app changes it again.
 - **A refused page update is tried again** next time, instead of being recorded as done.
 - **No false profile mismatch** for a code file named on the same line as where your facts come from.
-- Smaller fixes: a page read that comes back in parts is read to the end; the count of records in a page update note is right; `--reason` works for "not now"; a note about old unsaved work no longer claims you were told.
+- **Your reactions to a draft are caught, however short.** "Slightly more polite?", "No exclamation mark", "Again just a normal msg pls" and "That's very blunt" were missed, so the same message was drafted again and again before anything was learned.
+- **A message you approved is no longer copied into new drafts once you have banned its words.** It was shown as an example to follow, so first drafts used words you had since ruled out and were refused, one after another.
+- **The length a message must keep to is said before it is drafted.** Only the refusal said it, so a note could take four tries to come in under 300 characters.
+- **A reply you ask for is drafted even at an employer you turned down**, such as one putting a recruiter's call off. That bar only stops the app offering messages there.
+- **The chat that answers your page is replaced once it grows long, even when you write in it directly.** It was replaced only when the page rang, so one ran for nine days.
+- **Your brief says when it closes applications as "no reply" after 45 days.** With a page, the message said nothing, so your counts fell for no visible reason.
+- **The brief tells you, once a week, when Claude has not been able to start on your computer.** Only Claude was told before.
+- **The brief's news is more often there.** A search result that names this month now counts, a calendar entry no longer does, and an empty answer no longer costs a second try or ends up as an item.
+- **The daily tidy-up of old chats works on an account with many chats.** It needs only the app's own chats now, so it is given today's list in full.
+- **Practice is helped with in full.** A past or practice test, and a mock interview you booked, are prep; only a live interview is never helped with while it runs.
+- Smaller fixes: a page read that comes back in parts is read to the end; the count of records in a page update note is right; `--reason` works for "not now"; a note about old unsaved work no longer claims you were told; an interviewer named with their role in brackets keeps the closing bracket; a finished item's summary is asked for at 15 words, the length it is held to; your own failing checks are named once, by the name that runs them; the brief stops listening to the page only after publishing it; finding people no longer stops on a missing module when started another way.
 
 ### Changed
 

@@ -396,3 +396,29 @@ def test_a_page_update_says_to_republish_when_the_pages_code_is_behind(monkeypat
     assert lines and "republish it now" in lines[0] and "app.py page" in " ".join(lines)
     monkeypatch.setattr(app_setup, "_page_current", lambda: True)
     assert app.page_code_behind() == []
+
+
+def test_a_chat_another_answers_the_page_for_asks_and_never_republishes(monkeypatch, tmp_path):
+    """An interview chat was told by `listen` that it never publishes and by `view` to
+    republish now, in one wake (the maintainer's copy, 2026-11-25). A chat the page's record
+    does not name, other than the brief, asks the chat that does, as a job's chat does."""
+    import app
+    import app_listen
+    import app_setup
+    monkeypatch.setattr(app_setup, "page_record", lambda: {"url": "https://claude.ai/artifact/x"})
+    monkeypatch.setattr(app_setup, "set_up", lambda: True)
+    monkeypatch.setattr(app_setup, "_page_current", lambda: False)
+    monkeypatch.setattr(app_listen, "_job_chat", lambda: "")
+    monkeypatch.setattr(app_listen, "this_chat", lambda c="": c)
+    monkeypatch.setattr(app_listen, "republish",
+                        lambda out, now, version: {"batches": [str(tmp_path / "ask.json")]})
+    db = {app_listen.DOC_COLLECTION: {app_listen.DOC_ID: {
+        "data": {"chat": "session_EXAMPLEPAGECHAT"}, "version": 3}}}
+    asks: list = []
+    lines = app.page_code_behind(db, out_dir=str(tmp_path), asks=asks,
+                                 chat="session_EXAMPLEINTERVIEW")
+    assert lines and "never publishes" in lines[0] and asks
+    # The chat the record names, and the brief, republish.
+    for who in ("session_EXAMPLEPAGECHAT", "brief"):
+        lines = app.page_code_behind(db, out_dir=str(tmp_path), chat=who)
+        assert lines and "republish it now" in lines[0], who

@@ -1295,7 +1295,8 @@ def _booked(text, stage, date="", with_="", time="", zone="", minutes=0, due=Fal
                 if _round_key(m.group(1)) == _round_key(stage)][:1]
     if not _text(with_) and hits:
         # Rebooked with a new date only: the interviewer already on the line stays.
-        had = re.search(r",\s*with\s+([^)]*)\)", hits[0].group(0))
+        # The name may carry its own brackets: "with Juno Castellan (recruiter)".
+        had = re.search(r",\s*with\s+((?:[^()]|\([^()]*\))*)\)", hits[0].group(0))
         with_ = had.group(1).strip() if had else ""
     if not what_works.clock(time) and hits:
         # Said again for the same day with no time: the time on the line stays.

@@ -4059,6 +4059,14 @@ def check(db: dict, now: dt.datetime, envs=None, version: str = "", triggers=Non
                    "been deleted. The one way back: python3 tools/claude_surfaces.py steps "
                    "remote-control-settings --system " + (st.get("system") or "all")
                    + ", then the next work for the computer starts a new chat there by itself.")
+        # Said to the person once a week while it lasts: only Claude was told, and the person
+        # heard nothing for days (the maintainer's copy, 2026-12-08). Not every day: someone
+        # who stopped using their computer for this is not told so each morning.
+        seen = _time(st.get("seen_at"))
+        days = int((now - seen).total_seconds() // 86400) if seen else None
+        if days is not None and days % 7 == 0:
+            out.append("computer: say it in the message, one line, in these words: \""
+                       + SAY["gone"] + "\" The page's Settings has the steps.")
     # No scheduled task is made or asked for: one started a Claude run every hour the app was
     # open, waiting work or not, for what the cloud already starts on the computer when work
     # waits (the maintainer, 2026-11-09: "this sounds like it could be incredibly expensive").

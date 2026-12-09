@@ -41,6 +41,9 @@ def test_the_page_step_ends_by_stopping_the_watch_a_publish_starts(tmp_path):
     said = lines[stop]
     assert "ArtifactComments" in said and PAGE in said and "watch" in said
     assert "never answers the page" in said
+    # Only after a publish: with none it answered "No active watch ... nothing to stop" each
+    # morning (the maintainer's copy, 2026-12-08 and 09).
+    assert "only where this run published the page" in said and "With no publish, no such call" in said
 
 
 def test_a_republish_line_is_followed_by_the_stop(monkeypatch):

@@ -48,6 +48,10 @@ import sys
 from collections import namedtuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Its own folder too, last, for the network modules it imports by name (sources): imported as
+# `network.discovery`, a triage stopped on "No module named 'sources'" (2026-12-09).
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import company_research  # noqa: E402
 import dates  # noqa: E402
 import person as _person  # noqa: E402

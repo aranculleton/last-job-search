@@ -2389,7 +2389,10 @@ def finish(argv) -> int:
                        else "Re: " + theirs_subject)
             draft = f"Subject: {subject}\n\n{draft}"
             print(f"subject: {subject} (theirs, as a reply in their email keeps it)")
-    got = followup_drafts.check([{"id": cid, "text": draft, "owed": owed,
+    # Only ever run for a message the person asked for ("/reply", or the page's own button),
+    # so an employer they turned down does not hold it: that bar stops the app offering one
+    # (2026-11-23: the reply asked for, to put a recruiter's call off, was refused).
+    got = followup_drafts.check([{"id": cid, "text": draft, "owed": owed, "asked": True,
                                   "kind": "referral_ask" if ask else (short or kind)}], contacts,
                                 threads, a.today)[0]
     if got["findings"]:

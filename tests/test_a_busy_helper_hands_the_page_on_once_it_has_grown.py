@@ -161,3 +161,62 @@ def test_the_page_says_which_chat_answers_it_and_roughly_what_that_cost_today(tm
     assert "an older one is safe to delete" in say and "fresh one takes over" in say, say
     assert "Answering your page cost about $3.40 today" in say, say
     assert "$9" not in say                     # yesterday's helper is yesterday's
+
+
+# ------------------------------------------- the person writes in the helper chat directly
+
+def _person_writes(tmp_path, monkeypatch, helper=True):
+    """A copy with a profile of its own, this chat noted as the one that answers the page."""
+    import shutil
+    import person
+    d = tmp_path / "profile"
+    shutil.copytree(os.path.join(ROOT, "profile.example"), d)
+    monkeypatch.setenv(person.ENV, str(d))
+    monkeypatch.setenv("LJS_STATE", str(tmp_path / "state"))
+    (tmp_path / "state").mkdir()
+    person._modules.clear()
+    person._data.clear()
+    monkeypatch.setenv("LJS_CHAT", CHAT)
+    app_listen._remember({"chat": CHAT, "kind": "cloud", "helper": helper,
+                          "since": "2026-11-16T08:20:00Z"}, NOW)
+
+
+def _said_to(text):
+    import learned
+    got = learned.hook({"hook_event_name": "UserPromptSubmit", "prompt": text})
+    return str((got.get("hookSpecificOutput") or {}).get("additionalContext") or "")
+
+
+def test_a_helper_the_person_talks_to_is_handed_on_once_it_has_grown(tmp_path, monkeypatch):
+    """The person wrote in the chat that answers their page for nine days; no page work rang
+    it, so nothing looked for its hand-over, and it reached 757,000 tokens before they asked
+    "has it not been cleaning up?" (2026-12-02). Their own prompt now asks, once in a while."""
+    _setup(monkeypatch)
+    _session(tmp_path, monkeypatch, [82_000, 110_000, 130_000], [150_000, 210_000, 300_000])
+    _person_writes(tmp_path, monkeypatch)
+    said = _said_to("what time is my call with the recruiter tomorrow?")
+    assert said.startswith("This chat answers the person's page, and its history has grown")
+    assert f"--chat {CHAT} --end" in said and "Answer the person first" in said
+    # Said once, not at every prompt: the hand-over it asks for has its own retry.
+    assert _said_to("and the one on Friday?") == ""
+    # With a reaction, both are said.
+    import learned
+    monkeypatch.setattr(app_listen, "RENEW_RETRY_S", 0)
+    both = _said_to("too formal, make it shorter")
+    assert "The person reacted" in both and "has grown long" in both
+    assert learned.pending()
+
+
+def test_a_ring_a_small_chat_or_the_persons_own_chat_is_never_told(tmp_path, monkeypatch):
+    _setup(monkeypatch)
+    _session(tmp_path, monkeypatch, [82_000, 110_000, 130_000], [150_000, 200_000])
+    _person_writes(tmp_path, monkeypatch)
+    assert _said_to("what is next?") == ""                    # grown 70,000 only
+    _session(tmp_path, monkeypatch, [82_000, 110_000, 130_000], [150_000, 300_000])
+    assert _said_to("[app] The page rang: a tap waits.") == ""   # the page's ring: its own path
+    assert _said_to("what is next?")
+    # The chat the person published from, and writes in, is theirs: never handed on.
+    monkeypatch.setattr(app_listen, "RENEW_RETRY_S", 0)
+    app_listen._remember({"chat": CHAT, "kind": "cloud", "helper": False,
+                          "since": "2026-11-16T08:20:00Z"}, NOW)
+    assert _said_to("what is next?") == ""

@@ -71,7 +71,7 @@ For each `needs: "nobody"` entry, until the budget is spent:
    the same message as the next upgrade's first command, `python3 tools/app.py pin "$D" --work
    update~upgrades-<YYYYMMDD> --chat <this chat's id> --line "<one plain line>"`; at the end
    `python3 tools/app.py done "$D" --work update~upgrades-<YYYYMMDD> --chat <this chat's id>
-   --summary "<one plain sentence>"`. Send each batch they print (ArtifactData batch). Never
+   --summary "<one plain sentence, 15 words at most>"`. Send each batch they print (ArtifactData batch). Never
    ask the person anything from here (Step 5).
    Profile files take a plain `git add`; `python3 tools/save_state.py` stages the rest
    (RUNBOOK.md step 4), and nothing else is forced in.

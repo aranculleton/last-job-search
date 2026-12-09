@@ -332,7 +332,7 @@ It checks the prep (and, for one written by hand, reads it against the round's r
 
    **Why `01-candidate-profile.md`.** Interview prep is where new facts surface most often: the user recalls a metric, corrects a scope, or fills in a STAR stub. When that happens, write the fact into the profile, as well as putting it in the pack. A fact recorded only in prep material reads as unsupported to a later drafting session and gets stripped from resumes as a fabrication. Prep files are not a substitute for the profile.
 
-6. **Before and after, never during.** Claude never helps during a live interview: no answers fed to the person while it runs, nothing listening in. It never records or transcribes one either, and `/outcome` works from what the person remembers. The pack says the same at its top.
+6. **Before and after, never during.** Claude never helps during a live interview: no answers fed to the person while it runs, nothing listening in. It never records or transcribes one either, and `/outcome` works from what the person remembers. The pack says the same at its top. Everything else is prep, and is helped with in full, without a lecture: a test they say is old or for practice (screenshots included), a test they took before, a practice question, and a mock interview with a person or a service they booked, briefing for it included. Their word on which it is stands; a chat refused screenshots of a past test as "live", again and again, and would not brief a paid mock interviewer (2026-11-12).
 
 ---
 

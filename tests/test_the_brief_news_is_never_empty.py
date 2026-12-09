@@ -128,6 +128,23 @@ def test_a_reader_that_brought_nothing_carries_the_last_items_with_their_day(tmp
     assert "## News" not in late and "Quiet week" not in late
 
 
+def test_a_reader_that_found_nothing_says_none_and_nothing_is_kept_as_news(tmp_path):
+    """An empty answer is refused, so the reader's first call failed on most mornings and
+    its second said "(0 items)" or "No lines to return", which is no item (the maintainer's
+    copy, 2026-11-24 to 12-08). It says NONE, and only a line with its link is ever news."""
+    reader = " ".join(open(READER, encoding="utf-8").read().split())
+    assert "return the one word `NONE` and nothing else" in reader
+    assert "Never empty-handed" not in reader
+    state = _state(tmp_path)
+    _run(state, "--today", "2026-10-28", "--write")
+    for said in ("NONE\n", "(0 items)\n", "No lines to return: every result fell outside.\n"):
+        r = _run(state, "news", "--today", "2026-10-28", stdin=said)
+        assert r.returncode == 0, r.stderr
+        record = open(os.path.join(state, "documents", "briefs", "2026-10-28.md"),
+                      encoding="utf-8").read()
+        assert "0 items" not in record and "No lines to return" not in record, said
+
+
 def test_the_page_shows_the_newest_earlier_news_while_todays_is_missing(tmp_path):
     d = tmp_path / "briefs"
     d.mkdir()

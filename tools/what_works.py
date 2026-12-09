@@ -594,6 +594,8 @@ _STAGE_LINE = re.compile(r"^\s*[-*]\s*\[( |x|X)\]\s*(.+?)\s*$")
 # zone's own name ("America/Toronto") as well as the invite's word (EST).
 # A stage ticked by hand says it was held: "(done 2026-11-23 16:00 Europe/London, 60 min, with
 # ...)", "held" or "had", and read as undated it lost its day, who and how long (issue 369).
+# Who it is with may carry its own brackets ("with Juno Castellan (recruiter)"): read to the
+# first ")", the name lost its closing bracket on the pack's header (2026-11-11).
 _STAGE_WHEN = re.compile(r"\((?:(?P<sched>scheduled\s+)|(?P<due>due\s+)|(?:done|held|had)(?:\s+on)?\s+)?"
                          r"(?P<date>\d{4}-\d{2}-\d{2})"
                          r"(?:,?\s*(?:at\s+)?(?P<time>\d{1,2}(?:[:.]\d{2})?\s*"
@@ -601,7 +603,7 @@ _STAGE_WHEN = re.compile(r"\((?:(?P<sched>scheduled\s+)|(?P<due>due\s+)|(?:done|
                          r"(?:\s*,\s*(?P<minutes>\d{1,3})\s*min\w*)?"
                          r"(?:\s*,\s*on\s+(?P<place>[^,)]+?))?"
                          r"(?:\s*,\s*(?P<tentative>not confirmed(?: yet)?))?"
-                         r"(?:\s*,\s*with\s+(?P<with>[^)]*))?\)", re.I)
+                         r"(?:\s*,\s*with\s+(?P<with>(?:[^()]|\([^()]*\))*))?\)", re.I)
 
 
 # An invitation that offers several days and leaves the choice to the person: `- [ ] Initial
@@ -609,7 +611,7 @@ _STAGE_WHEN = re.compile(r"\((?:(?P<sched>scheduled\s+)|(?P<due>due\s+)|(?:done|
 # read as one day, or none, and the choice reached no list at all (the audit, 2026-11-03).
 _STAGE_OFFERED = re.compile(r"\(offered\s+(?P<days>\d{4}-\d{2}-\d{2}(?:\s*,\s*\d{4}-\d{2}-\d{2})*)"
                             r"(?:\s*;\s*reply by\s+(?P<reply>\d{4}-\d{2}-\d{2}))?"
-                            r"(?:\s*,\s*with\s+(?P<with>[^)]*))?\)", re.I)
+                            r"(?:\s*,\s*with\s+(?P<with>(?:[^()]|\([^()]*\))*))?\)", re.I)
 
 
 def clock(text) -> str:

@@ -86,7 +86,7 @@ because the answer points at it; the next step is offered in one line and done w
   computer), send its batch, and do the work in this chat, pinned and finished as any claimed
   work. Done before it, the page's own job starts again elsewhere and does it twice.
 - **Anything else** is answered in the thread in plain words: `python3 tools/app.py done
-  "$D" --work <id> --summary "<one sentence>" --reply-file -`, with the answer on its input,
+  "$D" --work <id> --summary "<one sentence, 15 words at most>" --reply-file -`, with the answer on its input,
   writes it, the item done and its locks removed, in one batch, with a button for each place
   its commands changed. A change no command notes (the profile edited, say) is named with
   `--touched <place>:<id>` (contacts, jobs, drafts, interviews, you, work), and an answer of

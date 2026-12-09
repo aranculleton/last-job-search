@@ -1683,8 +1683,58 @@ def approved_examples(channel: str | None = None, reader: str | None = None,
         same_r = bool(reader) and r.get("reader") == reader
         return -(2 * same_c + same_r)
 
-    rows = sorted(approved(), key=lambda r: str(r.get("date") or ""), reverse=True)
+    # An example that says what the person has since said never to say is left out: shown as
+    # a shape to follow, its banned words were copied into the first drafts, which the draft
+    # check then refused, one after another (the maintainer's copy, 2026-11-17: a move the
+    # note mentioned, approved in October and banned in November).
+    rows = [r for r in approved() if not dislikes(str(r.get("text") or ""))]
+    rows = sorted(rows, key=lambda r: str(r.get("date") or ""), reverse=True)
     return sorted(rows, key=rank)[:most]        # stable: the newest first within each
+
+
+# The length the draft check holds a message to, by its channel (compose.KIND_LIMITS, the
+# plan's as the settings say now). Only the refusal said it: notes for three people were
+# refused at 310, 308 and 321 characters, and one took four tries to come in under 300 (the
+# maintainer's copy, 2026-11-17).
+_LENGTH_KINDS = {"connection": "connection", "inmail": "inmail", "dm": "dm", "message": "dm",
+                 "nudge": "nudge", "email": "email", "intro": "intro"}
+_LENGTH_AS = {"connection": "a connection note", "inmail": "an InMail", "dm": "a message",
+              "nudge": "a follow-up", "email": "an email", "intro": "an introduction"}
+
+
+def length_line(channel: str | None, reader: str | None = None) -> str:
+    """One line before drafting for `channel`: the length it must keep to, as the draft check
+    counts it, and that one outside it is refused, never cut. "" for a channel with no fixed
+    length, or where the limits cannot be read."""
+    kind = _LENGTH_KINDS.get(str(channel or "").strip().lower())
+    if not kind:
+        return ""
+    try:
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "network")
+        if here not in sys.path:
+            sys.path.append(here)
+        import compose
+        import schema
+        compose._limits_changed(schema.limits_now())
+        lim = dict(compose.KIND_LIMITS.get(kind) or {})
+        brief_chars = compose.note_chars("brief") if kind == "connection" else 0
+    except Exception:  # noqa: BLE001  a brief never breaks on the limits
+        return ""
+    parts = []
+    if lim.get("chars"):
+        parts.append(f"at most {lim['chars']} characters")
+    low, high = (lim.get("words") or (None, None))
+    if high:
+        parts.append(f"{low} to {high} words" if low else f"at most {high} words")
+    if not parts:
+        return ""
+    senior = (f" (a brief note to a senior reader: at most {brief_chars})"
+              if brief_chars and brief_chars < (lim.get("chars") or 0)
+              and str(reader or "").replace("-", "_") in ("", "decision_maker") else "")
+    counted = ", every character counted, the greeting and sign-off included" if lim.get(
+        "chars") else ""
+    return (f"Length: {_LENGTH_AS[kind]} runs to {' and '.join(parts)}{senior}{counted}. Keep "
+            "it inside that: the draft check refuses one that is not, and cuts nothing.")
 
 
 def contact_book() -> list:
@@ -1874,8 +1924,24 @@ REACTION = re.compile("|".join([
     r"\bi (?:sent|wrote) (?:this|it) instead\b",
     r"\bi'?d (?:rather|prefer)\b", r"\bi prefer\b",
     r"\b(?:more|less) (?:casual|direct|formal|warm|friendly|personal|specific|forthright"
-    r"|concise|human|natural|honest)\b",
-]), re.I)
+    r"|concise|human|natural|honest|polite|professional|gentle|soft|blunt|harsh"
+    r"|aggressive|pushy|salesy|wordy|apologetic|bite|punchy|enthusiastic)\b",
+    # Short corrections the cues above missed, each said of a draft the person was shown
+    # ("Slightly more polite?", "No exclamation mark", "Again just a normal msg pls", "That's
+    # very blunt isn't it", "less bite than what u said which is far ruder"): four in a row
+    # went unrecorded and the chat drafted the same message again and again (the
+    # maintainer's copy, 2026-11-27 and 12-01).
+    r"\b(?:too|so|very|really|way too|a bit|bit|quite|pretty|kinda|rather|far|much)\s+"
+    r"(?:blunt|harsh|cold|curt|abrupt|preachy|aggressive|needy|desperate|over the top|ruder"
+    r"|harsher|blunter|colder)\b",
+    r"\b(?:ruder|preachy|moralis\w*|moraliz\w*|lecturing)\b",
+    r"\bno (?:exclamation(?: marks?)?|emojis?|em ?dash(?:es)?|apolog(?:y|ies|ising|izing)"
+    r"|hedging|sign-?off)\b",
+    r"^\W*(?:but\s+)?not sorry\b",
+    r"\b(?:just|make it|keep it|sound|be)\s+(?:a\s+)?(?:bit\s+)?(?:more\s+)?normal\b",
+    r"\bnormal (?:msg|message|note|reply|text|email|tone|way)\b",
+    r"\bstfu\b",
+]), re.I | re.M)
 
 
 # What is never the person's own reaction inside their message: a reminder the harness
@@ -2391,6 +2457,69 @@ def _retired() -> str:
     return ""
 
 
+def _on_prompt(text: str) -> dict:
+    """What the hook says to a prompt the person typed: a reaction or an approval to keep."""
+    cue = reaction(text)
+    liked = "" if cue else approval(text)
+    if liked:
+        note_reaction(text, liked, again=True)
+        return {"hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": (
+                f"The person approved a message (\"{liked}\"). In this turn, keep each "
+                "message they approved as an example, whole: python3 tools/learned.py "
+                "approve --said \"<their words>\" --text-file <the message as approved> "
+                "--channel <connection|inmail|dm|...> --reader <peer|decision_maker|"
+                "recruiter>. learned.py brief messages shows it to every later draft. If "
+                "it approves nothing, python3 tools/learned.py skip --said \"...\" --why "
+                "\"...\".")}}
+    if not cue:
+        return {}
+    note_reaction(text, cue, again=True)
+    app_cue = about_app(text)
+    if app_cue:
+        # A complaint about the app itself is never a rule of theirs: it is routed, and
+        # the routing clears it from the list, so the turn is not held for it (2026-11-06).
+        return {"hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": (
+                f"The person reacted (\"{cue}\"), and it reads as about how the app itself "
+                f"behaves (\"{app_cue}\"). Judge it. Only if it is plainly about the app and "
+                "says nothing about how they want their own work done: python3 "
+                "tools/learned.py record --about-app --said \"<their words>\" (it routes it "
+                "and clears it) and work round it now, saying only what it prints to say. "
+                "If it says how they want their work done, or you are not sure, it is "
+                "theirs: record it as usual, adding --not-about-app.")}}
+    return {"hookSpecificOutput": {
+        "hookEventName": "UserPromptSubmit",
+        "additionalContext": (
+            f"The person reacted (\"{cue}\"). In this turn, before drafting again: apply "
+            "it, make it stick in the setting it governs, record it in their own words "
+            "with python3 tools/learned.py record (it shows the rule back and any earlier "
+            "rule it contradicts), and say in one line what changes from now on. If it "
+            "sets no rule, python3 tools/learned.py skip --said \"...\" --why \"...\".")}}
+
+
+def _grown() -> str:
+    """The line for a person's own prompt in the chat that answers the page once it has grown
+    too long (app_listen.grown_here), or "". Never raises."""
+    try:
+        import app_listen
+        return app_listen.grown_here()
+    except Exception:  # noqa: BLE001  the hook never breaks a chat
+        return ""
+
+
+def _with_context(out: dict, extra: str) -> dict:
+    """The hook's answer with `extra` said as well, after what it already says."""
+    if not extra:
+        return out
+    hso = dict((out or {}).get("hookSpecificOutput") or {"hookEventName": "UserPromptSubmit"})
+    had = str(hso.get("additionalContext") or "")
+    hso["additionalContext"] = (had + "\n\n" if had else "") + extra
+    return dict(out or {}, hookSpecificOutput=hso)
+
+
 def hook(event: dict) -> dict:
     """The Claude Code hook (the one the app ships, allowlisted in security_guards.py).
 
@@ -2427,45 +2556,10 @@ def hook(event: dict) -> dict:
                                        "additionalContext": GITHUB_EVENT_SAID}}
     if name == "UserPromptSubmit":
         text = str(event.get("prompt") or "")
-        cue = reaction(text)
-        liked = "" if cue else approval(text)
-        if liked:
-            note_reaction(text, liked, again=True)
-            return {"hookSpecificOutput": {
-                "hookEventName": "UserPromptSubmit",
-                "additionalContext": (
-                    f"The person approved a message (\"{liked}\"). In this turn, keep each "
-                    "message they approved as an example, whole: python3 tools/learned.py "
-                    "approve --said \"<their words>\" --text-file <the message as approved> "
-                    "--channel <connection|inmail|dm|...> --reader <peer|decision_maker|"
-                    "recruiter>. learned.py brief messages shows it to every later draft. If "
-                    "it approves nothing, python3 tools/learned.py skip --said \"...\" --why "
-                    "\"...\".")}}
-        if not cue:
-            return {}
-        note_reaction(text, cue, again=True)
-        app_cue = about_app(text)
-        if app_cue:
-            # A complaint about the app itself is never a rule of theirs: it is routed, and
-            # the routing clears it from the list, so the turn is not held for it (2026-11-06).
-            return {"hookSpecificOutput": {
-                "hookEventName": "UserPromptSubmit",
-                "additionalContext": (
-                    f"The person reacted (\"{cue}\"), and it reads as about how the app itself "
-                    f"behaves (\"{app_cue}\"). Judge it. Only if it is plainly about the app and "
-                    "says nothing about how they want their own work done: python3 "
-                    "tools/learned.py record --about-app --said \"<their words>\" (it routes it "
-                    "and clears it) and work round it now, saying only what it prints to say. "
-                    "If it says how they want their work done, or you are not sure, it is "
-                    "theirs: record it as usual, adding --not-about-app.")}}
-        return {"hookSpecificOutput": {
-            "hookEventName": "UserPromptSubmit",
-            "additionalContext": (
-                f"The person reacted (\"{cue}\"). In this turn, before drafting again: apply "
-                "it, make it stick in the setting it governs, record it in their own words "
-                "with python3 tools/learned.py record (it shows the rule back and any earlier "
-                "rule it contradicts), and say in one line what changes from now on. If it "
-                "sets no rule, python3 tools/learned.py skip --said \"...\" --why \"...\".")}}
+        # A chat that answers the page and that the person also writes in directly grew past
+        # 750,000 tokens over nine days, and its hand-over was looked for only when the page
+        # rang (2026-12-02): their own prompt asks too.
+        return _with_context(_on_prompt(text), "" if _MACHINE_TURN.search(text) else _grown())
     if name != "Stop":
         return {}
     items = _this_turn(_transcript_texts(event.get("transcript_path") or ""))
@@ -3064,6 +3158,10 @@ def main(argv=None) -> int:
     except (AttributeError, ValueError):
         pass
     if a.cmd == "brief":
+        size = length_line(a.channel, a.reader) if area_of(a.area or "messages") in (
+            "messages", "voice") else ""
+        if size:
+            print(size)
         print(brief(a.area, a.channel, a.reader) or "(nothing learned yet: the defaults apply)")
     elif a.cmd == "approve":
         with open(a.text_file, encoding="utf-8") as fh:

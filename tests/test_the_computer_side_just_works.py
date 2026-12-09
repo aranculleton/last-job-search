@@ -310,6 +310,15 @@ def test_the_daily_check_names_what_is_broken_and_the_way_back():
     assert lines and "signed out" in lines[0]
     gone = computer.check(dict(_db(), chats=_beat(age_s=9 * 86400)), T, envs=None)
     assert any("remote-control-settings" in ln for ln in gone)
+    # The person is told once a week while it lasts, never every morning: only Claude was
+    # told, and the person heard nothing for days (the maintainer's copy, 2026-12-08).
+    said = [ln for ln in gone if ln.startswith("computer: say it in the message")]
+    assert said == []                                             # day 9: not today
+    for days in (7, 14):
+        week = computer.check(dict(_db(), chats=_beat(age_s=days * 86400 + 600)), T, envs=None)
+        assert [ln for ln in week if ln.startswith("computer: say it in the message")] == [
+            "computer: say it in the message, one line, in these words: \"%s\" The page's "
+            "Settings has the steps." % computer.SAY["gone"]], days
     no_task = computer.check(dict(_db(), chats=_beat(task=False)), T, envs=BRIDGE)
     # No hourly task is asked for: it cost a Claude run an hour for what the cloud already
     # starts on the computer when work waits (the maintainer, 2026-11-09).

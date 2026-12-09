@@ -4581,16 +4581,19 @@ def _sentences(note: str) -> list:
 
 def approved_notes() -> list:
     """The first notes the person approved as examples, whole: `learned.py approved`, the
-    connection notes and InMails (or those kept with no channel). [] when none or no
-    profile."""
+    connection notes and InMails (or those kept with no channel), less any that says what
+    they have since said never to say. [] when none or no profile."""
     try:
         import learned
         rows = learned.approved()
     except (Exception, SystemExit):  # noqa: BLE001  no profile or no file: no recipe
         return []
+    # A note that says what the person has since said never to say is no recipe: its
+    # opening was repeated into first drafts the draft check then refused (2026-11-17).
     return [str(r.get("text") or "") for r in rows
             if str(r.get("channel") or "").strip().lower() in RECIPE_CHANNELS
-            and str(r.get("text") or "").strip()]
+            and str(r.get("text") or "").strip()
+            and not learned.dislikes(str(r.get("text") or ""))]
 
 
 def recipe(approved=None, openers=()) -> dict:

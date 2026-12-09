@@ -142,7 +142,7 @@ Over a read more than two minutes old it takes nothing: read again (issue #255).
 ## 5. Finish in one batch
 
 `python3 tools/app.py done "$D" --work <id> --chat <the id it was claimed under> --summary
-"<one sentence>"` writes the item's part of it, so none is written by hand (a job another
+"<one sentence, 15 words at most>"` writes the item's part of it, so none is written by hand (a job another
 chat has taken on since is refused, and nothing is written): `--reply-file -` (or a file) for the answer in its
 `talk` thread, `--failed "<why, in plain words>"` when it did not finish, `--link
 "<label>=<address>"` for each link (a reply's own is `reply.py finish ... --work <id>
