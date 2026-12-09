@@ -134,3 +134,28 @@ def test_the_brief_chat_it_left_is_put_away_at_the_next_tidy_up_not_two_days_on(
     assert old in gone and "fresh chat" in gone[old]
     assert new not in gone and helper not in gone
     assert old not in {a["id"] for a in plan("running")["archive"]}
+
+
+def test_the_next_run_puts_away_the_brief_chat_it_left(tmp_path, monkeypatch, capsys):
+    """Moved to a fresh chat, the old brief chat was left to the daily tidy-up, whose branch
+    check could not say in the brief's own run whether its work was on master, so two old
+    brief chats stayed in the person's list (2026-12-09). Now the move records the chat it
+    left, and the next run archives it as a step of its own."""
+    import brief
+    path = _write(tmp_path)
+    monkeypatch.setattr(routines, "load", lambda p=None: json.load(open(path, encoding="utf-8")))
+    monkeypatch.setattr(routines, "_path", lambda p: path)
+    routines.record("session_EXAMPLENEWBRIEF", "trig_EXAMPLEN", CRON, path=path, own_chat=True)
+    reg = routines.load()
+    assert reg["brief_left"] == ["session_EXAMPLEBRIEFCHAT"]
+    line = brief.left_line(reg)
+    assert "archive_session" in line and "session_EXAMPLEBRIEFCHAT" in line
+    assert "session_EXAMPLENEWBRIEF" not in line
+    # The same chat recorded again leaves nothing behind.
+    routines.record("session_EXAMPLENEWBRIEF", "trig_EXAMPLEN", CRON, path=path, own_chat=True)
+    assert routines.load()["brief_left"] == ["session_EXAMPLEBRIEFCHAT"]
+    import tidy
+    monkeypatch.setattr(tidy, "_record", lambda ids, titles, day: None)
+    assert routines.main(["left-done", "session_EXAMPLEBRIEFCHAT"]) == 0
+    reg = routines.load()
+    assert "brief_left" not in reg and brief.left_line(reg) == ""

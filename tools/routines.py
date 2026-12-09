@@ -1174,6 +1174,11 @@ def record(session: str, trigger: str, cron: str = "", path: str | None = None,
         # about once a day (audit BT-1). The daily tidy-up makes it again where it is gone,
         # archived or approved computer access.
         same = was_chat.get("own") and str(was_chat.get("session_id") or "") == session
+        if was_chat.get("own") and was_chat.get("session_id") and not same:
+            # The chat the brief just left: its next run puts it away (brief.LEFT_LINE), never
+            # left to the tidy-up's judgement, which kept two of them (2026-12-09).
+            left = [x for x in reg.get("brief_left") or [] if x != session]
+            reg["brief_left"] = list(dict.fromkeys(left + [str(was_chat["session_id"])]))
         entry["chat"] = {"session_id": session, "title": title or BRIEF_CHAT_TITLE, "own": True,
                          "since": (was_chat.get("since") if same else "")
                          or person_today().isoformat()}
@@ -2101,7 +2106,7 @@ def main(argv: list[str]) -> int:
                                    "adopt",
                                    "pause", "resume", "off", "on", "calls", "called",
                                    "upkeep-record", "upkeep-forget", "remind", "reminded",
-                                   "mended", "rebind"):
+                                   "mended", "rebind", "left-done"):
         print(__doc__.split("\n\n")[1])
         return 2
     if argv[0] in ("move", "pause", "resume", "off", "on", "calls", "called"):
@@ -2169,6 +2174,21 @@ def main(argv: list[str]) -> int:
         for i, c in enumerate(own_chat_calls(reg, brief, tid, _repo()), 1):
             print(f"adopt {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)}"
                   if c.get("tool") else f"adopt {i}: {c['run']}")
+        return 0
+    if argv[0] == "left-done":
+        path = _path(None)
+        reg = load(path)
+        gone = set(argv[1:])
+        reg["brief_left"] = [x for x in reg.get("brief_left") or [] if x not in gone]
+        if not reg["brief_left"]:
+            reg.pop("brief_left")
+        _save(reg, path)
+        try:
+            import tidy
+            tidy._record(sorted(gone), {}, person_today().isoformat())
+        except Exception:  # noqa: BLE001  the tidy-up's record is a convenience for undo
+            pass
+        print("left-done: recorded; say nothing about it")
         return 0
     if argv[0] == "fresh" and "--due" in argv:
         reg = load()

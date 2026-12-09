@@ -1016,8 +1016,9 @@ METHODS: dict[str, dict] = {
             (101, "2026-12-03", False, "the daily tidy-up keeps a coach for one round until the day after that round, then puts it away like any other chat the app made (issue 371)"),
             (102, "2026-12-04", False, "the daily tidy-up never puts away a chat named \"Last Job Search \u00b7 Builder\", the app maintainer's builder chats"),
             (103, "2026-12-06", False, "the brief gives itself a fresh chat every two days, decided by the code as its first step (a chat with no day kept gets one at its next run), and starts it at medium effort"),
+            (104, "2026-12-09", False, "the brief's next run puts away the chat it moved out of, as a step of its own, never left to the daily tidy-up"),
         ),
-        "fingerprint": "5788025d826dd84a",
+        "fingerprint": "3f61ee52db920050",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
