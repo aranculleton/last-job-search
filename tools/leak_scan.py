@@ -493,7 +493,7 @@ def _across_lines(rel: str, lines: list[str], tokens, show: bool) -> list[str]:
                     found.append((m.start(), n, first, m.group(0)))
     # In the order a whole-file read finds them: entry by entry, each by where it starts.
     order = {n: i for i, (_k, (_p, n)) in enumerate(tokens)}
-    for start, n, first, said in sorted(found, key=lambda f: (order[f[1]], f[0])):
+    for _start, n, first, said in sorted(found, key=lambda f: (order[f[1]], f[0])):
         out.append(f"{rel}:{first + 1}: denylist entry {n} (across a line break)"
                    + (f" ({said})" if show else ""))
     return out
