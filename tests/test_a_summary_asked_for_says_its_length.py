@@ -38,5 +38,5 @@ def test_every_one_sentence_placeholder_carries_the_cap():
 
 def test_the_command_says_it_too():
     out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "app.py"), "done", "-h"],
-                         capture_output=True, text=True).stdout
+                         capture_output=True, encoding="utf-8", errors="replace").stdout
     assert CAP in " ".join(out.split())

@@ -87,5 +87,6 @@ def test_the_brief_before_drafting_says_the_length_the_check_holds_to(two_approv
     import subprocess
     out = subprocess.run([sys.executable, str(ROOT / "tools" / "learned.py"), "brief",
                           "messages", "--channel", "connection", "--reader", "peer"],
-                         capture_output=True, text=True, env=os.environ, check=True).stdout
+                         capture_output=True, encoding="utf-8", errors="replace", env=os.environ,
+                         check=True).stdout
     assert out.splitlines()[0] == line

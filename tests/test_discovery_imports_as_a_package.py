@@ -16,6 +16,7 @@ def test_printed_date_runs_when_imported_as_network_discovery():
             "from network import discovery as d\n"
             "print(d.printed_date({'found_via': 'press'}), d.printed_date({}))")
     r = subprocess.run([sys.executable, "-c", code], cwd=os.path.join(ROOT, "tools"),
-                       capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=""))
+                       capture_output=True, encoding="utf-8", errors="replace",
+                       env=dict(os.environ, PYTHONPATH=""))
     assert r.returncode == 0, r.stderr
     assert r.stdout.split()[-1] == "False"

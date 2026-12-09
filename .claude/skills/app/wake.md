@@ -146,7 +146,7 @@ Over a read more than two minutes old it takes nothing: read again (issue #255).
 chat has taken on since is refused, and nothing is written): `--reply-file -` (or a file) for the answer in its
 `talk` thread, `--failed "<why, in plain words>"` when it did not finish, `--link
 "<label>=<address>"` for each link (a reply's own is `reply.py finish ... --work <id>
---dump "$D"`). A summary past one sentence or 15 words is refused. Where on the page the work
+--dump "$D"`). Where on the page the work
 changed things is never typed: `done` reads what this work's commands noted
 (`tools/touched.py`) and puts one button for each under the answer and on its result, at most
 four and then "and N more"; `--touched <place>:<id>` adds one no command noted, and a
