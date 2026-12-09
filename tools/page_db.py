@@ -248,9 +248,7 @@ def hook_keeps_versions() -> bool:
     entries = ((got or {}).get("hooks") or {}).get("PostToolUse") if isinstance(got, dict) else None
     for e in entries if isinstance(entries, list) else ():
         matcher = str(e.get("matcher") or "*") if isinstance(e, dict) else ""
-        # "ArtifactData.*": a regular expression, so a longer name holding it matches too
-        # (code.claude.com/docs/en/hooks, "Matcher patterns": a plain name is exact).
-        if not matcher or (matcher not in ("*", "") and "ArtifactData." not in matcher):
+        if not matcher or (matcher != "*" and "ArtifactData" not in matcher):
             continue
         if any("learned.py hook" in str((h or {}).get("command") or "")
                for h in e.get("hooks") or [] if isinstance(h, dict)):
@@ -432,7 +430,27 @@ def keep_listed_event(event: dict) -> int:
         out = os.path.join(str(event.get("cwd") or os.getcwd()), out)
     said: list = []
     _strings(event.get("tool_response"), said)
+    # The hook is given the read's result as data, never the listing the chat reads:
+    # {"db_read": {"saved": {"files": [{"path": ..., "version": 28}]}}}. Read only as text,
+    # no version was ever kept by the hook, in any copy (a cloud chat's own hook, 2026-12-09).
+    said += [f'version {v} "{p}"' for p, v in _saved_files(event.get("tool_response"))]
     return keep_listed("\n".join(said), out, hook=True)
+
+
+def _saved_files(obj) -> list[tuple[str, int]]:
+    """(path, version) for each file a read's result says it saved, at any depth."""
+    out: list = []
+    if isinstance(obj, dict):
+        p, v = obj.get("path"), obj.get("version")
+        if isinstance(p, str) and p.endswith(".json") and isinstance(v, int) \
+                and not isinstance(v, bool):
+            out.append((p, v))
+        for x in obj.values():
+            out += _saved_files(x)
+    elif isinstance(obj, (list, tuple)):
+        for x in obj:
+            out += _saved_files(x)
+    return out
 
 
 def listed_here(dump_dir: str) -> bool:
