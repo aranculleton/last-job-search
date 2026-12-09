@@ -4,23 +4,23 @@ The steps printed `--summary "<one sentence>"`, and `app.py done` refused summar
 25 words (page_db.SUMMARY_WORDS): one refusal, and one more call, for every job chat that ran
 (the maintainer's copy, 2026-11). The cap is said where the summary is asked for.
 """
-import glob
 import os
 import re
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
 
 import page_db  # noqa: E402
+import repo_files  # noqa: E402
 
 CAP = f"{page_db.SUMMARY_WORDS} words at most"
 ASKED = re.compile(r'--summary\s+"(<one[^>"]*>)"')
 
 
 def test_every_one_sentence_placeholder_carries_the_cap():
-    files = glob.glob(os.path.join(ROOT, ".claude", "**", "*.md"), recursive=True) + [
+    files = [str(p) for p in repo_files.files(".claude/**/*.md")] + [
         os.path.join(ROOT, "tools", "app.py"), os.path.join(ROOT, "RUNBOOK.md")]
     seen, short = 0, []
     for f in files:
