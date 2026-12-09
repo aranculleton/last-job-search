@@ -1169,7 +1169,7 @@ def test_the_check_for_unconfirmed_facts_lists_every_one(profile, monkeypatch, c
     monkeypatch.setattr(U, "_personal_repo", lambda: False)
     assert U.main(["--check", "unconfirmed-facts"]) == 1
     out = capsys.readouterr().out
-    assert out.startswith("5 facts in your profile only you can confirm")
+    assert out.startswith("pending: 5 facts in your profile only you can confirm")
     assert all(f"  - {a} (" in out for a in asks), out
 
 

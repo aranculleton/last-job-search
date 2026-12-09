@@ -1279,7 +1279,11 @@ def _commit_said(root: str) -> None:
 def old_line(root: str, ref: str, days: int, consume: bool = True) -> str:
     """The line for a branch left for its age: what to tell the person, once."""
     if consume and not _named_once(root, ref):
-        return "left %s as it is (still %d days old; the person was told)" % (ref, days)
+        # "the person was told" said what no chat ever passed on: the line to tell them was
+        # printed once, and a chat that did not pass it on left them never told (a brief
+        # chat, 2026-12-08). This says what is known: the line was given once.
+        return "left %s as it is (still %d days old; the line for the person was given once " \
+               "before, and is not repeated)" % (ref, days)
     return ("left %s as it is: its work is %d days old, past the %d a landing brings in by "
             "itself. It stays on GitHub, never deleted. Tell the person once: \"Some work "
             "from an earlier chat, %d days ago, was never saved into your search. I have "
@@ -1314,7 +1318,8 @@ def left_line(ref: str, days: int, files: list[str], root: str = "",
     if not lacking:
         return line + "; nothing to tell the person"
     if consume and not _named_once(root, ref):
-        return line + "; it also holds %s, which master lacks (the person was told)" % (
+        return line + ("; it also holds %s, which master lacks (the line for the person was given "
+                       "once before, and is not repeated)") % (
             _some(lacking))
     return (line + ". It also holds %s, which master lacks. Tell the person once: \"Some work "
             "from an earlier chat was never saved into your search, and part of it is older "

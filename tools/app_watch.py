@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -176,6 +177,7 @@ def _text_findings(label: str, text: str, tokens) -> list[str]:
         return leak_scan.scan_text([path], tokens, show=True)
 
 
+BUDGET_S = 200    # a look's own time, inside the sync's five minutes for it
 PER_PAGE = 50     # API's per_page
 # Pages of pull requests read at most in one look: ten requests of the sixty an hour
 # GitHub allows a reader with no account, and five hundred pull requests.
@@ -223,8 +225,14 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     # Numbered straight from the list, one number an entry: written to a file and read
     # back, an entry holding a line break (a quoted tracker cell) took two, and every
     # finding after it was judged by its neighbour's date.
-    tokens = leak_scan.tokens_from(denylist
-                                   + os.environ.get("LJS_LEAK_TOKENS", "").splitlines())
+    lines = denylist + os.environ.get("LJS_LEAK_TOKENS", "").splitlines()
+    tokens = leak_scan.tokens_from(lines)
+    # Each entry kept as a short hash, so a list that only grew is read for what it gained:
+    # the list changes with the tracker and the contacts nearly every day, every change
+    # started the whole look again (about 800 files against 1,200 entries, six and a half
+    # minutes), every look ran out of its five, and nothing it read was ever kept, so the
+    # watch never once finished (the maintainer's copy, 2 to 9 December 2026).
+    hashes = [hashlib.sha1(t.strip().encode("utf-8")).hexdigest()[:16] for t in lines]
     heads = fetch()
     if heads is None:
         return [], f"the app could not be reached at {app_url()}"
@@ -234,20 +242,30 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     heads = {b: s for b, s in heads.items() if b == "master" or not master
              or _git("merge-base", "--is-ancestor", s, master).returncode != 0}
     state = _load()
-    fresh = everything or state.get("tokens") != digest
+    known = set(state.get("entries") or [])
+    fresh = everything or (state.get("tokens") != digest and not known)
+    added = set() if fresh or state.get("tokens") == digest else \
+        {n for n, h in enumerate(hashes, 1) if h not in known}
     seen = set() if fresh else set(state.get("blobs") or [])
-    old_tips = [] if fresh else [s for s in state.get("tips") or []
-                                 if _git("cat-file", "-e", s).returncode == 0]
+    # What was read before is read again for the entries the list gained, and only them.
+    gained = [(p, n) for p, n in tokens if n in added]
+    old_tips = [] if fresh or added else [s for s in state.get("tips") or []
+                                          if _git("cat-file", "-e", s).returncode == 0]
     findings: list[str] = []
     # Every file any branch holds, each distinct one read once: the branches share
     # nearly all of them, and a tree takes seconds.
     todo: dict[str, tuple[str, str]] = {}
+    again: dict[str, dict[str, str]] = {}
     queued: set[str] = set()
     for branch, sha in sorted(heads.items()):
         for path, blob in _blobs(sha).items():
-            if blob not in seen and blob not in queued:
-                queued.add(blob)
+            if blob in queued:
+                continue
+            queued.add(blob)
+            if blob not in seen:
                 todo[f"{branch}\0{path}"] = (blob, branch)
+            elif gained:
+                again.setdefault(branch, {})[path] = blob
     by_branch: dict[str, dict[str, str]] = {}
     for key, (blob, branch) in todo.items():
         by_branch.setdefault(branch, {})[key.split("\0", 1)[1]] = blob
@@ -255,7 +273,23 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     # again on the next look. Marking them read with the rest reported a leak once, and
     # every later sync said "clean" while it was still public (2026-10-25).
     source: dict[str, str] = {}
+    rechecked = sum(len(f) for f in again.values())
+    # Within the sync's five minutes: past BUDGET_S the look stops between branches, keeps
+    # what it read, and the next sync carries on. Saved only at the end, a look that ran out
+    # kept nothing and the next began again from nothing (2026-12-09).
+    began = time.monotonic()
+    cut = False
+    for branch, files in sorted(again.items()):
+        for f in _files_findings(files, gained):
+            findings.append(f"branch {branch}: {f}")
+            hit = next((b for path, b in files.items() if f.startswith(path + ":")), "")
+            source[findings[-1]] = "blob " + hit
+    done_branches = set()
     for branch, files in sorted(by_branch.items()):
+        if time.monotonic() - began > BUDGET_S:
+            cut = True
+            break
+        done_branches.add(branch)
         for f in _files_findings(files, tokens):
             findings.append(f"branch {branch}: {f}")
             hit = next((b for path, b in files.items() if f.startswith(path + ":")), "")
@@ -281,7 +315,7 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
             n = int(f.split(":", 2)[1]) if f.split(":", 2)[1].isdigit() else 1
             findings.append(f"commit {owner[n - 1][:12]} message: {f.split(': ', 1)[-1]}")
             source[findings[-1]] = "commit " + owner[n - 1]
-    since = "" if fresh else str(state.get("prs_since") or "")
+    since = "" if fresh or added else str(state.get("prs_since") or "")
     prs, unread = _pull_requests(since)
     for p in prs:
         text = f"{p.get('title') or ''}\n{p.get('body') or ''}"
@@ -292,7 +326,19 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     # the person's: set aside the way the leak scan before a push sets it aside.
     findings, aside = build_app.without_aside(findings, denylist, when, f"{REFS}master", ROOT)
     still = {source.get(f, "") for f in findings}
-    seen |= {b for b, _ in todo.values() if "blob " + b not in still}
+    seen |= {b for b, br in todo.values() if br in done_branches and "blob " + b not in still}
+    if cut:
+        # Only the files read count as read; the commits, the pull requests and the new
+        # entries wait for the look that finishes.
+        # Read against the whole list where the look began from nothing: the list is kept
+        # with them, or the next look, finding none, began from nothing again.
+        _save({**state, "blobs": sorted(seen),
+               **({"tokens": digest, "entries": sorted(set(hashes)), "tips": [],
+                   "prs_since": ""} if fresh else {})})
+        findings, _aside = build_app.without_aside(findings, denylist, when, f"{REFS}master", ROOT)
+        return findings, (f"{len(done_branches)} of {len(by_branch)} branches' new files checked "
+                          "so far; the next sync carries on")
+    seen -= {b for files in again.values() for b in files.values() if "blob " + b in still}
     newest = max([str(p.get("updated_at") or "") for p in prs] + [since])
     # The pull request mark stops short of the oldest one with a finding, so it is read
     # again; once edited clean, its new time moves the mark past it.
@@ -300,10 +346,13 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     if leaky:
         newest = max([since] + [str(p.get("updated_at") or "") for p in prs
                                 if str(p.get("updated_at") or "") < leaky[0]])
-    _save({"tokens": digest, "blobs": sorted(seen), "tips": sorted(set(heads.values())),
+    _save({"tokens": digest, "entries": sorted(set(hashes)), "blobs": sorted(seen),
+           "tips": sorted(set(heads.values())),
            "held_commits": sorted(k[7:] for k in still if k.startswith("commit ")),
            "prs_since": newest if not unread else since})
-    summary = (f"{len(heads)} branch(es), {len(todo)} new file version(s), {commits} commit "
+    summary = (f"{len(heads)} branch(es), {len(todo)} new file version(s)"
+               + (f" and {rechecked} read again for {len(added)} new entries" if rechecked else "")
+               + f", {commits} commit "
                f"message(s) and {len(prs)} pull request(s) checked against {len(denylist)} "
                "entries from this repo" + (f"; {unread}" if unread else "")
                + (f"; {len(aside)} set aside, carried by the app before this repo recorded "

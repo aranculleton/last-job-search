@@ -51,7 +51,11 @@ For each `needs: "nobody"` entry, until the budget is spent:
    `method-*` upgrades: a part of the build the app now does better), run that once it is
    redone. A redo keeps what is there and adds what the current method adds; a value it
    would change goes beside the old one as `[CONFIRM: ...]`. Then check it: `python3 tools/profile_upgrades.py --check <id>` must
-   print `done`. If it does not, undo what you changed for it and record why.
+   print `done`. If it does not, undo what you changed for it and record why; where it cannot
+   pass here at all (its result fails the app's own checks on the person's material, as a
+   prep they rewrote by hand can), also park it so it is not offered every morning: `python3
+   tools/build_versions.py park <name> "<why, one line>"`. The app's next version of that
+   method brings it back by itself.
 5. Commit only what this upgrade changed, on its own:
    `Profile upgrade: <id>` as the subject, one line saying what was written as the body,
    in plain words for the person, never a file name, a test's name or a code word: the page's

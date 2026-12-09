@@ -519,10 +519,17 @@ def fresh_read(dump: str, now: dt.datetime | None = None) -> dict:
     return {"dump": folder, "queries": queries}
 
 
+# A result can come in pages even under the limit (the store's own size cap): 47 of a
+# helper's 78 screen records came back with a next_cursor, and nothing said to read on
+# (the maintainer's copy, 2026-12-02).
+PAGED = ("; where a result gives a next_cursor, read that collection again with it (query.cursor) "
+         "into the same folder until none comes")
+
+
 def say_fresh(got: dict, url: str) -> str:
     """The read `fresh_read` asks for, one ArtifactData query a line after its head."""
     return "\n".join([f"ArtifactData query, each of these in one message, url {url}, out_dir "
-                      f"\"{got['dump']}\" (never list or open what they save):"]
+                      f"\"{got['dump']}\" (never list or open what they save{PAGED}):"]
                      + [json.dumps(q, separators=(",", ":")) for q in got["queries"]])
 
 
@@ -914,7 +921,7 @@ def say_plan(got: dict, dump: str, url: str, then: str = "") -> str:
     head = ("reads: " + (f"a whole read ({got['full']})" if got.get("full")
                          else f"what changed since {got['cursor']}") +
             f". ArtifactData query, each of these in one message, url {url}, out_dir \"{dump}\" "
-            "(never list or open what they save), " + (keep + ", " if keep else "") +
+            f"(never list or open what they save{PAGED}), " + (keep + ", " if keep else "") +
             (then or wake) + ":")
     return "\n".join(where + [head] + [json.dumps(q, separators=(",", ":"))
                                        for q in got["queries"]])

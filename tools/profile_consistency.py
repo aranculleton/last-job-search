@@ -217,6 +217,9 @@ _RANKS = re.compile(r"\b(?:(?:primary|main|first|only) )?source (?:of|for) (?:\w
 # A line saying a file is not, or never, that source.
 _NEGATED = re.compile(r"\b(?:never|not|no longer|isn'?t|aren'?t|nor)\b", re.I)
 _A_FILE = re.compile(r"[\w./-]+\.(?:pdf|docx?|txt|md|tex|py|json)\b", re.I)
+# Where a sentence ends inside a line: a full stop, a space and a capital. A file's own dot
+# has no space after it, so "employers.py's" stays whole.
+_SENTENCE_END = re.compile(r"\.\s+(?=[A-Z])")
 
 
 def _outside_sources(texts: dict) -> list[dict]:
@@ -235,9 +238,14 @@ def _outside_sources(texts: dict) -> list[dict]:
     for path, text in texts.items():
         # By line: a file's name carries dots, which end a sentence for _sentence_spans.
         for i, line in enumerate(text.splitlines(), 1):
-            if not _RANKS.search(line) or _NEGATED.search(line):
+            if not _RANKS.search(line):
                 continue
-            for m in _A_FILE.finditer(line):
+            # Only the sentence that ranks: "name collisions are employers.py's ... Source of
+            # truth for every claim: 01-candidate-profile.md." named employers.py as a
+            # source of facts (the maintainer's copy, 2026-12-02).
+            said = " ".join(s for s in _SENTENCE_END.split(line)
+                            if _RANKS.search(s) and not _NEGATED.search(s))
+            for m in _A_FILE.finditer(said):
                 name = m.group(0).strip("./")
                 if os.path.basename(name) in sources:
                     continue

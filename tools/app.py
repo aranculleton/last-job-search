@@ -994,7 +994,11 @@ def cmd_view(a) -> int:
     if a.dump and batches:
         unsure = page_db.stamped_only(a.dump, batches)
         if unsure:
-            lines = [page_db.STAMPED_ONLY.format(n=len(unsure), some=", ".join(unsure[:3]),
+            # Every one named up to three, then how many more: "4 ... (a, b, c)" read as a
+            # miscount (the maintainer's copy, 2026-12-02).
+            some = ", ".join(unsure[:3]) + (f", and {len(unsure) - 3} more" if len(unsure) > 3
+                                             else "")
+            lines = [page_db.STAMPED_ONLY.format(n=len(unsure), some=some,
                                                  dump=a.dump)] + list(lines or [])
     print(_dump({"rev": model["rev"], "batches": batches,
                  **({"send": SEND_IN_ORDER} if len(batches) > 1 else {}),

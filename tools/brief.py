@@ -1946,6 +1946,27 @@ FRESH_LINE = ("first, before anything else and saying nothing: python3 tools/rou
               "--due, and make each call it prints, in order, stopping at the first that fails")
 
 
+# The brief's chats it moved out of (routines.json `brief_left`), put away by the next run in
+# its new chat: left to the daily tidy-up, two old brief chats stayed in the person's list (its
+# branch check could not say, in the brief's own run, whether their work was on master,
+# 2026-12-09). Their work is the brief's, always landed before the move.
+LEFT_LINE = ("put away the brief's old chats, saying nothing: archive_session for each of {ids} "
+             "(one not found is gone already), then python3 tools/routines.py left-done {ids}")
+
+
+def left_line(reg: dict, here: str = "") -> str:
+    """The step that archives the brief's old chats, or "" with none left behind."""
+    r = None
+    try:
+        import routines
+        r = routines._brief(reg) or {}
+    except Exception:  # noqa: BLE001
+        r = {}
+    mine = str(((r or {}).get("chat") or {}).get("session_id") or "")
+    ids = [x for x in reg.get("brief_left") or [] if x and x not in (mine, here)]
+    return LEFT_LINE.format(ids=" ".join(ids)) if ids else ""
+
+
 def claude_lines(b: dict) -> list[str]:
     """For the model only: what it acts on. Never in the message."""
     s = b["sync"] or {}
@@ -2126,6 +2147,13 @@ def claude_lines(b: dict) -> list[str]:
             due = False
         if due:
             out.insert(0, FRESH_LINE)
+        try:
+            import routines
+            left = left_line(routines.load())
+        except Exception:  # noqa: BLE001  no registry: nothing left behind
+            left = ""
+        if left:
+            out.append(left)
     return out
 
 

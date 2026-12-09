@@ -521,8 +521,12 @@ NEW_CHAT = "<the brief's new chat id>"
 # The brief's chat's name in the person's list: the app's name, then what it is for (issue
 # #289). Its scheduled task keeps BRIEF_NAME, which also sets the minute it runs (_back).
 BRIEF_CHAT_TITLE = "Last Job Search \u00b7 Brief"
+# Nothing else first, the app's start and the day's update check included: the app's hook asks
+# every new turn for them, and a brief chat's first turn read the two as contradicting each
+# other (2026-12-07). The brief's own run does both.
 BRIEF_CHAT_PROMPT = ("This chat runs the job search's morning brief on its schedule, and "
-                     "nothing else. Nothing to do now: reply with the one word Ready.")
+                     "nothing else. Nothing to do now, not the app's start or its update check "
+                     "either (the brief's own run does them): reply with the one word Ready.")
 
 
 def copy_url(repo: str = "") -> str:
@@ -1174,6 +1178,11 @@ def record(session: str, trigger: str, cron: str = "", path: str | None = None,
         # about once a day (audit BT-1). The daily tidy-up makes it again where it is gone,
         # archived or approved computer access.
         same = was_chat.get("own") and str(was_chat.get("session_id") or "") == session
+        if was_chat.get("own") and was_chat.get("session_id") and not same:
+            # The chat the brief just left: its next run puts it away (brief.LEFT_LINE), never
+            # left to the tidy-up's judgement, which kept two of them (2026-12-09).
+            left = [x for x in reg.get("brief_left") or [] if x != session]
+            reg["brief_left"] = list(dict.fromkeys(left + [str(was_chat["session_id"])]))
         entry["chat"] = {"session_id": session, "title": title or BRIEF_CHAT_TITLE, "own": True,
                          "since": (was_chat.get("since") if same else "")
                          or person_today().isoformat()}
@@ -1676,7 +1685,11 @@ def heal(path: str | None = None, today: str = "", now: datetime.datetime | None
         reg = load(path)
     except (OSError, ValueError):
         return []
-    if today and now is None:
+    if today and now is None and today != datetime.date.today().isoformat():
+        # Noon of a day that is not today (a test, or a chat told another day). For today the
+        # real clock: noon passed the brief's two hours' grace while the brief itself was still
+        # running at 08:10, so every run owed a look for a brief that "had not come"
+        # (the maintainer's copy, 2 to 9 December).
         d = datetime.date.fromisoformat(today)
         now = datetime.datetime(d.year, d.month, d.day, 12, tzinfo=datetime.timezone.utc)
     today = today or datetime.date.today().isoformat()
@@ -2101,7 +2114,7 @@ def main(argv: list[str]) -> int:
                                    "adopt",
                                    "pause", "resume", "off", "on", "calls", "called",
                                    "upkeep-record", "upkeep-forget", "remind", "reminded",
-                                   "mended", "rebind"):
+                                   "mended", "rebind", "left-done"):
         print(__doc__.split("\n\n")[1])
         return 2
     if argv[0] in ("move", "pause", "resume", "off", "on", "calls", "called"):
@@ -2170,6 +2183,21 @@ def main(argv: list[str]) -> int:
             print(f"adopt {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)}"
                   if c.get("tool") else f"adopt {i}: {c['run']}")
         return 0
+    if argv[0] == "left-done":
+        path = _path(None)
+        reg = load(path)
+        gone = set(argv[1:])
+        reg["brief_left"] = [x for x in reg.get("brief_left") or [] if x not in gone]
+        if not reg["brief_left"]:
+            reg.pop("brief_left")
+        _save(reg, path)
+        try:
+            import tidy
+            tidy._record(sorted(gone), {}, person_today().isoformat())
+        except Exception:  # noqa: BLE001  the tidy-up's record is a convenience for undo
+            pass
+        print("left-done: recorded; say nothing about it")
+        return 0
     if argv[0] == "fresh" and "--due" in argv:
         reg = load()
         brief = _brief(reg) or {}
@@ -2198,8 +2226,10 @@ def main(argv: list[str]) -> int:
                                               if argv.index("--lineage") + 1 < len(argv) else "")
         got = fresh_calls(load(), used, lineage=lineage)
         if not got:
-            print(f"fresh: not now ({used:,} of {BRIEF_CHAT_MAX:,} tokens, or too deep a chat to "
-                  "start another); nothing to do")
+            print(f"fresh: not now (under {BRIEF_CHAT_MAX:,} tokens, or too deep a chat to start "
+                  "another); nothing to do" if used <= BRIEF_CHAT_MAX else
+                  f"fresh: not now ({used:,} tokens, but too deep a chat to start another); "
+                  "nothing to do")
             return 0
         for i, c in enumerate(got, 1):
             print(f"fresh {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)} ({c['why']})"

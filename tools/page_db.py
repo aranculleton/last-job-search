@@ -248,7 +248,9 @@ def hook_keeps_versions() -> bool:
     entries = ((got or {}).get("hooks") or {}).get("PostToolUse") if isinstance(got, dict) else None
     for e in entries if isinstance(entries, list) else ():
         matcher = str(e.get("matcher") or "*") if isinstance(e, dict) else ""
-        if not matcher or (matcher != "*" and "ArtifactData" not in matcher):
+        # "ArtifactData.*": a regular expression, so a longer name holding it matches too
+        # (code.claude.com/docs/en/hooks, "Matcher patterns": a plain name is exact).
+        if not matcher or (matcher not in ("*", "") and "ArtifactData." not in matcher):
             continue
         if any("learned.py hook" in str((h or {}).get("command") or "")
                for h in e.get("hooks") or [] if isinstance(h, dict)):
@@ -406,11 +408,21 @@ def _strings(obj, out: list) -> None:
             _strings(v, out)
 
 
+def is_page_db_tool(name) -> bool:
+    """The page's database tool under any name a hook is given: "ArtifactData" in the docs,
+    and a longer name where the host serves it as a server's tool (mcp__<server>__ArtifactData).
+    Matched exactly, the hook never ran after a read in a cloud chat, so every chat was told
+    its reads kept their versions and pinned its writes to stale numbers (the maintainer's
+    copy, 2026-12-09: meta/tidy stamped 14 where the page held 28)."""
+    n = str(name or "")
+    return n == "ArtifactData" or n.endswith("__ArtifactData")
+
+
 def keep_listed_event(event: dict) -> int:
     """The hook's half, for a copy whose settings run `learned.py hook` on PostToolUse after an
     ArtifactData read with `out_dir` (hook_keeps_versions): the versions its
     result lists, kept in the files it saved. Any other call: nothing."""
-    if not isinstance(event, dict) or str(event.get("tool_name") or "") != "ArtifactData":
+    if not isinstance(event, dict) or not is_page_db_tool(event.get("tool_name")):
         return 0
     given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     out = str(given.get("out_dir") or "")
@@ -2177,7 +2189,7 @@ def keep_sent_event(event: dict) -> int:
     """The hook's half for a send: an ArtifactData `batch` the store took, its writes kept as
     landed in every dump folder that kept a batch holding them (keep_landed). A refusal, or
     any other call: nothing. Returns how many writes were kept as seen."""
-    if not isinstance(event, dict) or str(event.get("tool_name") or "") != "ArtifactData":
+    if not isinstance(event, dict) or not is_page_db_tool(event.get("tool_name")):
         return 0
     given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     if str(given.get("action") or "") != "batch":
