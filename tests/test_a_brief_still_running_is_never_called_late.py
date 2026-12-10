@@ -37,7 +37,9 @@ def test_today_is_read_on_the_real_clock(tmp_path, monkeypatch):
         "cron": "CRON_TZ=Europe/London 0 8 * * *", "prompt_file": routines.BRIEF_FILE,
         "made": "2026-11-01", "chat": {"session_id": "session_EXAMPLEBRIEF", "own": True}}]}),
         encoding="utf-8")
-    today = dt.date.today()
+    # The person's own day, as the brief passes it (brief.py: b["date"], person.today()):
+    # the machine's day is another one where its clock is set far ahead (Everywhere's leg).
+    today = routines.person_today()
     yesterday = (today - dt.timedelta(days=1)).isoformat()
     monkeypatch.setattr(routines, "_brief_days_on_file", lambda: {yesterday})
     seen = {}
