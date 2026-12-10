@@ -29,7 +29,7 @@ SET_ASIDE = "2026-10-21: no draft: advice only, no route to a role (the person, 
 
 def _c(**kw):
     row = {k: "" for k in schema.CONTACT_COLUMNS}
-    row.update({"contact_id": CID, "name": "Hal Okonedo", "company": "Fernhill Freight",
+    row.update({"contact_id": CID, "name": "Ivo Okonedo", "company": "Fernhill Freight",
                 "channel": "message", "status": "dropped", "outcome": SET_ASIDE,
                 "found_via": "connections_export", **kw})
     return row
@@ -41,7 +41,7 @@ def _m(day, direction, text):
 
 
 # The history the download brought two days after the note was set aside.
-HISTORY = [_m("2026-09-08", "out", "Hi Hal, I build demand forecasts for freight teams."),
+HISTORY = [_m("2026-09-08", "out", "Hi Ivo, I build demand forecasts for freight teams."),
            _m("2026-09-25", "in", "Happy to chat. Could you do Thursday 2 October at 3pm?")]
 
 
