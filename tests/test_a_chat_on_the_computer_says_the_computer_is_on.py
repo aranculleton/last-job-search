@@ -65,11 +65,13 @@ def test_a_page_update_from_the_computer_marks_it_on(tmp_path, monkeypatch):
     assert computer.alive(on, T + timedelta(minutes=5), str(tmp_path / "b")) == []
     import place
     monkeypatch.setattr(place, "place_record", lambda: {"works_on": "computer"})
-    (made,) = _writes(computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c")))
+    assert computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c0")) == []   # unread
+    (made,) = _writes(computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c"),
+                                     create=True))
     assert made["op"] == "set" and made["doc_id"] == computer.beat_id(computer.this_computer())
     assert made["body"]["alive_at"] == NOW and made["body"]["kind"] == "computer"
     monkeypatch.setattr(place, "place_record", lambda: {"works_on": "phone"})
-    assert computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c2")) == []
+    assert computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c2"), create=True) == []
     _as(monkeypatch, "cloud", tmp_path)
     assert computer.alive(db, T, str(tmp_path / "d")) == []
 

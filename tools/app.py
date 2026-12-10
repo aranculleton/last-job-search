@@ -1074,7 +1074,8 @@ def cmd_view(a) -> int:
         try:
             import computer
             batches = list(batches) + computer.alive(db, now, os.path.join(a.out_dir, "alive"),
-                                                     dump_dir="" if planned else a.dump)
+                                                     dump_dir="" if planned else a.dump,
+                                                     create=computer.beats_read(a.dump))
         except Exception:  # noqa: BLE001  never a reason the page is not brought up to date
             pass
     # Old finished work and the heartbeats of chats long gone leave the store, a little at a
@@ -2444,7 +2445,7 @@ def cmd_busy(a) -> int:
         import computer
         batches = list(batches) + computer.alive(
             db, now, os.path.join(a.out or os.path.join(a.dump, "out"), "alive"),
-            dump_dir=a.dump)
+            dump_dir=a.dump, create=computer.beats_read(a.dump))
     except Exception:  # noqa: BLE001  never a reason the busy line is not sent
         pass
     print(_dump({"chat": chat, "busy": None if a.done else page_db.plain_busy(a.line),

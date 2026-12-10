@@ -1405,7 +1405,8 @@ def listener_woke(db: dict, chat: str, now: dt.datetime, out_dir: str, path: str
     # This chat is on the computer: the page says the computer is on (alive), as any page
     # update made there does; a wake was never one, so a computer at work for weeks read as
     # not seen since its last job's check-in.
-    batches += alive(db, now, os.path.join(out_dir, "alive"), dump_dir=dump_dir)
+    # Its every wake reads the heartbeats (WAKE_READS), so one missing is missing.
+    batches += alive(db, now, os.path.join(out_dir, "alive"), dump_dir=dump_dir, create=True)
     return {"batches": batches, "next": said}
 
 
@@ -2395,14 +2396,25 @@ def _computer_of_theirs(db: dict, name: str) -> bool:
                                                                                "both")
 
 
-def alive(db: dict, now: dt.datetime, out_dir: str, dump_dir: str = "") -> list[str]:
+def beats_read(dump_dir: str) -> bool:
+    """Did this chat read the page's heartbeats into `dump_dir` (its `beats` folder)? Only
+    then is a computer with none known to have none: a page update reads only its screens and
+    meta, and a heartbeat made there wrote over the one it never read."""
+    import page_db
+    return bool(dump_dir) and os.path.isdir(os.path.join(dump_dir,
+                                                         page_db.STORE.get("chats", "chats")))
+
+
+def alive(db: dict, now: dt.datetime, out_dir: str, dump_dir: str = "",
+          create: bool = False) -> list[str]:
     """The batch that marks this computer on (`alive_at` on its heartbeat), from a chat on it
     that brings the page up to date, wakes as the computer's own chat or says what it is doing
     (app.py busy); [] in the cloud, or where it was heard from in the last ALIVE_EVERY_S. With
-    no heartbeat for it yet, one is made, where the computer is one of theirs
-    (_computer_of_theirs): a computer whose only chat was its own, set up before any job wrote
-    a check-in, was said not seen while that chat ran (the maintainer's page, 2026-12-10);
-    never for a computer nobody said is used for the search."""
+    no heartbeat for it yet, one is made, where the caller read the heartbeats (`create`:
+    beats_read) and the computer is one of theirs (_computer_of_theirs): a computer whose only
+    chat was its own, set up before any job wrote a check-in, was said not seen while that
+    chat ran (the maintainer's page, 2026-12-10); never for a computer nobody said is used for
+    the search."""
     import app_listen
     import page_db
     if app_listen.chat_kind() != "computer":
@@ -2411,7 +2423,7 @@ def alive(db: dict, now: dt.datetime, out_dir: str, dump_dir: str = "") -> list[
     did = beat_id(name)
     doc = (db.get("chats") or {}).get(did)
     d = (doc or {}).get("data") or {}
-    if not doc and _computer_of_theirs(db, name):
+    if not doc and create and _computer_of_theirs(db, name):
         fields = dict(beat_fields(name, now, task=False), alive_at=_stamp(now))
         w = page_db.Writes(out_dir)
         w.add("set", "chats", did, fields)
