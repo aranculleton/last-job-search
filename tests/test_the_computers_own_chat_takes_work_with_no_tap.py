@@ -33,7 +33,7 @@ WORK = (WID, _w("network", "Harbourline Bank", to="computer", title="People at H
                 asked=NOW))
 LBELL = "https://claude.ai/artifact/listener-bell-1"
 STARTER = {"chat": "session_starterEXAMPLE", "bell": BELL, "made_at": "2026-10-20T08:00:00Z",
-           "ready_at": "2026-10-20T08:02:00Z"}
+           "ready_at": "2026-10-20T08:02:00Z", "watched_at": "2026-10-20T08:02:00Z"}
 LISTENER = {"chat": "session_listenerEXAMPLE", "bell": LBELL, "computer": "Studio Laptop",
             "ready_at": app_model.stamp(T - timedelta(hours=3)),
             "answered_at": app_model.stamp(T - timedelta(minutes=30)), "rings": 0,
@@ -202,6 +202,19 @@ def test_the_first_chat_on_the_computer_to_finish_becomes_it_and_is_never_put_aw
     dump = _dump(became, tmp_path / "dump")
     rang = _run("ring", dump, "--chat", "session_macB", "--file", tmp_path / "b2.html",
                 "--now", NOW)
+    # The computer's own chat answers, so the starter is never woken to put the second chat
+    # away (the maintainer, 2026-12-10): the computer's own chat lists it to archive, by its
+    # title, at its next job (archivable, above), and no bell of the starter's is written.
+    assert rang.startswith("ring: nothing to do") and BELL not in rang
+    assert not (tmp_path / "b2.html").exists()
+    # With no live computer's own chat, a chat there becomes it, and one of an older prompt
+    # (no --chat) still wakes the starter, as before.
+    stale = _with(_db((WID, done)), dict(LISTENER, stale_at=NOW))
+    rang = _run("ring", _dump(stale, tmp_path / "dump2"), "--chat", "session_macB", "--file",
+                tmp_path / "b3.html", "--now", app_model.stamp(later))
+    assert rang.startswith("stay:")
+    rang = _run("ring", _dump(stale, tmp_path / "dump3"), "--file", tmp_path / "b4.html",
+                "--now", app_model.stamp(later))
     assert rang.startswith("ring: ") and f"url {BELL}" in rang
     # Every job's prompt sends the chat there through that step.
     prompt = computer.session_prompt(WID, "People", URL, "their job search")
@@ -297,22 +310,24 @@ def test_an_idle_computer_chat_keeps_one_wait_in_code_and_never_a_sleep(tmp_path
     assert "stopped at a time limit" in computer.listener_steps(URL, me)[1]
 
 
-def test_the_work_the_computers_own_chat_saved_is_brought_to_master_at_once(
+def test_the_work_the_computers_own_chat_saved_is_brought_to_master_by_the_next_cloud_save(
         tmp_path, monkeypatch):
-    """A chat on the computer saves to GitHub but may not merge there (land.on_computer): the
-    starter, woken by each chat's ring at its end, brought the work to master. The listener is
-    never put away, so it rings the starter after each job, and the starter's wake lands what
-    it saved; with nothing saved since, the starter's wake lands nothing."""
+    """A chat on the computer saves to GitHub but may not merge there (land.on_computer). Until
+    4.20.0 the computer's own chat rang the starter after each job so its wake landed the work,
+    which kept "Last Job Search \u00b7 Computer link" alive beside it (the maintainer,
+    2026-12-10). Now it rings nobody: the next save made in the cloud (the page's chat, the
+    brief, the daily tidy-up: every land.py there) brings in each branch that waits, which
+    test_a_save_from_the_computer_is_landed_by_the_next_cloud_save shows on a real copy. A
+    starter woken all the same still lands what it saved (it does no harm)."""
     _as(monkeypatch, "computer", tmp_path)
     me = LISTENER["chat"]
     stay = computer.listener_become(_with(_db(), LISTENER), me, str(tmp_path / "s.html"), T)
-    assert f"Artifact read with url {BELL}" in stay and "computer.py rung" in stay
-    assert stay.index("rung") < stay.index("do step 9") < stay.index("listener-wait")
-    assert "<title>" + computer.BELL_TITLE in (tmp_path / "starter-bell.html").read_text(
-        encoding="utf-8")
-    # Becoming it, the ring comes only once it is recorded, so the starter never puts it away.
+    assert stay.startswith("stay:") and BELL not in stay and "computer.py rung" not in stay
+    assert computer.land_steps(_with(_db(), LISTENER), str(tmp_path / "s.html"), T) == ""
+    assert not (tmp_path / "starter-bell.html").exists()
+    assert stay.index("do step 9") < stay.index("listener-wait")
     become = computer.listener_become(_with(_db()), "session_macA", str(tmp_path / "n.html"), T)
-    assert become.index("listener-ready") < become.index(f"url {BELL}")
+    assert "listener-ready" in become and BELL not in become
     # Its job is in the copy's save already (step 7 of every job's prompt).
     prompt = computer.session_prompt(WID, "People", URL, "their job search")
     assert prompt.index("land.py --wait-saved") < prompt.index("8. Wake")

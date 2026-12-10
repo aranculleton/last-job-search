@@ -8,17 +8,16 @@ set up, clicking **Install** in a window from Apple.
 
 **Using it, once it is set up.** You never need to keep a chat open on your computer. Keep
 the Claude app open there, with your computer awake, and that is all: when something needs
-your computer (reading someone's LinkedIn profile before Claude writes to them), Claude
-starts a chat there by itself, called "Last Job Search · what it is doing", does the work
-and puts it on your page. The first of them stays open afterwards as "Last Job Search · Your
-computer" and takes every later job there by itself, so nothing new
-needs your OK; any others are put away by themselves once their work is done, and are safe to
-delete. To watch one, open it in the Claude app on your computer. The first is started by one
-small chat of Claude's, "Last Job Search · Computer link" (one made by an older version
-takes that name at the next daily tidy-up), which stays.
-The first time, it asks "Let Claude use your computers and other sessions from here?": choose Allow,
-once, and a card on your page's To do says which chat. If your computer is off, your page
-says so in one line and the work waits; nothing else is asked of you.
+your computer (reading someone's LinkedIn profile before Claude writes to them), your
+computer's one chat, "Last Job Search · Your computer", does the work there and puts it on
+your page. The chat you set your computer up in becomes it at the end, so nothing new needs
+your OK. Only if that chat is ever gone does Claude start a chat there by itself, through one
+small chat of its own, "Last Job Search · Computer link": the first time, it asks "Let Claude
+use your computers and other sessions from here?", so choose Allow, once, and a card on your
+page's To do says which chat. Where you have a "Computer link" chat and your computer has its
+own chat, your page asks you once to archive it. Any other chat Claude starts there is put
+away by itself once its work is done. If your computer is off, your page says so in one line
+and the work waits; nothing else is asked of you.
 Every chat Claude makes, and why: [README.md](README.md#the-chats-youll-see).
 
 ---
@@ -142,8 +141,12 @@ neither the steps say all three in one line. Never pass on a Mac's keys to anyon
    `list_environments` lists this computer as an active environment of kind `bridge`
    (`computer-bridge`). Not listed after they say done: give the steps once more, then the
    fallbacks below still work.
-2. **Claude's OK, once** (`computer-allow`, `computer-auto-again`), held by one small chat of
-   its own, "Last Job Search · Computer link" (`tools/computer.py` STARTER_TITLE; one
+2. **Claude's OK, once, and only if needed** (`computer-allow`, `computer-auto-again`), held by
+   one small chat of its own, "Last Job Search · Computer link", made only when work waits for
+   the computer, no computer's own chat answers and nothing else reaches it (step 7 makes the
+   setup chat that own chat, so a new person usually never sees it; where one exists while the
+   own chat answers, the page asks once to archive it: `computer.starters_to_archive`,
+   `cloud-chat-archive`) (`tools/computer.py` STARTER_TITLE; one
    made before keeps its name from OLD_STARTER_TITLES until the daily tidy-up renames it, and
    the page names it as it is called). A
    chat that approves is tied to the person's devices for good: no chat can archive it, itself
@@ -199,6 +202,12 @@ neither the steps say all three in one line. Never pass on a Mac's keys to anyon
    made or asked for. One a person made earlier can be deleted from Scheduled in the sidebar.
 6. **The test**: that chat reads one profile, then `python3 tools/computer.py ready --name
    <the computer>` dates it in `profile/place.json`, which ends the upgrade card.
+7. **This chat stays as the computer's own chat** ("Last Job Search · Your computer"): on the
+   computer, `ready` prints the step, `python3 tools/computer.py become-listener "$D" --chat
+   <its id> --file <a bell page>`, which publishes its bell, records it (`listener-ready
+   --setup`), renames it (`listener-named` records the name it then has) and starts its wait.
+   Where the computer has its own chat already, it does nothing. Said nothing about to the
+   person.
 
 Nothing about the app's behaviour is written into a chat's own memory: the person's settings
 live in `profile/`, and the start command removes a note in memory that disagrees with them,
@@ -235,9 +244,13 @@ command, `listener-wait`, is code that reads that ring on GitHub once a minute a
 wakes the chat, only when work is rung for it, so a watch that lapsed after quiet hours costs a
 minute or two and never a turn (`background-command-limit`; issue #322; a wait that cannot read
 GitHub for nearly two hours wakes it to keep its bell, as often as before and no more), after
-each job it rings the starter, whose wake lands what it saved (no chat on the computer may
-merge: `land.on_computer`; `starter-woke` prints the landing), the starter and `archivable`
-never put it away, and a scheduled task made before never rings it (`keep-alive`); a ring
+each job it rings nobody: what it saved is landed by the next save made in the cloud (no chat
+on the computer may merge: `land.on_computer`; the page's chat, the brief and the daily tidy-up
+each run land.py, which brings in every branch that waits), it puts the app's finished chats
+on the computer away itself (`listener-woke`, `archivable`), it renames itself to its name at a
+wake, at most daily, until `listener-named` says it took (three tries at most), the starter
+and `archivable` never put it away, and a scheduled task made before never rings it
+(`keep-alive`); a ring
 unanswered for five minutes (fifteen where it had been quiet for two hours, since its ring may
 come through GitHub), or two in a row, marks it stale and the work goes on down this list,
 so a chat started from the cloud asks the person's Allow only until the computer has its own

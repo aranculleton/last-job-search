@@ -50,10 +50,13 @@ page waited on every tap (2026-10-29). `next` never hands one to this chat to ru
   then its `then`. A `handback` is a step this chat has no tool for: a subagent ends its answer
   with its lines, exactly as printed, and its listener makes them (SKILL.md, step 0). `paste`
   needs nothing more, the page already says it. **This
-  chat never approves computer access** (`confirm_repository_trust`): one small chat of its
-  own, "Last Job Search · Computer link" (an older name where one made before was not
-  renamed), holds that approval and starts and puts
-  away the chats there; `route` makes it once and wakes it by republishing its bell page.
+  chat never approves computer access** (`confirm_repository_trust`). The computer needs one
+  chat, "Last Job Search · Your computer" (the listener, rung by `route`), which takes its work,
+  puts the app's finished chats there away, and whose saves the next save in the cloud lands.
+  Only where no such chat answers and nothing else reaches the computer does `route` make one
+  small chat of its own, "Last Job Search · Computer link" (an older name where one made before
+  was not renamed), which holds that approval and starts the chats there; it is woken by
+  republishing its bell page, and never while the computer's own chat answers.
   An approved chat could never be archived, itself included, so every hand-over left an old
   helper in the sidebar (2026-11-10). Never `send_message` a chat on the computer: it reports
   through the page and the copy. On the computer itself, `next --kind computer --computer-only` runs it in that

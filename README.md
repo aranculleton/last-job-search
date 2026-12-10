@@ -74,10 +74,13 @@ when it's needed.
 | **Last Job Search · Page** | Answers your page and its **Chat** |
 | **Last Job Search · Brief** | Writes your brief |
 | **Last Job Search · *the work*** | One big job, such as finding jobs or drafting |
-| **Last Job Search · Computer link** and **· Your computer** | Only if Claude reads LinkedIn on your computer |
+| **Last Job Search · Your computer** | Only if Claude reads LinkedIn on your computer: one chat there |
 
-**The first time Claude uses your computer**, "Last Job Search · Computer link" asks "Let Claude
-use your computers and other sessions from here?". Choose Allow, once.
+**Your computer needs one chat**, "Last Job Search · Your computer", kept open on it. A chat
+called "Last Job Search · Computer link" appears only if that one is ever gone: the first time,
+it asks "Let Claude use your computers and other sessions from here?", and you choose Allow,
+once. Where you already have one and your computer has its own chat, your page asks you once to
+archive it.
 
 ## Why it's different
 

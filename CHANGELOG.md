@@ -20,6 +20,13 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Changed
+
+- **Your computer now needs one chat, "Last Job Search · Your computer", not two.** The chat you set your computer up in stays open as it, and after each job it saves your work without waking any other chat: your next save in the cloud (your page, the brief, the daily tidy-up) brings it in. "Last Job Search · Computer link" is made only if your computer's own chat is ever gone. If you have one already and your computer has its own chat, your page asks you once to archive it, with the steps; nothing stops working when you do. No profile upgrade: the card comes by itself, once.
+- **The computer's own chat renames itself to "Last Job Search · Your computer" even where an earlier try failed.** It was asked once, and a chat made before the name changed kept "Job search: on your computer" for good. It is now asked again, at most once a day, until it says the new name took (three tries at most).
+- **Your page no longer says your computer was "not seen" while its own chat is at work there.** Each wake of that chat, and each line it shows on your page, now counts as your computer being on, and a computer with no check-in yet gets one.
+- **A "Computer link" chat whose bell was never confirmed is no longer rung for nothing.** Recorded as ready before its watch was confirmed, it was rung, unanswered, until two rings and two looks had gone by; now it is looked at at once and made again only if needed.
+
 ### Fixed
 
 - Your own checks no longer run twice at once when they take a long time: the second run waited only 15 minutes before taking the first as stopped.

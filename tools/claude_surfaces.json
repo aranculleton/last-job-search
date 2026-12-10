@@ -1538,6 +1538,40 @@
       "verified_on": "2026-11-10"
     },
     {
+      "id": "cloud-chat-archive",
+      "claim": "A cloud chat is archived by the person from their list of chats at claude.ai/code: that chat's ⋯ menu, then Archive, which takes it off the list; it can be brought back from the archived list. A chat that has approved the use of the person's computers cannot be archived by any other chat (archive_session only accepts requests from one of its owner's trusted devices), so the app asks the person, once, on their page.",
+      "goal": "archive a chat you no longer need",
+      "how": "in your list of chats at claude.ai/code, that chat's ⋯ menu, then Archive",
+      "steps": [
+        "Open your list of chats at claude.ai/code.",
+        "Point at the chat, open its ⋯ menu and choose Archive."
+      ],
+      "page_goal": "archive the chat this card names",
+      "page_steps": [
+        "Open your list of chats at claude.ai/code.",
+        "Point at the chat this card names, open its ⋯ menu and choose Archive.",
+        "Come back to this page and tap Done."
+      ],
+      "sources": [
+        {
+          "url": "https://code.claude.com/docs/en/claude-code-on-the-web",
+          "quote": "Archive a session to remove it from the sidebar's session list."
+        },
+        {
+          "url": "https://code.claude.com/docs/en/claude-code-on-the-web",
+          "quote": "hover over it in the sidebar, open its"
+        },
+        {
+          "url": "tool:archive_session",
+          "quote": "Transitions the session to read-only archived state and releases its container."
+        }
+      ],
+      "status": "documented",
+      "verified_against": "code.claude.com/docs/en/claude-code-on-the-web (Archive sessions) read 2026-12-10",
+      "ui_sensitive": true,
+      "verified_on": "2026-12-10"
+    },
+    {
       "id": "memory-remove-note",
       "claim": "Claude's own memory for a folder (auto memory) is plain markdown in ~/.claude/projects/<project>/memory/, with MEMORY.md as its index, and a person can edit or delete any of it; /memory in a chat opens that folder. The start step removes a note there that disagrees with the person's settings itself, and says this only where it could not.",
       "goal": "remove the old note yourself",

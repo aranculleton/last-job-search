@@ -36,7 +36,7 @@ WID = "network~read~1"
 WORK = (WID, _w("network", "Harbourline Bank", to="computer", title="People at Harbourline Bank",
                 asked="2026-10-25T17:00:00Z"))
 STARTER = {"chat": "session_starterEXAMPLE", "bell": BELL, "made_at": "2026-10-20T08:00:00Z",
-           "ready_at": "2026-10-20T08:02:00Z"}
+           "ready_at": "2026-10-20T08:02:00Z", "watched_at": "2026-10-20T08:02:00Z"}
 ASLEEP = {"environments": [dict(BRIDGE["environments"][1], state="inactive")]}
 
 
