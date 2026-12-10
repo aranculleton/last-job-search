@@ -427,9 +427,12 @@ def test_a_reply_the_person_asked_for_is_saved_at_an_employer_they_turned_down(s
     folder = os.path.join(search.state, "job_scraper")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "do_not_target.json"), "w", encoding="utf-8") as fh:
+        # Reviewed a year on from today, so the entry holds whatever the clock says.
+        import datetime as _dt
+        later = (_dt.date.today() + _dt.timedelta(days=365)).isoformat()
         json.dump({"companies": {"Larkspur Retail": {
             "reason": "turned down", "scope": "all", "recorded": "2026-10-20",
-            "review_after": "2027-01-20"}}}, fh)
+            "review_after": later}}}, fh)
     # The app still offers nothing there: its own lists read the bar as before.
     code, out = run(search, "-c", "import sys; sys.path[:0] = ['tools', 'tools/network']\n"
                     "import followup_drafts, state\n"

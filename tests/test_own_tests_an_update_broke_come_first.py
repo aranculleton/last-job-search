@@ -222,6 +222,8 @@ def test_one_background_run_of_their_tests_at_a_time(tmp_path, monkeypatch):
     monkeypatch.setattr(sync_app, "own_tests", lambda r=None: ran.append(r))
     lock = os.path.join(sync_app._git_dirs(root)[0], sync_app.OWN_TESTS_LOCK)
     open(lock, "w").close()
+    # Held, however far the clock is moved from the file's own time (Everywhere's legs).
+    monkeypatch.setattr(sync_app, "OWN_TESTS_LOCK_S", 10 ** 9)
     assert sync_app.own_tests_record_once(root) == 0 and ran == []
     os.remove(lock)
     assert sync_app.own_tests_record_once(root) == 0 and ran == [root]
