@@ -216,6 +216,21 @@ def test_no_card_where_no_own_chat_answers(where, tmp_path, monkeypatch):
     assert st["old_starters"] == []
 
 
+def test_no_card_where_the_own_chat_has_not_answered_for_a_week(where, tmp_path, monkeypatch):
+    """A listener never rung counts as live however old; the card asks only while it answered
+    or became ready within the last week."""
+    _cloud(monkeypatch, tmp_path)
+    old = app_model.stamp(T - timedelta(days=30))
+    quiet = dict(LISTENER, ready_at=old, answered_at=old, kept_at=old)
+    db = _with(_db(), quiet)
+    assert computer.listener_live(db, T)
+    assert computer.state(db, T, envs=BRIDGE, names={})["old_starters"] == []
+    # Answered six days ago: asked.
+    lately = app_model.stamp(T - timedelta(days=6))
+    st = computer.state(_with(_db(), dict(quiet, answered_at=lately)), T, envs=BRIDGE, names={})
+    assert [o["why"] for o in st["old_starters"]] == ["unneeded"]
+
+
 # ------------------------------------------------------------------ H. an unconfirmed bell
 
 

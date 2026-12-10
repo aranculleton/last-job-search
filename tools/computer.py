@@ -551,11 +551,27 @@ def starters_to_archive(db: dict, now: dt.datetime, names: dict | None = None) -
     if old:
         out.append(dict(old, why="replaced"))
     chat = str(rec.get("chat") or "")
-    if chat and listener_live(db, now) and not starter_asks(db):
+    if chat and listener_live(db, now) and listener_answered_lately(db, now) \
+            and not starter_asks(db):
         at = rec.get("made_at") or rec.get("ready_at") or ""
         out.append({"chat": chat, "at": str(at or ""), "title": starter_title(rec, names),
                     "why": "unneeded"})
     return out
+
+
+# The computer's own chat counts as there for the "no longer needed" card only once it answered
+# or became ready this recently: listener_live holds a listener never rung however old, so the
+# card could ask someone to archive the starter while the computer's chat was long gone (the
+# review of the one-chat work, 2026-12-10).
+LISTENER_ANSWERED_S = 7 * 24 * 3600
+
+
+def listener_answered_lately(db: dict, now: dt.datetime) -> bool:
+    """Did the computer's own chat answer (answered_at) or become ready (ready_at) within
+    LISTENER_ANSWERED_S?"""
+    rec = listener(db)
+    return any(t and 0 <= (now - t).total_seconds() < LISTENER_ANSWERED_S
+               for t in (_time(rec.get("answered_at")), _time(rec.get("ready_at"))))
 
 
 def gone_chats(db: dict) -> set:
