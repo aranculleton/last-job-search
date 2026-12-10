@@ -981,11 +981,6 @@ def brief_line(company, stage_label, day, ready: dict) -> str:
                                                 str(ready.get("next") or "").rstrip("."))
 
 
-def brief_lines(tracker, today: dt.date, docs=None) -> list:
-    """The brief's readiness lines: one for each round booked from today on, in day order."""
-    return [r["line"] for r in brief_rounds(tracker, today, docs)]
-
-
 # A round this close whose prep is not done comes before anything else the brief asks for
 # (`brief._next_three`).
 NEAR_DAYS = 7

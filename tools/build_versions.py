@@ -526,7 +526,7 @@ METHODS: dict[str, dict] = {
             (69, "2026-12-09", False, "a past or practice test, and a mock interview the person booked, are prep, helped with in full; an interviewer named with their role in brackets keeps the closing bracket"),
             (70, "2026-12-10", True, "a round's Format line is read however it is written, with its address, entrance, floor and who it is with; a near round not ready leads the brief; a prep written by hand is never rebuilt over"),
         ),
-        "fingerprint": "62843b01bccbb2f9",
+        "fingerprint": "f0c3fbba29656dff",
     },
     "research": {
         "by": "upgrade", "priority": 3, "applies": "live_applications", "time": "~5 min each",

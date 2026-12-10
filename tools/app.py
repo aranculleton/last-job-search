@@ -629,7 +629,7 @@ def _screens_read_on(dump: str, mark: bool = False) -> bool:
     path = os.path.join(dump, SCREENS_READ_ON)
     if mark:
         try:
-            with open(path, "w", encoding="utf-8") as fh:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write("asked\n")
         except OSError:
             pass

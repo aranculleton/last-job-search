@@ -67,7 +67,10 @@ def test_every_stop_leaves_jobs_whatever_todays_rules_say(stopped):
         r = rows[f"Fernway {i} Insurance"]
         assert r["status"] == "dismissed", (why, r["status"])
         assert r["notes"][-1].startswith("Left out: ") and why[5:30] in r["notes"][-1]
-    assert after["jobs"]["summary"].startswith("0 roles"), after["jobs"]["summary"]
+    # Nothing left to look at, said with where the rows it lists stand (the page chat's audit,
+    # 2026-12-09: "0 roles ... to look at" beside 12 rows read as a contradiction).
+    assert after["jobs"]["summary"].startswith("Nothing from the last search is left to look at"), \
+        after["jobs"]["summary"]
 
 
 def test_each_is_dated_ending_and_shown_under_held_back_for_now(stopped):

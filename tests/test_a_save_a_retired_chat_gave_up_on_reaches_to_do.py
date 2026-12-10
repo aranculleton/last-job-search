@@ -49,7 +49,7 @@ def _record(since="2026-11-10T11:00:00Z", head="abc123"):
 
 def test_the_next_page_update_shows_one_card_until_it_is_saved(monkeypatch):
     import app_setup
-    monkeypatch.setattr(app_setup, "outside_items", lambda targets, kind: [])
+    monkeypatch.setattr(app_setup, "outside_items", lambda targets, kind, gone=(): [])
     model, targets = app_model.build(NOW.date(), NOW, unsaved=[_record()])
     todo = [x for x in model["needs_you"] if x["id"].startswith("q-unsaved")]
     assert len(todo) == 1, todo

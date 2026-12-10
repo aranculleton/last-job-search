@@ -249,6 +249,7 @@ def inputs_key() -> str:
     that touched them, and the app's master (an entry the app carried first is set aside).
     It was stamped with HEAD, so every landing made the next check build it again, about a
     minute (the page chat's audit of the maintainer's copy, 2026-12-09)."""
+    import local_path
     import person
     h = hashlib.sha256()
 
@@ -266,7 +267,7 @@ def inputs_key() -> str:
                     st = os.stat(full)
                 except OSError:
                     continue
-                add(os.path.relpath(full, root), st.st_mtime_ns, st.st_size)
+                add(local_path.rel(full, root), st.st_mtime_ns, st.st_size)
     try:
         add("profile")
         files(person.directory())

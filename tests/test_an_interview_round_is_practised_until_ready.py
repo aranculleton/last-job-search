@@ -309,12 +309,12 @@ def test_the_brief_says_each_rounds_readiness_in_one_line(app, mirror, monkeypat
     import brief
     P.write_pack(_ctx())
     tracker = [dict(ROW)]
-    lines = R.brief_lines(tracker, dt.date(2026, 3, 11), docs=[])
+    lines = [r["line"] for r in R.brief_rounds(tracker, dt.date(2026, 3, 11), docs=[])]
     assert len(lines) == 1 and "\n" not in lines[0]
     assert lines[0].startswith("Fernhill Freight, Technical interview on Sat 14 Mar: 0% ready. "
                                "Next: Go through your ")
     # A round already held, or none booked, says nothing.
-    assert R.brief_lines(tracker, dt.date(2026, 3, 20), docs=[]) == []
+    assert R.brief_rounds(tracker, dt.date(2026, 3, 20), docs=[]) == []
     # The brief itself carries it, in the message and the record. Its tracker is this test's
     # (open_actions names the file once, when first imported, maybe by another test).
     import csv_store

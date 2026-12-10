@@ -66,6 +66,7 @@ make sense to somebody whose repo just received it.
 
 ### Changed
 
+- **`interview_round.brief_lines` is retired.** The brief now reads each round with its readiness from `interview_round.brief_rounds`, whose `line` is the same words, so a near round not ready can lead Next three.
 - **Your morning brief costs about a third of what it did.** Its chat now starts fresh every two days, as the brief's first step, so each morning no longer pays to re-read weeks of history; and it runs at medium effort, which is all a brief needs. One brief chat had grown to about $2.60 a morning.
 - **A shorter README.** "The chats you'll see" is now a few lines and a four-row table instead of a wall of text.
 - **The app maintainer's builder is one chat, named like the app's other chats**: "Last Job Search · Builder". Its weekly release and its daily check for reported bugs both run there, and the daily tidy-up never puts it away.

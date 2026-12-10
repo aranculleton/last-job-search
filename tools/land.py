@@ -1161,8 +1161,15 @@ def _left_behind(root: str, ref: str, own: tuple[list[str], int]) -> tuple[int, 
 
 def _shallow_floor(root: str) -> int | None:
     """When the oldest commit this copy's history stops at was made (seconds), in a shallow
-    clone (a cloud chat's holds only master's last few dozen commits); None in a whole one."""
-    path = _git(root, "rev-parse", "--git-path", "shallow").stdout.strip()
+    clone (a cloud chat's holds only master's last few dozen commits); None in a whole one.
+    A plain clone's own folder is looked in directly, with no git call: a start reads every
+    branch, and each call is counted (tests/test_the_start_reads_waiting_work_quickly.py)."""
+    if os.path.isdir(os.path.join(root, ".git")):
+        path = os.path.join(root, ".git", "shallow")
+        if not os.path.isfile(path):
+            return None
+    else:
+        path = _git(root, "rev-parse", "--git-path", "shallow").stdout.strip()
     if not path:
         return None
     try:
@@ -1183,11 +1190,15 @@ def _master_holds(root: str, tip: str) -> bool:
     is 31 days older than master's later changes" (the brief's chat in the maintainer's copy,
     2026-12-09, of a branch master held whole). There master's history is fetched back to the
     branch's day first, once, and asked again."""
+    # Listed by `--no-merged origin/master`, so in a whole history master does not hold it;
+    # only a shallow one cannot tell, and only there is anything more asked.
+    floor = _shallow_floor(root)
+    if floor is None:
+        return False
     if _git(root, "merge-base", "--is-ancestor", tip, "origin/master").returncode == 0:
         return True
-    floor = _shallow_floor(root)
     when = _git(root, "log", "-1", "--format=%ct", tip).stdout.strip()
-    if floor is None or not when.isdigit() or int(when) >= floor:
+    if not when.isdigit() or int(when) >= floor:
         return False                     # the history reaches it: master does not hold it
     since = time.strftime("%Y-%m-%d", time.gmtime(int(when) - 86400))
     if _git(root, "fetch", "-q", "--shallow-since=" + since, "origin",
