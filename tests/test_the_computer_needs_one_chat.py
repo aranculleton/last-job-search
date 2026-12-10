@@ -36,7 +36,7 @@ import computer  # noqa: E402
 import land  # noqa: E402
 from test_a_chat_lands_its_work_in_one_command import (copy, git, write)  # noqa: E402,F401
 from test_a_computer_chat_is_seen_to_its_end import BELL, NOW, T, URL, _apply, _as  # noqa: E402
-from test_a_tick_on_the_page_is_applied_once import _db, _w  # noqa: E402
+from test_a_tick_on_the_page_is_applied_once import _db  # noqa: E402
 from test_an_old_computer_starter_is_asked_about_once import where  # noqa: E402,F401
 from test_the_computer_side_just_works import BRIDGE  # noqa: E402
 from test_the_computers_own_chat_takes_work_with_no_tap import (  # noqa: E402
@@ -91,7 +91,7 @@ def test_finished_chats_are_put_away_by_the_listener_not_the_starter(tmp_path, m
     assert f"archived \"$D\" --work {WID} --session session_macA" in got["next"]
 
 
-def test_a_save_from_the_computer_is_landed_by_the_next_cloud_save(copy, capsys, monkeypatch):
+def test_a_save_from_the_computer_is_landed_by_the_next_cloud_save(copy, capsys, monkeypatch):  # noqa: F811 (a fixture)
     """The real landing: a chat on the computer pushes its branch and stops there; the next
     save in the cloud with nothing of its own (the brief's, the tidy-up's) brings it in and
     lands it."""
@@ -122,7 +122,7 @@ def _days_ago(monkeypatch, days):
     monkeypatch.setenv("GIT_COMMITTER_DATE", when)
 
 
-def test_a_save_from_the_computer_waits_past_a_week_for_a_cloud_save(copy, capsys, monkeypatch):
+def test_a_save_from_the_computer_waits_past_a_week_for_a_cloud_save(copy, capsys, monkeypatch):  # noqa: F811 (a fixture)
     """With no save in the cloud for over a week, a computer chat's pushed branch was left
     behind for its age (OLD_DAYS) and never merged. Saved on the computer and touching no file
     master changed since, it still waits for the next one; any other old branch is left, as
@@ -236,7 +236,7 @@ def _ctx(st):
 
 
 def test_the_starter_is_asked_about_once_where_the_computers_own_chat_answers(
-        where, tmp_path, monkeypatch):
+        where, tmp_path, monkeypatch):  # noqa: F811 (a fixture)
     import app_setup
     _cloud(monkeypatch, tmp_path)
     db = _with(_db(), LISTENER)
@@ -261,7 +261,7 @@ def test_the_starter_is_asked_about_once_where_the_computers_own_chat_answers(
     assert _helper_route(_with(_db(WORK), _stale()))["route"] == "make starter"
 
 
-def test_no_card_where_no_own_chat_answers(where, tmp_path, monkeypatch):
+def test_no_card_where_no_own_chat_answers(where, tmp_path, monkeypatch):  # noqa: F811 (a fixture)
     _cloud(monkeypatch, tmp_path)
     st = computer.state(_with(_db(), _stale()), T, envs=BRIDGE, names={})
     assert st["old_starters"] == []
@@ -270,7 +270,7 @@ def test_no_card_where_no_own_chat_answers(where, tmp_path, monkeypatch):
     assert st["old_starters"] == []
 
 
-def test_no_card_where_the_own_chat_has_not_answered_for_a_week(where, tmp_path, monkeypatch):
+def test_no_card_where_the_own_chat_has_not_answered_for_a_week(where, tmp_path, monkeypatch):  # noqa: F811 (a fixture)
     """A listener never rung counts as live however old; the card asks only while it answered
     or became ready within the last week."""
     _cloud(monkeypatch, tmp_path)
@@ -352,7 +352,7 @@ def test_a_wake_of_the_computers_own_chat_says_the_computer_is_on(tmp_path, monk
 # ------------------------------------------------------------------ an install of 4.20.0
 
 
-def test_an_install_of_4_20_ends_up_right_after_one_update(where, tmp_path, monkeypatch):
+def test_an_install_of_4_20_ends_up_right_after_one_update(where, tmp_path, monkeypatch):  # noqa: F811 (a fixture)
     """A starter recorded with no watch confirmed, and a computer's own chat asked once to
     rename itself, still called "Job search: on your computer": the first drawing of the page
     asks once about the starter, nothing rings it, and the own chat's next wake asks it to
