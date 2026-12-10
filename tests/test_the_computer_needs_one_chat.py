@@ -219,21 +219,50 @@ def test_no_card_where_no_own_chat_answers(where, tmp_path, monkeypatch):
 # ------------------------------------------------------------------ H. an unconfirmed bell
 
 
-def test_a_starter_whose_bell_watch_was_never_confirmed_is_not_rung(tmp_path, monkeypatch):
-    _cloud(monkeypatch, tmp_path)
-    old = dict(STARTER)
+def _unwatched(db: dict, **kw) -> dict:
+    """A starter recorded before its watch was asked (4.20.0 and before): a bell, ready, no
+    watched_at."""
+    old = dict(STARTER, **kw)
     old.pop("watched_at", None)
-    db = dict(_with(_db(WORK), _stale()))
-    db["meta"] = dict(db["meta"], computer_starter={"data": old, "version": 3})
-    assert not computer.bell_trusted(db)
-    got = _helper_route(db)
-    assert got["route"] == "check starter", got
-    # Confirmed, or answering a ring since it was ready: rung as ever.
-    db["meta"]["computer_starter"] = {"data": dict(old, watched_at=old["ready_at"]), "version": 3}
-    assert computer.bell_trusted(db) and _helper_route(db)["route"] == "ring starter"
-    db["meta"]["computer_starter"] = {"data": dict(old, rung_at="2026-10-21T09:00:00Z",
-                                                   woke_at="2026-10-21T09:01:00Z"), "version": 3}
+    return dict(db, meta=dict(db["meta"], computer_starter={"data": old, "version": 3}))
+
+
+def test_a_starter_whose_bell_watch_was_never_confirmed_is_rung_once_then_looked_at(
+        tmp_path, monkeypatch):
+    """Never rung since it was ready (someone set up on an older version with no computer job
+    since), it is rung, never looked at and replaced while idle; a ring it never woke for has it
+    looked at; one it woke for makes it trusted."""
+    _cloud(monkeypatch, tmp_path)
+    db = _unwatched(_with(_db(WORK), _stale()))
     assert computer.bell_trusted(db)
+    assert _helper_route(db)["route"] == "ring starter"
+    # Rung once and not answered: on its way while the ring is new, then looked at.
+    rung = _apply(db, json.loads(_run("rung", _dump(db, tmp_path / "d1"), "--now",
+                                      NOW))["batches"])
+    assert not computer.bell_trusted(rung)
+    assert _helper_route(rung, T + timedelta(minutes=1))["route"] == "starter rung"
+    later = T + timedelta(seconds=computer.RING_S + 60)
+    assert _helper_route(rung, later)["route"] == "check starter"
+    # It woke for that ring: trusted, and rung as ever.
+    woke = _apply(rung, computer.starter_woke(rung, T + timedelta(minutes=2),
+                                              str(tmp_path / "w")))
+    assert computer.bell_trusted(woke) and _helper_route(woke, later)["route"] == "ring starter"
+    # Confirmed: rung as ever.
+    db["meta"]["computer_starter"]["data"]["watched_at"] = STARTER["ready_at"]
+    assert computer.bell_trusted(db) and _helper_route(db)["route"] == "ring starter"
+
+
+def test_an_unwatched_starter_never_rung_is_rung_to_put_finished_chats_away(
+        tmp_path, monkeypatch):
+    done = dict(WORK[1], status="done", finished_at=app_model.stamp(T - timedelta(hours=2)),
+                computer_session={"id": "session_macA", "at": app_model.stamp(
+                    T - timedelta(hours=3)), "computer": "Studio Laptop"})
+    _cloud(monkeypatch, tmp_path)
+    # Its chat started before the starter was ready, so nothing since says it answers.
+    db = _unwatched(_with(_db((WID, done)), _stale()), ready_at=app_model.stamp(
+        T - timedelta(hours=2)))
+    assert computer.waiting(db, LATER)["finished"]
+    assert _helper_route(db, LATER)["route"] == "ring starter"
 
 
 # ------------------------------------------------------------------ I. the computer seen on

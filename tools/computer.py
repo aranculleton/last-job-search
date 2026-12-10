@@ -774,12 +774,16 @@ STARTER_WATCH_AGAIN = (
 
 
 def bell_trusted(db: dict) -> bool:
-    """Is the starter's bell known to wake it: its watch confirmed (`watched_at`, starter_ready
+    """Is the starter's bell to be rung: its watch confirmed (`watched_at`, starter_ready
     --watching yes), or, for one recorded before that was asked, a chat it started on the
-    computer since it was ready, or a ring it woke for after it? A starter recorded with a bell
-    and nothing more (4.20.0 and before) was rung for weeks with no turn ever coming, and was
-    made again only after two rings and two looks went unanswered; now it is looked at at once,
-    as one made and never ready (_starter_route)."""
+    computer since it was ready, a ring it woke for after it, or no ring since it was ready at
+    all (rung once, to see)? A starter recorded with a bell and nothing more (4.20.0 and before)
+    was rung for weeks with no turn ever coming, and was made again only after two rings and two
+    looks went unanswered; now one ring it never woke for has it looked at, as one made and
+    never ready (_starter_route). Never rung, it is rung: looked at first, an idle starter that
+    was never asked anything counted as silent, and someone set up on an older version with no
+    computer job since lost a working starter to a new one, a new Allow and a card to archive
+    the old (the review of the one-chat work, 2026-12-10)."""
     rec = starter(db)
     if not rec.get("bell"):
         return False
@@ -789,7 +793,9 @@ def bell_trusted(db: dict) -> bool:
     if ready_at is None or _started_since(db, ready_at):
         return True                  # no time to judge by (an older record): as it was
     woke, last = _time(rec.get("woke_at")), _time(rec.get("rung_at"))
-    return bool(woke and last and last > ready_at and woke >= last)
+    if last is None or last <= ready_at:
+        return True                  # never rung since it was ready: rung once, to see
+    return bool(woke and woke >= last)
 
 
 def starter_put_away(db: dict) -> bool:
@@ -2022,11 +2028,16 @@ def _starter_route(db: dict, now: dt.datetime, wid: str, w: dict, url: str, copy
                    line: str) -> dict:
     """For any chat but the starter: wake the computer starter, or make it once. A starter the
     person archived (starter_put_away) is made again; one whose bell is not known to wake it
-    (bell_trusted) is never rung, and is looked at as one made and never ready."""
+    (bell_trusted: rung once since it was ready and never woke for it) is not rung again: while
+    that ring is new it is on its way, and after it the starter is looked at as one made and
+    never ready."""
     rec = starter(db)
     if starter_put_away(db):
         rec = {"title": rec.get("title")} if rec.get("title") else {}
     elif rec.get("bell") and not bell_trusted(db):
+        last = _time(rec.get("rung_at"))
+        if last and 0 <= (now - last).total_seconds() < RING_S:
+            return {"route": "starter rung", "work": wid, "line": line, "waiting": w}
         rec = dict(rec, bell="")
     item = ((db.get("work") or {}).get(wid) or {}).get("data") or {}
     asked = _time(item.get("asked_at"))
