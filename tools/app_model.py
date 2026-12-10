@@ -1162,28 +1162,50 @@ def _computer_card(ctx: Ctx, targets: dict) -> list:
 
 
 def _old_starter_card(ctx: Ctx, targets: dict) -> list:
-    """Once for each computer starter a newer one replaced, until they say they archived it:
-    no chat may archive it (tools/computer.py old_starter), so it sat in their chat list for
-    good beside the new one (the maintainer's chat list, 2026-11-16)."""
+    """One card, for one starter chat at a time, until they say they archived it: a starter a
+    newer one replaced, or the starter itself once the computer's own chat answers, which does
+    all its work (tools/computer.py starters_to_archive). No chat may archive it, since it holds
+    the person's OK to use their computer (tools/computer.py old_starter), so it sat in their
+    chat list for good (the maintainer's chat list, 2026-11-16; "there are so many chats",
+    2026-12-10). Each is asked once: their Done is kept (said_once), and the next, if any,
+    follows. The steps are the registry's (claude_surfaces: cloud-chat-archive)."""
     import app_setup
+    import claude_surfaces
     import computer
-    old = (ctx._got.get("computer") or {}).get("old_starter")
-    if not old or not old.get("chat"):
+    got = ctx._got.get("computer") or {}
+    olds = got.get("old_starters")
+    if olds is None:
+        olds = [dict(got["old_starter"], why="replaced")] if got.get("old_starter") else []
+    said = app_setup.said_once()
+    old = next((o for o in olds if o.get("chat")
+                and not said.get(computer.OLD_STARTER_SAID + o["chat"])), None)
+    if not old:
         return []
     key = computer.OLD_STARTER_SAID + old["chat"]
-    if app_setup.said_once().get(key):
-        return []
     day = parse_time(old.get("at"))
     when = (" from " + day.strftime("%a ") + str(day.day) + day.strftime(" %b")) if day else ""
     # By the name it has in their list (computer.starter_title): "Job search: starts chats on
     # your computer" for one made before the app's chats were named Last Job Search and never
     # renamed, never a name it may not have.
     name = old.get("title") or computer.starter_title(old)
-    body = ("An older chat called “" + name + "”" + when + " is not used "
-            "any more: a newer one took its place. Claude can't archive it, because it holds "
-            "your OK to use your computer. Archive it in your chat list, then tap Done.")
-    item = {"id": "q-old-starter", "kind": "setup", "title": "One old chat to archive",
-            "body": body, "steps": [], "options": [{"label": "Done", "action": "setup.done"}],
+    if old.get("why") == "unneeded":
+        title = "One chat you no longer need"
+        body = ("The chat called \u201c" + name + "\u201d" + when + " is no longer needed: "
+                "your computer's own chat, \u201c" + computer.LISTENER_TITLE + "\u201d, does "
+                "its work now. Claude can't archive it, because it holds your OK to use your "
+                "computer. Archive it, then tap Done; nothing stops working if you do.")
+    else:
+        title = "One old chat to archive"
+        body = ("An older chat called \u201c" + name + "\u201d" + when + " is not used "
+                "any more: a newer one took its place. Claude can't archive it, because it "
+                "holds your OK to use your computer. Archive it, then tap Done.")
+    try:
+        steps = [ln for ln in claude_surfaces.steps("cloud-chat-archive", page=True)
+                 if ln[:1].isdigit()]
+    except Exception:  # noqa: BLE001  the registry unreadable: the card still asks
+        steps = []
+    item = {"id": "q-old-starter", "kind": "setup", "title": title,
+            "body": body, "steps": steps, "options": [{"label": "Done", "action": "setup.done"}],
             "about": {"step": "old-starter", "chat": old["chat"]},
             "rev": rev_of("old-starter", old["chat"], body)}
     targets[item["id"]] = {"kind": "outside", "key": key, "rev": item["rev"]}
