@@ -92,12 +92,22 @@ def test_a_yes_still_answers_yes(profile):
     assert _answer() == "Yes"
 
 
-def test_saying_it_both_ways_is_refused_never_guessed(profile):
+def test_two_answers_are_refused_never_guessed(profile):
     path = profile / "CLAUDE.md"
     path.write_text(path.read_text(encoding="utf-8")
-                    + "\n- Sponsorship will be required from 2027.\n", encoding="utf-8")
+                    + "\n- Sponsorship required: Yes\n", encoding="utf-8")
     with pytest.raises(screening_answers.MissingFact, match="both"):
         screening_answers.requires_sponsorship()
+
+
+def test_a_no_stands_over_a_yes_said_in_passing(profile):
+    """Refused for "both", a profile that says no plainly and mentions roles that require
+    sponsorship got no answer at all (the maintainer's copy, rehearsed 2026-12-10)."""
+    path = profile / "CLAUDE.md"
+    path.write_text(path.read_text(encoding="utf-8")
+                    + "\n- Skip roles that require sponsorship; sponsorship will be required "
+                      "by some employers.\n", encoding="utf-8")
+    assert screening_answers.requires_sponsorship() is False
 
 
 def test_a_question_quoted_in_the_profile_is_not_a_yes(profile):

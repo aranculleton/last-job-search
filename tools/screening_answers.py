@@ -146,10 +146,16 @@ def requires_sponsorship() -> bool:
     answer must change the same day the profile changes, not whenever somebody
     remembers this file exists. The profile says no ("No sponsorship is required",
     "Sponsorship required: No", "does not require sponsorship") or yes ("sponsorship
-    required"); saying neither, or both, raises rather than guess.
+    required"); a no stands over a yes said in passing, and saying neither, or both as
+    answers, raises rather than guess.
     """
-    no, yes = sponsorship_said(_read(CLAUDE_MD) + "\n" + _read(PROFILE))
-    if no and yes:
+    text = _read(CLAUDE_MD) + "\n" + _read(PROFILE)
+    no, yes = sponsorship_said(text)
+    # A no stands over a yes said in passing ("skips roles that require sponsorship"), as it
+    # did before: refused for that, a profile that says no plainly got no answer at all (the
+    # maintainer's copy, rehearsed 2026-12-10). Only a yes written as an answer
+    # ("Sponsorship required: Yes") beside a no is two answers, and is never guessed.
+    if no and _SPONSOR_YES_ANSWER.search(_SPONSOR_NO.sub(" ", text)):
         raise MissingFact(
             "The profile says both that sponsorship is required and that it is not. This "
             "answer is the one most likely to be filtered on, so it is not guessed: say it "

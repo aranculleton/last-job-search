@@ -439,7 +439,7 @@ METHODS: dict[str, dict] = {
             (123, "2026-12-03", False, "RUNBOOK says a question is answered and nothing more is done, the next step offered in one line and done only when asked; the request-interpreter reads a question that way and the result-checker fails a reply that acted on one (issue 371); nothing made changes"),
             (124, "2026-12-10", True, "a sponsorship answer reads every way of saying no (one said Yes); a text holding a placeholder is never ready; answers added to a form are kept; a letter is dated on the person's own day; the job's own chat states its one landing exception"),
         ),
-        "fingerprint": "c58a54856ca95799",
+        "fingerprint": "29dbc0f923ed78c4",
     },
     "interview": {
         # Only a process with a round still to come is prepared again: a prep for a round
