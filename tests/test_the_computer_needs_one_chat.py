@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import types
 from datetime import timedelta
 
@@ -113,6 +114,59 @@ def test_a_save_from_the_computer_is_landed_by_the_next_cloud_save(copy, capsys,
     assert "land: ready claude/brief-1" in out
     assert "people read on the computer" in git(origin, "show",
                                                 "claude/brief-1:profile/notes.md").stdout
+
+
+def _days_ago(monkeypatch, days):
+    when = "@%d +0000" % int(time.time() - days * 86400)
+    monkeypatch.setenv("GIT_AUTHOR_DATE", when)
+    monkeypatch.setenv("GIT_COMMITTER_DATE", when)
+
+
+def test_a_save_from_the_computer_waits_past_a_week_for_a_cloud_save(copy, capsys, monkeypatch):
+    """With no save in the cloud for over a week, a computer chat's pushed branch was left
+    behind for its age (OLD_DAYS) and never merged. Saved on the computer and touching no file
+    master changed since, it still waits for the next one; any other old branch is left, as
+    before, and so is a computer's once master changed its files."""
+    origin, chat, other = copy
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
+    _days_ago(monkeypatch, 9)
+    # Committed by hand on the computer, then saved: marked all the same.
+    write(chat, "profile/stories.md", "a story written on the computer\n")
+    git(chat, "add", "-A")
+    git(chat, "commit", "-q", "-m", "by hand")
+    assert land.main(["--message", "Stories"], root=str(chat), check=None,
+                     sleep=lambda s: None) == 0
+    log = git(origin, "log", "--format=%B", "master..claude/chat-1").stdout
+    assert log.count(land.COMPUTER_TRAILER) == 1 and "Saved on the computer" in log
+    # Saved by the landing itself: its own commit carries it, with no empty one.
+    write(chat, "profile/notes.md", "people read on the computer\n")
+    assert land.main(["--message", "People read"], root=str(chat), check=None,
+                     sleep=lambda s: None) == 0
+    top = git(origin, "log", "-1", "--format=%B", "claude/chat-1").stdout
+    assert top.startswith("People read") and land.COMPUTER_TRAILER in top
+    # A cloud chat's branch just as old, touching a file nobody else did.
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    git(other, "switch", "-q", "-c", "claude/cloud-old")
+    write(other, "profile/apart.md", "old cloud work\n")
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "old cloud work")
+    git(other, "push", "-q", "origin", "claude/cloud-old")
+    for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+        monkeypatch.delenv(k)
+    capsys.readouterr()
+    git(other, "switch", "-q", "master")
+    assert land.fetch_waiting(str(other))
+    assert land.waiting(str(other)) == ["origin/claude/chat-1"]
+    assert list(land.left_behind(str(other))) == ["origin/claude/cloud-old"]
+    # Master changes the computer's file: left, as any old branch is.
+    write(other, "profile/notes.md", "changed in the cloud\n")
+    git(other, "commit", "-qam", "notes changed")
+    git(other, "push", "-q", "origin", "master")
+    assert land.fetch_waiting(str(other))
+    assert land.waiting(str(other)) == []
+    assert sorted(land.left_behind(str(other))) == ["origin/claude/chat-1",
+                                                    "origin/claude/cloud-old"]
 
 
 # ------------------------------------------------------------------ B. the setup chat stays

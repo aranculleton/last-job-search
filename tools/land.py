@@ -43,7 +43,9 @@ second --detach while one runs only asks it to. What it could not do on GitHub i
    kept open for days all bring it in, not only a new chat's start. A branch left behind
    (its own work more than STALE_DAYS older than master's later changes to the same files)
    is never brought in: one line says so, and it stays where it is. So is a branch whose
-   own newest work is more than OLD_DAYS (7) old: named once to the person, in plain words.
+   own newest work is more than OLD_DAYS (7) old: named once to the person, in plain words,
+   unless it was saved on the person's computer (COMPUTER_TRAILER) and master changed none
+   of its files since: no chat there merges, so it waits for the next save in the cloud.
    Files unsaved in this checkout itself and over a week old are saved (they are the files
    as they stand) and named once the same way. What a branch brought in never half-merges
    this chat's work (merge_in): a file this chat changed keeps this chat's whole copy, and
@@ -1021,7 +1023,10 @@ def _remote_name(name: str) -> str:
 
 
 def _push(root: str, name: str, sleep) -> tuple[str, subprocess.CompletedProcess]:
-    """(the name on GitHub, git's answer): this chat's branch pushed, never forced."""
+    """(the name on GitHub, git's answer): this chat's branch pushed, never forced. From the
+    person's computer it carries COMPUTER_TRAILER (_saved_on_computer)."""
+    if on_computer() and _git(root, "rev-list", "-1", "origin/master..HEAD").stdout.strip():
+        _saved_on_computer(root)
     there = _remote_name(name)
     if there == name:
         return there, _retried(root, "push", "-q", "-u", "origin", "HEAD", sleep=sleep)
@@ -1132,6 +1137,48 @@ STALE_DAYS = 3
 # before it comes back. It is named once, in plain words; it stays on GitHub.
 OLD_DAYS = 7
 NAMED_FILE = "ljs-left-named"
+# Except a branch saved on the person's computer while master has changed none of its files
+# since it branched: no chat there merges (on_computer), and since the computer's own chat rings
+# nobody after a job (computer.land_steps) it waits for the next save made in the cloud, which
+# can be more than a week away. Left behind for its age, it was never merged (the review of the
+# one-chat work, 2026-12-10). Such a branch is told apart by this trailer on one of its own
+# commits, which every save on the computer carries (_saved_on_computer).
+COMPUTER_TRAILER = "Saved-on: computer"
+
+
+def _from_computer(root: str, ref: str) -> bool:
+    """Was a branch saved on the person's computer: one of its own commits carries
+    COMPUTER_TRAILER?"""
+    r = _git(root, "log", "-1", "--format=%H", "--fixed-strings",
+             "--grep=" + COMPUTER_TRAILER, "origin/master.." + ref)
+    return r.returncode == 0 and bool(r.stdout.strip())
+
+
+def _master_changed(root: str, ref: str, files: list[str]) -> bool:
+    """Has master changed any of `files` since `ref` branched from it (row-merged files aside:
+    both sides' rows are kept there)? True where git cannot say."""
+    files = set(files) - _row_merged(root, files)
+    if not files:
+        return False
+    r = _git(root, "log", "--no-merges", "--format=", "--name-only", "-z",
+             ref + "..origin/master")
+    if r.returncode != 0:
+        return True
+    return any(part in files for part in r.stdout.replace("\n", "\0").split("\0"))
+
+
+def _commit_message(message: str) -> str:
+    """A save's commit message: on the person's computer it carries COMPUTER_TRAILER."""
+    msg = message.strip() or DEFAULT_MESSAGE
+    return msg + "\n\n" + COMPUTER_TRAILER if on_computer() else msg
+
+
+def _saved_on_computer(root: str) -> None:
+    """Before a computer chat's push (_push): where none of the branch's own commits carries
+    COMPUTER_TRAILER (work committed by hand), an empty one that does is added."""
+    if not _from_computer(root, "HEAD"):
+        _git(root, "commit", "-q", "--allow-empty", "-m",
+             "Saved on the computer\n\n" + COMPUTER_TRAILER)
 
 
 def _left_behind(root: str, ref: str, own: tuple[list[str], int]) -> tuple[int, list[str]]:
@@ -1246,7 +1293,8 @@ def _chat_branches(root: str) -> tuple[list[str], dict[str, tuple[int, list[str]
         own, (days, files) = _BRANCH_READS[key]
         if not own or not own[0] or not all(personal_paths.is_personal(p) for p in own[0]):
             continue
-        if not files and own[1] and time.time() - own[1] > OLD_DAYS * 86400:
+        if not files and own[1] and time.time() - own[1] > OLD_DAYS * 86400 and not (
+                _from_computer(root, ref) and not _master_changed(root, ref, own[0])):
             days, files = int((time.time() - own[1]) // 86400), []
             left[ref] = (days, files)
         elif files:
@@ -1939,7 +1987,7 @@ def _land(root: str, message: str, check, sleep) -> int:
         _told("disk" if DISK_FULL.search(why) or why == "the disk here is full" else "")
         return 2
     if _git(root, "diff", "--cached", "--quiet").returncode != 0:
-        r = _git(root, "commit", "-q", "-m", message.strip() or DEFAULT_MESSAGE)
+        r = _git(root, "commit", "-q", "-m", _commit_message(message))
         if r.returncode != 0:
             print("land: the commit was refused: %s; nothing was pushed" % _said(r))
             _told(_trouble(r))
@@ -2174,7 +2222,7 @@ def _keep(root: str, message: str, sleep) -> int:
         print("land: saving stopped: %s; nothing was pushed" % why)
         return 2
     if _git(root, "diff", "--cached", "--quiet").returncode != 0:
-        r = _git(root, "commit", "-q", "-m", message.strip() or DEFAULT_MESSAGE)
+        r = _git(root, "commit", "-q", "-m", _commit_message(message))
         if r.returncode != 0:
             print("land: the commit was refused: %s; nothing was pushed" % _said(r))
             return 2
@@ -2477,7 +2525,7 @@ def _save_first(root: str, message: str) -> bool:
         if not ok:
             return False
         if _git(root, "diff", "--cached", "--quiet").returncode != 0 and _git(
-                root, "commit", "-q", "-m", message.strip() or DEFAULT_MESSAGE).returncode != 0:
+                root, "commit", "-q", "-m", _commit_message(message)).returncode != 0:
             return False
         if branch(root) in ("master", "main") and _git(
                 root, "merge-base", "--is-ancestor", "HEAD", "origin/master").returncode != 0:
