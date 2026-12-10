@@ -129,8 +129,10 @@ def test_a_reply_after_a_stop_is_offered_and_the_nudge_after_it_never_is(where, 
     assert items, "listed, so the hold is said, never silently dropped"
     for i in items:
         assert (i.get("rule") or {}).get("why") == "stopped", i
-        assert i["held"] == ["You said no more messages to them on 5 Nov"], i
-    assert pack == "You said no more messages to them on 5 Nov"
+        # "5 Nov", with its year once the clock has moved into another (Everywhere's legs).
+        assert len(i["held"]) == 1 and i["held"][0].startswith(
+            "You said no more messages to them on 5 Nov"), i
+    assert pack.startswith("You said no more messages to them on 5 Nov"), pack
     # Their next message is owed a reply as any other.
     contacts, threads = _book(where)
     threads.append(_msg("2026-11-26", "in", "Sorry, Tuesday is gone now. Thursday?"))

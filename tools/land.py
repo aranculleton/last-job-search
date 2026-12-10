@@ -1200,7 +1200,10 @@ def _master_holds(root: str, tip: str) -> bool:
     when = _git(root, "log", "-1", "--format=%ct", tip).stdout.strip()
     if not when.isdigit() or int(when) >= floor:
         return False                     # the history reaches it: master does not hold it
-    since = time.strftime("%Y-%m-%d", time.gmtime(int(when) - 86400))
+    # A whole time, in UTC: a date alone is read at this moment's time of day in the local
+    # zone, so a branch made at this time of day some days ago fell just outside it (the
+    # Everywhere leg 11 hours behind UTC, 2026-12-10).
+    since = time.strftime("%Y-%m-%d %H:%M:%S +0000", time.gmtime(int(when) - 2 * 86400))
     if _git(root, "fetch", "-q", "--shallow-since=" + since, "origin",
             "+refs/heads/master:refs/remotes/origin/master").returncode != 0:
         return False
