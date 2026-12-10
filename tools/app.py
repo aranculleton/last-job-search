@@ -2437,6 +2437,16 @@ def cmd_busy(a) -> int:
     except ValueError as e:
         print(f"app: {e}", file=sys.stderr)
         return 2
+    # A chat on the computer at work says the computer is on too (tools/computer.py alive): its
+    # own line was written to its own record only, and a computer whose own chat ran for days
+    # read "not seen since" its last job's check-in (the maintainer's page, 2026-12-10).
+    try:
+        import computer
+        batches = list(batches) + computer.alive(
+            db, now, os.path.join(a.out or os.path.join(a.dump, "out"), "alive"),
+            dump_dir=a.dump)
+    except Exception:  # noqa: BLE001  never a reason the busy line is not sent
+        pass
     print(_dump({"chat": chat, "busy": None if a.done else page_db.plain_busy(a.line),
                  "batches": batches}), end="")
     return 0

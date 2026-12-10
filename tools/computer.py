@@ -1433,7 +1433,8 @@ def name_ask(rec: dict, now: dt.datetime) -> dict:
     """The fields to keep when this wake asks the computer's own chat to rename itself, or {}:
     not while it says it carries LISTENER_TITLE (`named_ok`), at most once in NAME_EVERY_S, and
     never after NAME_TRIES asks (then `name_gave_up` is kept, once)."""
-    if rec.get("named_ok") or rec.get("name_gave_up"):
+    if rec.get("named_ok") or rec.get("name_gave_up") or \
+            str(rec.get("title") or "").strip() == LISTENER_TITLE:
         return {}
     tries = name_tries(rec)
     if tries >= NAME_TRIES:
