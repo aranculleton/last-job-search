@@ -347,3 +347,39 @@ def test_words_about_the_app_or_a_requirement_are_no_reaction_and_no_approval(sa
 ])
 def test_words_about_what_was_shown_still_count(said, kind):
     assert getattr(learned, kind)(said), said
+
+
+# Short corrections typed one after another about a message the person was shown: none was
+# read as a reaction, so nothing made the chat record what they wanted, and it drafted the
+# same message four times (the maintainer's copy, 2026-11-27 and 12-01).
+@pytest.mark.parametrize("said", [
+    "Slightly more polite?",
+    "Not sorry for short notice cos I'm sick",
+    "Again just a normal msg pls",
+    "No exclamation mark but also can u just make it normal",
+    "That's very blunt isn't it",
+    "tell him I got an offer, less bite than what u said which is far ruder",
+    "Stfu and tell him the offer",
+])
+def test_a_short_correction_of_a_draft_is_a_reaction(said):
+    assert learned.reaction(said), said
+
+
+@pytest.mark.parametrize("said", [
+    "Is it normal to follow up after a week?",
+    "No thanks, run the round",
+    "No, sorry, I meant Tuesday",
+    "Be blunt with me, is this any good?",
+    "find me more normal companies",
+    "I am not sorry I left that job",
+    # The review of 4.20.0: ordinary questions and pasted text held as reactions.
+    "Can I just apply the normal way through their website?",
+    "I want to be normal about salary",
+    "It's so cold in London today",
+    "Would being too blunt in the interview hurt me?",
+    "the commute is far colder",
+    "Duties include lecturing to new analysts",
+    "No apologies needed, can you find me jobs",
+])
+def test_words_near_those_that_correct_nothing_are_no_reaction(said):
+    assert learned.reaction(said) == "", said

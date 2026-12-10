@@ -104,6 +104,17 @@ def test_with_a_page_the_chat_gets_the_headline_the_lead_and_the_link(tmp_path):
                                      sync={"questions": ["q1", "q2"]}))
     assert paged == [brief.headline(b), "x", "", "2 questions wait for you on your page.", "",
                      "Your page: " + page + "#todo"]
+    # Applications this run closed as no reply are said in the short message too: with only
+    # the headline, the counts fell from 66 to 19 over three days and nothing said why (the
+    # maintainer's copy, 2026-12-07 to 12-09). Only once written, never on a dry run.
+    closed = [{"company": "Larkspur Retail", "role": "Analyst"}] * 14
+    said = brief.message_lines(dict(b, page=page, url=page, closed=closed, written=True))
+    assert ("14 applications with no reply in 45 days were closed, so the counts above are "
+            "lower. Say if any is still open.") in said
+    assert said[-1] == "Your page: " + page
+    assert not brief.closed_said(dict(b, closed=closed, written=False))
+    assert brief.closed_said(dict(b, closed=closed[:1], written=True))[0].startswith(
+        "One application with no reply in 45 days was closed")
 
 
 def test_the_same_state_prints_the_same_text(tmp_path):

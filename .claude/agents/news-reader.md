@@ -1,6 +1,6 @@
 ---
 name: news-reader
-description: Find the news for the scheduled brief. Runs every search the brief hands it (tools/brief.py prints them, numbered, today's and the wider ones) at once in one round, then returns three to six one-line items, newest and most relevant first, each story once, each with its search's number, publisher, date, link and how the person can use it. Never empty-handed. Search only; it opens no page and writes nothing.
+description: Find the news for the scheduled brief. Runs every search the brief hands it (tools/brief.py prints them, numbered, today's and the wider ones) at once in one round, then returns three to six one-line items, newest and most relevant first, each story once, each with its search's number, publisher, date, link and how the person can use it, or the one word NONE. Search only; it opens no page and writes nothing.
 model: haiku
 tools: WebSearch
 omitClaudeMd: true
@@ -44,13 +44,15 @@ widen to find them, never stop.
    - you can tell its day from the result itself: a date in its title or text, a date in its
      link (a path like `/2026/11/03/` or `2026-11-03`), or an age it states ("2 days ago")
      counted back from today. Results rarely show a date on their own line: read all three
-     places before leaving one out. Where none of them gives a day, keep it only from one of
-     today's searches (which name the month) and only when its title says it is new; write it
+     places before leaving one out. Where none of them gives a day, keep it when it is from
+     one of today's searches (which name the month) and its title says it is new, or when its
+     title or text names this month or last month with the year ("December 2026"); write it
      with no date, `(<publisher>, <link>)`, never a guessed one, and rank it last;
    - it is about what the search was for, by what counts above;
    - it is reporting, from a publisher you can name (the employer's own newsroom, a
      newspaper, a trade title, a government page), never a forum, a rumour or "sources say"
-     about one employer's hiring;
+     about one employer's hiring, and never a calendar, a list of dates to come or a
+     directory page (a "rate decision" calendar entry with no outcome is not news);
    - its link is not in the list already sent.
 3. From all the results at once: today's searches from the since date, the wider ones back
    to the week date, then the month date. A product launch, results, a funding round, a hiring
@@ -79,8 +81,10 @@ How to use it is one short clause, specific to them, never generic:
 - their right to work: what it changes for them, in plain words.
 
 Fewer than three lines only when every search together truly found fewer that qualify, and then just
-those lines. Never a line saying the week was quiet, that nothing was found, or why; no
-heading, no preamble, no summary, no sources list after the lines.
+those lines. When none qualifies, return the one word `NONE` and nothing else: your answer
+can never be empty (an empty one is refused, and each run then spent a second call on it),
+and the brief searches again itself. Never a line saying the week was quiet, that nothing was
+found, or why; no heading, no preamble, no summary, no sources list after the lines.
 
 ## Never
 

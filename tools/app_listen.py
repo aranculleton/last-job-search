@@ -87,14 +87,19 @@ WAKE_PROMPT = "Look after my job search page from now on."
 # a chat nobody reads, the wake's agent, the brief or the starter (the local review,
 # 2026-11-11, 6).
 SESSION_MODE = "auto"
+# An effort the platform will not take (it refuses one where create_session is pre-approved)
+# is dropped alone: read as "any other reason", the brief's new chat was made without its
+# permission_mode, and its scheduled runs would stop at a prompt (the review of 4.20.0).
 MODE_REFUSED = (" If it is refused because of its permission_mode: where the refusal says "
                 "this chat (the parent) is not in auto mode, python3 tools/app.py mode-refused "
                 "--chat <this chat's id>, which puts one card on the person's page with this "
                 "chat's link and the steps to switch it to Auto; say nothing about it in this "
                 "chat and wait for nothing: what the call was for is tried again at a later "
                 "wake, in Auto once they have switched (a chat whose mode menu said Auto was refused as "
-                "default on 2026-11-10: the menu is not the proof, the refusal is). Only where "
-                "it is refused for any other reason, make it again without permission_mode.")
+                "default on 2026-11-10: the menu is not the proof, the refusal is). If it is "
+                "refused because of its effort, make it again without effort and nothing else "
+                "changed. Only where it is refused for any other reason, make it again without "
+                "permission_mode.")
 WAKE_COMMAND = "python3 tools/app.py start --listen --helper"
 REPUBLISH_TITLE = "Bringing your page up to date"
 # All the person hears about their page after an update: one line. A chat that took an
@@ -914,6 +919,53 @@ def handed_on(rec: dict, mine: set) -> bool:
 RETIRED_LINE = ("listen: this chat handed the page to a fresh helper and does no more work: "
                 "read nothing, run python3 tools/app.py retired --chat {chat}, do only what it "
                 "prints, and end the turn with one line.")
+
+
+# The chat that answers the page, once the person writes in it directly and it has grown:
+# its hand-over was looked for only when the page rang or the brief ran, so a helper the
+# person talked to for nine days reached 757,000 tokens, and they had to ask "has it not been
+# cleaning up?" (2026-12-02). Their own prompt asks too: answered first, then the page brought
+# up to date, which hands it on (`view_renewal`).
+GROWN_LINE = ("This chat answers the person's page, and its history has grown long: every step "
+              "re-reads all of it. Answer the person first, as in any chat. Then, once this "
+              "turn's work is saved, bring the page up to date as .claude/skills/app/wake.md, "
+              "step 5 says (the page read into a fresh $D, then python3 tools/app.py view "
+              "\"$D/view\" --dump \"$D\" --chat {chat} --end): it starts the fresh helper that "
+              "takes the page, and each line it prints for Claude is done at once, unasked. "
+              "Say nothing about it to the person.")
+
+
+def grown_here(now: dt.datetime | None = None) -> str:
+    """GROWN_LINE for a prompt in the chat that answers the page (as this checkout last saw
+    it), a helper the app started, in the cloud, once its history has grown RENEW_GROWTH past
+    its start-up or nears RENEW_TOKENS; "" otherwise, and once in RENEW_RETRY_S at most."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    chat = this_chat()
+    got = seen()
+    lis = got.get("listener") or {}
+    if not chat or lis.get("chat") != chat or not lis.get("helper") or retired_here(chat):
+        return ""
+    if chat_kind() != "cloud":
+        return ""
+    # renewal()'s own gates, so it is never said where the hand-over would not be made (the
+    # review of 4.20.0): its first hour on the page, and while its own hand-over is open.
+    since = _time(lis.get("since"))
+    if since is None or (now - since).total_seconds() < RENEW_MIN_S:
+        return ""
+    try:
+        import tidy
+        if tidy.retiring(lis, now):
+            return ""
+    except Exception:  # noqa: BLE001  no record of what was put away: the rest decides
+        pass
+    if history_tokens() < RENEW_TOKENS and grown_tokens() < RENEW_GROWTH:
+        return ""
+    told = _time(got.get("grown_told_at"))
+    if told is not None and (now - told).total_seconds() < RENEW_RETRY_S:
+        return ""
+    got["grown_told_at"] = _stamp(now)
+    _save_seen(got)
+    return GROWN_LINE.format(chat=chat)
 
 
 def retired_here(chat: str = "") -> bool:

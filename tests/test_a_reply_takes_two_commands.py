@@ -417,3 +417,28 @@ def test_the_instructions_name_the_commands():
     # Every rule /reply keeps is still there.
     for rule in ("learned.py brief", "learned.py record", "Nothing is ever sent", "state.py received"):
         assert rule in reply, rule
+
+
+def test_a_reply_the_person_asked_for_is_saved_at_an_employer_they_turned_down(search):
+    """Their bar on an employer stops the app offering anything to people there; a reply they
+    asked for is theirs to send. A recruiter at an employer the person had turned down asked
+    for a call, and the reply they asked for to put it off was refused: "Nothing to send: ...
+    is an employer you turned down" (a person's copy, 2026-11-23)."""
+    folder = os.path.join(search.state, "job_scraper")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "do_not_target.json"), "w", encoding="utf-8") as fh:
+        json.dump({"companies": {"Larkspur Retail": {
+            "reason": "turned down", "scope": "all", "recorded": "2026-10-20",
+            "review_after": "2027-01-20"}}}, fh)
+    # The app still offers nothing there: its own lists read the bar as before.
+    code, out = run(search, "-c", "import sys; sys.path[:0] = ['tools', 'tools/network']\n"
+                    "import followup_drafts, state\n"
+                    "c = [r for r in state.load_contacts() if r['contact_id'] == %r][0]\n"
+                    "print(followup_drafts.held_by_rule(c, [], 'reply') or 'NOT HELD')" % LARKSPUR)
+    assert "is an employer you turned down" in out, out
+    good = write(search, "good.txt", "Thanks Juno, could we move the call to next month? This "
+                                     "week is full for me.")
+    code, out = run(search, "tools/network/reply.py", "finish", LARKSPUR, "--draft-file", good,
+                    "--today", "2026-10-25")
+    assert code == 0 and "check: passed" in out, out
+    assert "turned down" not in out

@@ -1690,6 +1690,21 @@ def _short_date(iso: str) -> str:
     return "%d %s" % (d.day, d.strftime("%b")) if d else iso
 
 
+def closed_said(b: dict) -> list[str]:
+    """The one line saying how many applications this run closed as no reply, for the short
+    message a page goes with. The full brief named them, and with a page the message carried
+    only its headline: 47 applications closed over three days, the counts fell from 66 to 19,
+    and the person was told nothing (the maintainer's copy, 2026-12-07 to 12-09)."""
+    closed = b.get("closed") or []
+    if not closed or not b.get("written"):
+        return []
+    import followups
+    n = len(closed)
+    return ["%s with no reply in %d days %s closed, so the counts above are lower. Say if any "
+            "is still open." % ("One application" if n == 1 else "%d applications" % n,
+                                followups.SILENCE_DAYS, "was" if n == 1 else "were")]
+
+
 def message_lines(b: dict, owed_max: int = 4) -> list[str]:
     """The message as a phone shows it, news left for the model to put in. With a page, the
     chat gets the headline, the lead and the link: the page holds the rest, and a chat that
@@ -1703,7 +1718,7 @@ def message_lines(b: dict, owed_max: int = 4) -> list[str]:
     ready = list(b.get("readiness") or [])
     if b.get("page"):
         return [headline(b), b["lead"]] + ready + ([b["back"]] if b.get("back") else []) + \
-            asked + ["", "Your page: " + b["url"]]
+            closed_said(b) + asked + ["", "Your page: " + b["url"]]
     out = [headline(b), b["lead"]] + ready + ["", "Owed"]
     owed = b["owed"]
     out += ["- " + o["text"] for o in owed[:owed_max]] or ["Nothing owed"]
@@ -1942,8 +1957,10 @@ def _computer_lines(b: dict) -> list[str]:
 # routines.BRIEF_CHAT_DAYS old, the run gives itself a fresh chat of its own, as its first step
 # and only when the code says it is due (a last line asking the run to measure itself was
 # skipped run after run, 2026-12-06).
-FRESH_LINE = ("first, before anything else and saying nothing: python3 tools/routines.py fresh "
-              "--due, and make each call it prints, in order, stopping at the first that fails")
+FRESH_LINE = ("first, before anything else and saying nothing: get_session (no session_id: this "
+              "chat), then python3 tools/routines.py fresh --due --lineage \"<its lineage, as "
+              "depth/limit>\", and make each call it prints, in order, stopping at the first "
+              "that fails")
 
 
 # The brief's chats it moved out of (routines.json `brief_left`), put away by the next run in
@@ -1955,15 +1972,32 @@ LEFT_LINE = ("put away the brief's old chats, saying nothing: archive_session fo
 
 
 def left_line(reg: dict, here: str = "") -> str:
-    """The step that archives the brief's old chats, or "" with none left behind."""
+    """The step that archives the brief's old chats, or "" with none left behind. Never this
+    chat (a move whose last step was refused left the old task firing in it, and it would put
+    itself away mid-run), never a chat a registered task still fires into (a trusted chat's
+    other tasks stay where they were), never the chat that answers the page and never the one
+    that approved computer access: the tidy-up's own guards (the review of 4.20.0)."""
     r = None
     try:
         import routines
         r = routines._brief(reg) or {}
     except Exception:  # noqa: BLE001
         r = {}
-    mine = str(((r or {}).get("chat") or {}).get("session_id") or "")
-    ids = [x for x in reg.get("brief_left") or [] if x and x not in (mine, here)]
+    keep = {str(((r or {}).get("chat") or {}).get("session_id") or ""), here}
+    try:
+        import app_listen
+        keep.add(app_listen.this_chat())
+        keep.add(str((app_listen.seen().get("listener") or {}).get("chat") or ""))
+    except Exception:  # noqa: BLE001  nothing known here: the rest still guards
+        pass
+    for x in reg.get("routines") or []:
+        keep.add(str(((x or {}).get("chat") or {}).get("session_id") or ""))
+    try:
+        import place
+        keep.add(str(place.place_record().get("computer_trusted_chat") or ""))
+    except Exception:  # noqa: BLE001
+        pass
+    ids = [x for x in reg.get("brief_left") or [] if x and x not in keep]
     return LEFT_LINE.format(ids=" ".join(ids)) if ids else ""
 
 
@@ -2088,9 +2122,12 @@ def claude_lines(b: dict) -> list[str]:
         if not _answers_the_page():
             # Never in the chat that answers the page (a copy whose brief is still bound to the
             # live helper): it would stop the listener's own watch (review of fix/helpers, 6).
-            out.append("last of the page's steps: ArtifactComments, action watch, url %s, on: "
-                       "false (a publish starts a watch): this chat never answers the page, and "
-                       "a ring from it here gets no reply" % b["page"])
+            # Only after a publish: with none, the call answered "No active watch ... nothing to
+            # stop" every morning, a step for nothing (the maintainer's copy, 2026-12-08, 09).
+            out.append("last of the page's steps, only where this run published the page: "
+                       "ArtifactComments, action watch, url %s, on: false (a publish starts a "
+                       "watch): this chat never answers the page, and a ring from it here gets "
+                       "no reply. With no publish, no such call" % b["page"])
     # After the page's steps: its own fresh read, and its batches after theirs.
     tidy_line = _tidy_due()
     if tidy_line:
@@ -2259,7 +2296,9 @@ def take_news(text: str, today: dt.date) -> dict:
         m = _TAG.match(s)
         if m:
             s = s[m.end():].lstrip("-*• ").strip()
-        if s:
+        # An item carries its link; the reader's "NONE", "(0 items)" or "No lines to return"
+        # is no item, and "(0 items)" was kept as one (the maintainer's copy, 2026-12).
+        if s and _LINK.search(s):
             items.append(s)
             tags.append([int(x) for x in re.findall(r"\d+", m.group(1))] if m else [])
     # One story once across publishers, before anything is counted (second audit B6).

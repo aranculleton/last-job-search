@@ -4031,6 +4031,21 @@ def trusted(chat: str, today: dt.date) -> str:
     return f"trusted: {chat} on {today.isoformat()}"
 
 
+# The day the person was last told their computer has not been seen (profile/said_once.json).
+GONE_SAID = "computer-gone-said"
+GONE_SAY_LINE = ("computer: say it in the message, one line, in these words: \"" + SAY["gone"]
+                 + "\" The page's Settings has the steps.")
+
+
+def gone_said() -> str:
+    """When the person was last told their computer has not been seen, or ""."""
+    try:
+        import app_setup
+        return str(app_setup.said_once().get(GONE_SAID) or "")
+    except Exception:  # noqa: BLE001  no profile here: never said
+        return ""
+
+
 def check(db: dict, now: dt.datetime, envs=None, version: str = "", triggers=None,
           locked: str = "") -> list[str]:
     """What the day's sync and the brief say about the computer, for Claude: each line names
@@ -4059,6 +4074,14 @@ def check(db: dict, now: dt.datetime, envs=None, version: str = "", triggers=Non
                    "been deleted. The one way back: python3 tools/claude_surfaces.py steps "
                    "remote-control-settings --system " + (st.get("system") or "all")
                    + ", then the next work for the computer starts a new chat there by itself.")
+        # Said to the person once a week while it lasts: only Claude was told, and the person
+        # heard nothing for days (the maintainer's copy, 2026-12-08). Not every day: someone
+        # who stopped using their computer for this is not told so each morning. A week from
+        # the day it was last said (GONE_SAID), never a fixed weekday: a brief on weekdays only
+        # never said it when that day fell at the weekend (the review of 4.20.0).
+        last = _time(gone_said())
+        if last is None or (now - last).total_seconds() >= 7 * 86400 - 3600:
+            out.append(GONE_SAY_LINE)
     # No scheduled task is made or asked for: one started a Claude run every hour the app was
     # open, waiting work or not, for what the cloud already starts on the computer when work
     # waits (the maintainer, 2026-11-09: "this sounds like it could be incredibly expensive").
@@ -4824,6 +4847,12 @@ def main(argv=None) -> int:
         for line in check(db, now, envs=envs, version=app_version(),
                           triggers=_load_json(a.triggers), locked=locked):
             print(line)
+            if line == GONE_SAY_LINE:
+                try:
+                    import app_setup
+                    app_setup.save_said(GONE_SAID, now.isoformat(timespec="seconds"))
+                except Exception:  # noqa: BLE001  said again next time: no harm
+                    pass
         # The list the brief checked with is kept for the page's row (local review 2), only
         # where the page's meta was read, so the write is pinned to the version read.
         if envs is not None and os.path.isdir(os.path.join(a.dump, "meta")):

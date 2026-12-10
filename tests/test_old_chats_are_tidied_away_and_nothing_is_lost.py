@@ -171,6 +171,35 @@ def test_chats_it_cannot_judge_yet_are_read_first_and_git_trouble_keeps_them():
     assert all(c["id"] != "session_EXAMPLEDRAFTS" for c in got["archive"] + got["keep"])
 
 
+def test_a_listing_of_only_the_apps_own_chats_judges_the_same_and_asks_for_the_rest():
+    """An account with over a hundred chats was too much to pass, so a brief chat passed the
+    day before's list, and the old brief chat was never put away (the maintainer's copy,
+    2026-12-09). The step passes only the app's own chats; what it leaves out is never judged
+    gone or archived, and a chat a record names is asked for."""
+    import app
+    assert "only the chats whose title starts, after any mark or emoji" in app.TIDY_GIVE
+    assert "never an earlier listing" in app.TIDY_GIVE
+    # A chat a scheduled task started carries a mark before its title (tidy.APP_TITLE allows
+    # it): a literal starts-with dropped those, the very chats a busy account has most of.
+    assert tidy.APP_TITLE.match("\u26a1 Job search: morning brief")
+    assert "next_cursor" in app.TIDY_GIVE
+    assert app.TIDY_GIVE.isascii()          # printed on a Windows console too
+    theirs = [c for c in CHATS if tidy.APP_TITLE.match(c["title"])]
+    assert len(theirs) < len(CHATS)
+    whole, part = _plan(), _plan(chats=theirs)
+    assert {c["id"] for c in part["archive"]} == {c["id"] for c in whole["archive"]}
+    # The brief bound to the person's own chat, which the shortened listing leaves out: asked
+    # for, never moved and never archived.
+    own = json.loads(json.dumps(REG))
+    own["routines"][0]["chat"]["session_id"] = "session_EXAMPLEOWN"
+    trig = [dict(TRIGGERS[0], session="session_EXAMPLEOWN"), TRIGGERS[1]]
+    info = {k: v for k, v in INFO.items() if k != "session_EXAMPLEOWN"}
+    got = _plan(chats=theirs, reg=own, triggers=trig, info=info)
+    assert "session_EXAMPLEOWN" in got["ask"]
+    assert got["moves"] == [] and not [c for c in got["brief"] if c.get("tool")]
+    assert all(c["id"] != "session_EXAMPLEOWN" for c in got["archive"])
+
+
 def test_the_listing_shapes_the_tools_return_are_read():
     page = {"ccr": {"data": CHATS[:2], "has_more": True}}
     assert [s["id"] for s in tidy.sessions([page])] == [HELPER, "session_EXAMPLEOLDHELPER"]

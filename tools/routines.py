@@ -1685,8 +1685,10 @@ def heal(path: str | None = None, today: str = "", now: datetime.datetime | None
         reg = load(path)
     except (OSError, ValueError):
         return []
-    if today and now is None and today != datetime.date.today().isoformat():
-        # Noon of a day that is not today (a test, or a chat told another day). For today the
+    if today and now is None and today != person_today().isoformat():
+        # Noon of a day that is not today (a test, or a chat told another day). For today (the
+        # person's own: the container's UTC day is another one east of it, and Sydney's
+        # morning brief read as noon, its two hours' grace long gone, the review of 4.20.0) the
         # real clock: noon passed the brief's two hours' grace while the brief itself was still
         # running at 08:10, so every run owed a look for a brief that "had not come"
         # (the maintainer's copy, 2 to 9 December).
@@ -2203,6 +2205,18 @@ def main(argv: list[str]) -> int:
         brief = _brief(reg) or {}
         if not fresh_due(reg):
             print("fresh: not due; nothing to do")
+            return 0
+        # Each fresh chat is started by the one before, one level deeper: near the limit the
+        # brief keeps its chat, so it can still start the page's fresh helper (BRIEF_DEPTH_ROOM).
+        # Dropped from this step, every second day took it a level deeper until each run spent
+        # two refused calls (the review of 4.20.0).
+        lineage = None
+        if "--lineage" in argv:
+            import app_listen
+            at = argv.index("--lineage") + 1
+            lineage = app_listen.read_lineage(argv[at] if at < len(argv) else "")
+        if lineage and lineage[0] + BRIEF_DEPTH_ROOM > lineage[1]:
+            print("fresh: not now (too deep a chat to start another); nothing to do")
             return 0
         for i, c in enumerate(own_chat_calls(reg, brief, brief.get("trigger_id", ""), _repo(),
                                              "its chat has grown long, and each morning's run "

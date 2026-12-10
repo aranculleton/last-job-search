@@ -38,7 +38,7 @@
     python3 tools/app.py resume-saved <file> [--asset ID]        the resume from the page, saved
     python3 tools/app.py files-saved <path> <asset id> [...]     a document put in the page's file store
     python3 tools/app.py propose "<role>"...                     the roles setup asks about
-    python3 tools/app.py done <dump dir> --work ID --summary "<one sentence>"
+    python3 tools/app.py done <dump dir> --work ID --summary "<one sentence, 15 words at most>"
                               [--reply-file F [--thread T]] [--failed "<why>"] [--link L]
                               [--chat ID]                        a finished item, in one batch
     python3 tools/app.py ask <dump dir> --kind K --title "<words>" [--args '<json>']
@@ -972,7 +972,8 @@ def cmd_view(a) -> int:
     if first:
         lines = [first] + list(lines or [])
     ask: list = []
-    stale = page_code_behind(db, getattr(a, "work", "") or "", a.out_dir, now, asks=ask)
+    stale = page_code_behind(db, getattr(a, "work", "") or "", a.out_dir, now, asks=ask,
+                             chat=getattr(a, "chat", "") or "")
     if stale:
         lines = list(lines or []) + stale
     if getattr(a, "end", False):
@@ -1016,7 +1017,7 @@ SEND_IN_ORDER = ("Send these in order, each after the one before is accepted. On
 
 
 def page_code_behind(db: dict | None = None, work: str = "", out_dir: str = "", now=None,
-                     asks: list | None = None) -> list[str]:
+                     asks: list | None = None, chat: str = "") -> list[str]:
     """The republish, where the page's own code is older than this copy's: a chat that took an
     update only refreshed the page's data, and the person saw the old buttons until they asked
     for a republish (the maintainer, 2026-11-09). Every `view` says it, so no update's page
@@ -1036,7 +1037,14 @@ def page_code_behind(db: dict | None = None, work: str = "", out_dir: str = "", 
         if not url or not app_setup.set_up() or (
                 app_setup._page_current(held) if held else app_setup._page_current()):
             return []
-        if not (work or app_listen._job_chat()):
+        # Another chat answers the page and this one is neither it nor the brief (`--chat
+        # brief`): it asks, as a job's chat does. An interview chat was told by `listen` it
+        # never publishes and by `view` to republish now, both in one wake (the maintainer's
+        # copy, 2026-11-25).
+        rec, _ = app_listen.record(db or {})
+        elsewhere = (chat != "brief" and bool(rec.get("chat"))
+                     and not answers_page(db or {}, chat))
+        if not (work or app_listen._job_chat() or elsewhere):
             return ["Claude: the page's own code is older than this copy (an update changed it): "
                     "republish it now, after sending these batches, saying nothing first:"] + \
                 app_listen._publish_now(url, 1)
@@ -2695,17 +2703,24 @@ def _load_first(*names: str) -> str:
 
 
 # How the listings reach the tidy-up: in one heredoc, as the tools returned them, never typed
-# into files first (the maintainer's copy, 2026-11-05).
-TIDY_GIVE = ("list_sessions (mine: true) and list_triggers, every page "
+# into files first (the maintainer's copy, 2026-11-05). Only the app's own chats: an account
+# with over a hundred chats was too much to pass, so a chat passed the day before's list and
+# the old brief chat was never put away (the maintainer's copy, 2026-12-09). A chat the plan
+# needs that is not passed (one a record names) it asks for by get_session, never judges gone.
+TIDY_GIVE = ("list_sessions (mine: true; after_id until has_more is false) and list_triggers "
+             "(cursor until there is no next_cursor), every page, today's, never an earlier "
+             "listing "
              + _load_first("list_sessions", "list_triggers", "get_session", "archive_session",
                            "set_session_title") + "; then python3 "
              "tools/tidy.py plan --dump \"$D\" --stdin with one JSON object on standard input "
              "(a quoted heredoc): {\"sessions\": <what list_sessions returned>, \"triggers\": "
              "<what list_triggers returned>}, each page as it came (a list of them for several), "
-             "no file. Shortened, keep for each chat id, title, origin, session_status and "
-             "updated_at, and for each task id, name, enabled, persistent_session_id, "
-             "cron_expression, run_once_at, created_at, last_run and prompt: the plan reads "
-             "nothing else. Do what it prints.")
+             "no file. Shortened, pass only the chats whose title starts, after any mark or emoji, "
+             "\"Last Job Search\" or \"Job search\" (the app's own; the plan asks for "
+             "any other it needs), each with "
+             "id, title, origin, session_status and updated_at, and for each task id, name, "
+             "enabled, persistent_session_id, cron_expression, run_once_at, created_at, "
+             "last_run and prompt: the plan reads nothing else. Do what it prints.")
 TIDY_COMPLETED = (" This week's sweep: list_triggers with include_completed: true, so the one-off "
                   "tasks that have fired are found and the app's own cleaned away.")
 TIDY_SAID = ("tidy: once today, after this wake's work and asking nobody: the app's own "
@@ -4904,7 +4919,9 @@ def main(argv=None) -> int:
                                     "conversation")
     p.add_argument("dump")
     p.add_argument("--work", required=True, help="the work item's id")
-    p.add_argument("--summary", default="", help="one short sentence of what is ready")
+    import page_db
+    p.add_argument("--summary", default="", help="one short sentence of what is ready, "
+                   f"{page_db.SUMMARY_WORDS} words at most")
     p.add_argument("--reply-file", dest="reply_file", default="",
                    help="the answer for the person, shown in the conversation (on the card "
                         "itself for work with none, a change to a draft); - reads it from the "

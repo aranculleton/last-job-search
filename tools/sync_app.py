@@ -1965,6 +1965,7 @@ def own_tests_report(failures: list[tuple[str, str]], root: str | None = None) -
             gone[part] = gone.get(part, 0) + 1
         else:
             changed.append(name)
+    changed = runnable(changed, root)
     # For Claude, never the person: a chat passed "Your own tests: 2 now fail" on to someone
     # who had never seen a test (2026-10-22).
     lines = [f"Claude, not for the person: their own tests, {len(failures)} now fail after "
@@ -1993,7 +1994,9 @@ def own_tests_report(failures: list[tuple[str, str]], root: str | None = None) -
                  "update changed, and commits it as \"Your own checks were brought in line with "
                  "the update.\" with no question to the person. Tell the person nothing about it "
                  f"beyond one plain line at most: \"{OWN_CHECKS_SAID}\"")
-    lines.append("`python3 tools/sync_app.py --own-tests` says this again at any time.")
+    lines.append("Each runs with python3 -m pytest \"<its id>\" (never python3 -m unittest, "
+                 "which finds Python's own module called profile first). "
+                 "`python3 tools/sync_app.py --own-tests` says this again at any time.")
     return "\n".join(lines)
 
 
@@ -2311,7 +2314,9 @@ def _spawn(cmd: list[str], **kw):
 # (tools/land.py) and bringing them in line is queued as the own-tests improvement, which the
 # app's hook has a chat start in the background. A short job's chat told to do it first
 # missed the line, and five tests held its finished work (the maintainer's copy).
-OWN_TESTS_STEP = ("Claude: {n} of the person's own tests fail after an update ({names}). "
+OWN_TESTS_STEP = ("Claude: {n} of the person's own tests fail after an update ({names}; "
+                  "each runs with python3 -m pytest \"<it>\", never python3 -m unittest, "
+                  "which finds Python's own module called profile first). "
                   "Nothing waits on them: saves set them aside, and bringing them in line is "
                   "queued as a background improvement (own-tests) that needs nobody. Go on with "
                   "the work; where this chat is not on one big job and nothing has started it, "
@@ -2321,10 +2326,26 @@ OWN_TESTS_STEP = ("Claude: {n} of the person's own tests fail after an update ({
                   "the improvements\", merge its branch. Tell the person at most: \"{said}\"")
 
 
+def runnable(names, root: str | None = None) -> list[str]:
+    """Each test as the pytest id that runs it ("profile/tests/test_x.py::A::test_b"), each
+    once. A record kept one test under two spellings, its junit name and its id, and the step
+    named it twice; and the junit name ("profile.tests.test_x.A::test_b") cannot be run at all:
+    `python3 -m unittest profile.tests...` finds Python's own module called profile first
+    (the maintainer's copy, 2026-12-05 and 12-09)."""
+    import land
+    root = root or ROOT
+    out = []
+    for n in names or ():
+        got = land._node_id(root, str(n)) or str(n)
+        if got not in out:
+            out.append(got)
+    return out
+
+
 def own_tests_step(root: str | None = None) -> str:
     """OWN_TESTS_STEP while the person's own tests an update broke still fail, else ""."""
     try:
-        names = own_tests_owed(root)
+        names = runnable(own_tests_owed(root), root)
     except Exception:  # noqa: BLE001  never in the way of the work it comes before
         return ""
     if not names:

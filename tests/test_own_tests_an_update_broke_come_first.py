@@ -72,6 +72,23 @@ def test_the_step_comes_first_until_the_tests_pass_and_then_never(tmp_path):
     assert sync_app.own_tests_step(root) == ""
 
 
+def test_each_test_is_named_once_by_the_id_that_runs_it(tmp_path, monkeypatch):
+    """The record kept one test under two spellings, and the step named both; the junit
+    spelling ("profile.tests.test_mine::test_limit") cannot be run, and a chat lost three
+    calls to `python3 -m unittest profile.tests...` finding Python's own module called profile
+    (the maintainer's copy, 2026-12-05 and 12-09)."""
+    root = _repo(tmp_path)
+    monkeypatch.setattr(sync_app, "own_tests_owed", lambda root=None, clean_too=False: [
+        "profile.tests.test_mine::test_limit", "profile/tests/test_mine.py::test_limit"])
+    step = sync_app.own_tests_step(root)
+    assert step.startswith("Claude: 1 of the person's own tests fail after an update "
+                           "(profile/tests/test_mine.py::test_limit; "), step
+    assert "python3 -m pytest" in step and "never python3 -m unittest" in step
+    report = sync_app.own_tests_report([("profile.tests.test_mine::test_limit", "assert 3 == 2")],
+                                       root)
+    assert "profile/tests/test_mine.py::test_limit" in report and "python3 -m pytest" in report
+
+
 def test_a_record_made_on_other_app_code_is_checked_again_by_the_upgrade(tmp_path, monkeypatch):
     """The record was keyed on the tests' own tree alone: made before an update ("all pass"),
     it stayed true after it, so the own-tests upgrade never saw the five. Since D2 (2026-11-10)

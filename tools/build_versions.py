@@ -522,8 +522,9 @@ METHODS: dict[str, dict] = {
             (66, "2026-12-03", False, "a round's day and time are said only as upcoming.py when prints them from outcome.md, converted to the person's zone with the invite's beside it, never from memory (issue 371)"),
             (67, "2026-12-03", False, "every interview chat works to the interview standard unasked (facts from the record, tailored to the round and its interviewers, every realistic question with three follow-ups, one parallel expert pass, on the page, gaps as FILL IN questions, cheap and fast); a coach for one booked round can be asked for on the page and is put away the day after the round; a round's Your part is filled from your profile (issue 371, issue 367); nothing made before needs making again"),
             (68, "2026-12-03", True, "a pack a chat rewrote by hand over a build is kept whole, never merged into; an in-person case study is prepared as a case, not a take-home; a career-moves answer is never paired with a question about what was left out; the pay in a live prep is the range the employer stated or your own band; a prep written by hand is read against its record; a time with no zone for a round in another city is asked; the record is read in date order and settled notes retire; every method on the resume gets a follow-up; a debrief after every round; one command from an edited prep to the page"),
+            (69, "2026-12-09", False, "a past or practice test, and a mock interview the person booked, are prep, helped with in full; an interviewer named with their role in brackets keeps the closing bracket"),
         ),
-        "fingerprint": "8c572f0b594ff191",
+        "fingerprint": "4d2f16731d6161a1",
     },
     "research": {
         "by": "upgrade", "priority": 3, "applies": "live_applications", "time": "~5 min each",
@@ -732,8 +733,9 @@ METHODS: dict[str, dict] = {
             (140, "2026-11-17", False, "every load and save of the contact book and the message log reads the state at that moment (state.contacts_csv, threads_csv, tracker_csv), never where it was when the code first loaded, so a page built for a second state in one process shows that state's holds and a save lands in its book (issue 340); nothing a run makes changes"),
             (141, "2026-11-17", False, "each networking module (state, surface, schema, compose, tone and the rest) is one module whether a tool imports it by its own name or from network, where a page build kept five of them twice with two sets of caches and settings (issue 339); nothing a run makes changes"),
             (142, "2026-12-03", False, "a thank-you (the page's Draft the thank-you) is held to two or three lines, and a message pulling out of a process to one short apology with no self-criticism or detail, unless the person's own length or rule says otherwise; withdrawing is confirm.py withdraw (issue 371)"),
+            (143, "2026-12-09", False, "a message the person approved is shown as an example only while it says nothing they have since banned; the length a message must keep to is said before drafting; a reply the person asked for is never held by an employer they turned down; short corrections of a draft are recorded as reactions"),
         ),
-        "fingerprint": "c71792137ab2dd06",
+        "fingerprint": "797822659b566d39",
     },
     "network-notes": {
         "by": "network", "priority": 2, "applies": "queued_notes", "time": "~10 min",
@@ -818,8 +820,9 @@ METHODS: dict[str, dict] = {
             (67, "2026-11-17", False, "who is waiting at an employer is counted once and its line said from that count (reading.full_line), and the message log is grouped once for it, where each check counted the whole book twice (issue 336); the same people are counted, so notes are written as before"),
             (68, "2026-11-17", False, "the contact book and the message log a note is checked against are read where the state is at each read, never where it was when the code first loaded (issue 340); notes are written as before"),
             (69, "2026-11-17", False, "each networking module is one module whether it is imported by its own name or from network (issue 339); notes are written as before"),
+            (70, "2026-12-09", False, "an approved note that says what the person has since banned is no recipe for new notes; discovery finds its sibling modules however it is imported"),
         ),
-        "fingerprint": "98cde23898c2a38e",
+        "fingerprint": "37731f08e9d2852d",
     },
     "screening": {
         "by": "round", "priority": 2,
@@ -1019,8 +1022,9 @@ METHODS: dict[str, dict] = {
             (104, "2026-12-09", False, "the brief's next run puts away the chat it moved out of, as a step of its own, never left to the daily tidy-up"),
             (105, "2026-12-09", False, "a brief still running is never reported as one that did not come (the day was read as its noon)"),
             (106, "2026-12-09", False, "a new brief chat's first message says the app's start and update check wait for the brief's own run"),
+            (107, "2026-12-09", False, "a brief east of UTC is judged on the person's own day; the move to a fresh chat keeps room below how deep chats go; the chats it left are archived only where no task, the page or computer access still uses them"),
         ),
-        "fingerprint": "b5478c245544a718",
+        "fingerprint": "8a130ef2db4e6319",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",

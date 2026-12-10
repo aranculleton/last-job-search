@@ -534,7 +534,8 @@ HELD_WORDS = {
 }
 
 
-def held(contact, msgs, status, replying=False, memo=None, today=None) -> dict | None:
+def held(contact, msgs, status, replying=False, memo=None, today=None,
+         asked=False) -> dict | None:
     """Why nothing may be offered to send to someone already in the contact book, or None:
     {"why": limit|employer|place|request|closed, "said": plain words}.
 
@@ -545,7 +546,10 @@ def held(contact, msgs, status, replying=False, memo=None, today=None) -> dict |
     somewhere outside where they look (a country their search says is not home); and a
     connection request nobody accepted, when there is nobody to message yet. `replying`:
     they wrote last, so a reply is what would go: a place outside the market does not stop
-    an answer to someone who wrote, the rest do.
+    an answer to someone who wrote, the rest do. `asked`: the person asked for this message
+    in their own words, so their bar on its employer, which only stops the app offering it,
+    does not hold it (a recruiter at an employer they had turned down asked for a call, and
+    the reply they asked for to put it off was refused, 2026-11-23).
 
     One answer for every screen and the brief: the page showed people its To do had hidden
     (2026-11-03: a third and a fourth message drafted against a limit of two, follow-ups at
@@ -561,7 +565,7 @@ def held(contact, msgs, status, replying=False, memo=None, today=None) -> dict |
     agency = agency_recruiter(c)
     if ("bar", company, agency) not in memo:
         memo[("bar", company, agency)] = turned_down(company, agency)
-    if memo[("bar", company, agency)]:
+    if memo[("bar", company, agency)] and not asked:
         return {"why": "employer", "said": HELD_WORDS["employer"].format(company=company)}
     if replying or status in state.schema.OWED_BY_US:
         return None

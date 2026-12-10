@@ -310,6 +310,22 @@ def test_the_daily_check_names_what_is_broken_and_the_way_back():
     assert lines and "signed out" in lines[0]
     gone = computer.check(dict(_db(), chats=_beat(age_s=9 * 86400)), T, envs=None)
     assert any("remote-control-settings" in ln for ln in gone)
+    # The person is told once a week while it lasts, never every morning: only Claude was
+    # told, and the person heard nothing for days (the maintainer's copy, 2026-12-08). A week
+    # from the day it was last said, never a fixed weekday (the review of 4.20.0).
+    said = [ln for ln in gone if ln == computer.GONE_SAY_LINE]
+    assert said == [computer.GONE_SAY_LINE]                       # never said yet: today
+    import pytest as _pt
+    mp = _pt.MonkeyPatch()
+    try:
+        mp.setattr(computer, "gone_said", lambda: (T - dt.timedelta(days=3)).isoformat())
+        again = computer.check(dict(_db(), chats=_beat(age_s=9 * 86400)), T, envs=None)
+        assert computer.GONE_SAY_LINE not in again                # said three days ago
+        mp.setattr(computer, "gone_said", lambda: (T - dt.timedelta(days=7)).isoformat())
+        again = computer.check(dict(_db(), chats=_beat(age_s=9 * 86400)), T, envs=None)
+        assert computer.GONE_SAY_LINE in again                    # a week on: said again
+    finally:
+        mp.undo()
     no_task = computer.check(dict(_db(), chats=_beat(task=False)), T, envs=BRIDGE)
     # No hourly task is asked for: it cost a Claude run an hour for what the cloud already
     # starts on the computer when work waits (the maintainer, 2026-11-09).
