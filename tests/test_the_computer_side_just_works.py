@@ -687,12 +687,16 @@ def test_the_apps_hook_keeps_each_reads_versions_so_no_step_is_asked():
     """The app's settings run its hook after a read of the page's database (PostToolUse on
     ArtifactData, the maintainer's own edit of 2026-11-09), so no read asks for `app.py
     versions`; a copy without it is asked, and the step is there for it."""
-    assert page_db.hook_keeps_versions() is True
+    assert page_db.hook_keeps_versions(cloud=True) is True
     # A job's own chat, started now, runs it: no step (E-6). A read into a folder the hook did
     # not mark still asks: a chat started before the hook was added runs without it, and
     # pinned every write to a stale number when told the hook did it (2026-11-10).
-    assert page_db.after_read("$D", fresh_chat=True) == ""
+    assert page_db.after_read("$D", fresh_chat=True, cloud=True) == ""
     assert "app.py versions" in page_db.after_read("$D")
+    # In the desktop app the page's database has other names, which the app's matcher does not
+    # name yet: there the step is asked for (the maintainer's computer chat, 2026-12-09).
+    assert page_db.hook_keeps_versions(cloud=False) is False
+    assert "app.py versions" in page_db.after_read("$D", fresh_chat=True, cloud=False)
 
 
 # ------------------------------------------------------------------ on the page

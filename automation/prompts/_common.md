@@ -44,16 +44,15 @@ The brief does all four of these in one command, given in its own file. Every ot
 
 ## Landing work
 
-With the message ready, the one call before the final reply starts `python3 tools/land.py
---message "<task> <YYYY-MM-DD>"` in the background (Bash, `run_in_background`; RUNBOOK.md
-step 4), so the message goes out before anything lands. It stages the person's files (the
-tip line's too), commits, merges master, and pushes only once `./tools/ci_local.sh --quick`
-is green. When it ends `land: saved to master`, it opened and merged the PR itself: make
-the one unsubscribe call it gives, if any. When it ends `land: ready`, make the calls it
-prints (open the PR, merge it). Write nothing after either: the message has gone. GitHub's checks show as skipped on this private
-repo by design; never wait for them or dispatch them. Never push to master directly. Not
-green or a conflict: its branch waits, pushed; open no PR and say nothing (step 3 brings it
-in). Merge refused: run `python3 tools/land.py` again, then merge the same PR.
+With the message ready, the one call before the final reply is `python3 tools/land.py
+--detach --message "<task> <YYYY-MM-DD>"` (RUNBOOK.md step 4): an ordinary call that saves
+this run's work to its own branch in seconds and returns, so the message goes out before
+anything lands. In a process of its own it stages the person's files (the tip line's too),
+merges master, lands only once `./tools/ci_local.sh --quick` is green, and opens and merges
+the PR itself; its end wakes nobody. Wait for nothing and make no call after it: the message
+has gone. Never `run_in_background` it, never push to master directly, and never wait for
+or dispatch GitHub's checks (skipped on this private repo by design). Not landed: its branch
+waits, pushed, and the next landing brings it in (step 3); say nothing about it.
 
 ## Delivering the message
 

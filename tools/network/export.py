@@ -823,11 +823,36 @@ def file_names() -> list:
              "needed": list(NEEDED.get(k, ()))} for k in FILES]
 
 
+# The clause the line below ended with before 2026-12-09: a count of requests still waiting,
+# kept with the line and shown on the page's LinkedIn card until the next download, beside the
+# To do card's own count of the same requests (`waiting_said`).
+_WAITING_SAID = re.compile(r",? and \d+ requests? sent over \d+ days ago still wait"
+                           r"(?: \([^()]*\))?(?=\.?\s*$)")
+
+
+def waiting_said(line: str) -> str:
+    """A line `since_last` kept, without the count of requests still waiting it carried before
+    2026-12-09: the page's LinkedIn card said 412 from the day of the download while To do and
+    the brief said 609 (the maintainer's copy, 2026-12-09). The one count is To do's
+    (open_actions.to_withdraw)."""
+    got = _WAITING_SAID.sub("", str(line or "")).rstrip()
+    return got if got.endswith(".") or not got else got + "."
+
+
+def to_withdraw_count(contacts, threads, today) -> int:
+    """How many requests nobody accepted are to withdraw: the one count To do's card, the brief
+    and the due list give (open_actions.to_withdraw), never the download's own list."""
+    import open_actions
+    return len(open_actions.to_withdraw(open_actions.due_items(contacts, threads, [], today)))
+
+
 def since_last(before, after, plan, contacts, threads, today, counts=None) -> list:
     """What changed since the last download, in a line or two: new connections, requests
-    accepted, replies, and requests still waiting past PENDING_DAYS. `before` is the
-    connections the app held before this one was saved (the rows, or None) with the
-    record's date; `after` this download's connections."""
+    accepted and replies. `before` is the connections the app held before this one was saved
+    (the rows, or None) with the record's date; `after` this download's connections. The
+    requests still waiting are not news, and the line is kept and shown until the next
+    download: they are To do's to count (`to_withdraw_count`), and `counts["waiting"]` holds
+    that count on the day."""
     st = _state()
     old_rows, since = before
 
@@ -856,19 +881,16 @@ def since_last(before, after, plan, contacts, threads, today, counts=None) -> li
         ids = list(dict.fromkeys(str(r.get("contact_id") or "") for r in rows))
         shown = ", ".join(str(names.get(i) or i) for i in ids[:5])
         return f" ({shown}{', ...' if len(ids) > 5 else ''})" if ids else ""
-    waiting = pending(contacts, threads, today)["items"]
     if counts is not None:
         counts.update(new_connections=len(new),
                       accepted=len({r.get("contact_id") for r in accepted}),
                       replied=len({r.get("contact_id") for r in replies}),
-                      waiting=len(waiting))
+                      waiting=to_withdraw_count(contacts, threads, today))
     when = (since.isoformat() if since else "the last one")
     return [f"Since your last download ({when}): {len(new)} new connection"
             f"{'s' if len(new) != 1 else ''}, {len({r.get('contact_id') for r in accepted})} "
-            f"accepted your request{who(accepted)}, {len({r.get('contact_id') for r in replies})} "
-            f"replied{who(replies)}, and {len(waiting)} request{'s' if len(waiting) != 1 else ''} "
-            f"sent over {PENDING_DAYS} days ago still wait"
-            + (" (export.py pending lists them)." if waiting else ".")]
+            f"accepted your request{who(accepted)}, and "
+            f"{len({r.get('contact_id') for r in replies})} replied{who(replies)}."]
 
 
 def take(srcs, contacts_path: str | None = None, threads_path: str | None = None) -> list:
@@ -923,6 +945,11 @@ def take(srcs, contacts_path: str | None = None, threads_path: str | None = None
     if dated:
         lines.append(f"Follow-up dates written on {len(dated)} contact"
                      f"{'s' if len(dated) != 1 else ''} ({st.schema.follow_up_rule()}).")
+    waiting = counts.get("waiting") or 0
+    if waiting:
+        # Said to the chat today, in To do's own count, and never kept with the line above.
+        lines.append(f"{waiting} connection request{'s' if waiting != 1 else ''} nobody "
+                     f"accepted in {PENDING_DAYS} days: withdraw them on LinkedIn (on To do).")
     return lines
 
 
@@ -1126,13 +1153,29 @@ def contact_index(contacts) -> dict:
     return {"by_handle": by_handle, "by_name": by_name}
 
 
-def match_contact(contacts, name, url, index=None) -> tuple:
-    """(contact row or None, how): "profile address", "name", "ambiguous" or "".
+# A row the person closed themselves: closed, made an application. Unlike a thread gone cold
+# or a note set aside, a message from them opens neither (state.REOPENED_BY_A_REPLY), so
+# joining one never makes anyone owed.
+KEPT_CLOSED = frozenset(_st.schema.TERMINAL - _st.REOPENED_BY_A_REPLY)
+# A row closed as a copy of another, in any words: the close says nothing about the person.
+_CLOSED_AS_COPY = re.compile(r"(?<!not a )(?<!not the )\b(?:duplicate|same (?:person|one) as)\b",
+                             re.I)
+
+
+def match_contact(contacts, name, url, index=None, employer: str = "") -> tuple:
+    """(contact row or None, how): "profile address", "name", "name and employer",
+    "name, closed", "ambiguous" or "".
 
     The profile address first, through the one normaliser (`state.profile_handle`). Then
-    the name, only when exactly one row carries it and that row's own address, if it
-    has one, is this person's: two rows with the name are two people as far as this can
-    tell, and a different address is a different person. A nickname or a near spelling
+    the name, folded the app's one way (`name_key`: credentials, honorifics and pronouns
+    gone), only when exactly one row carries it: two rows with the name are two people as
+    far as this can tell. A row with an address of its own that is not this one is still
+    them where the employer, known on both sides (`employer`, from Connections.csv), is the
+    same by the app's own folding (company_key); and where the person closed that row
+    (KEPT_CLOSED), unless the employers differ: a profile address can change, and an
+    import that took a closed person for someone new added them a second time, open, and
+    the brief put them first as a reply 34 days late (the maintainer's copy, 2026-12-09).
+    Otherwise a different address is a different person. A nickname or a near spelling
     never joins. `index` (contact_index) answers the same for a whole import at once."""
     st = _state()
     index = index or contact_index(contacts)
@@ -1142,10 +1185,19 @@ def match_contact(contacts, name, url, index=None) -> tuple:
     key = name_key(name)
     if not key:
         return None, ""
-    same = [c for c, has in index["by_name"].get(key, ()) if not (h and has)]
+    named = index["by_name"].get(key, ())
+    same = [c for c, has in named if not (h and has)]
     if len(same) == 1:
         return same[0], "name"
-    return None, ("ambiguous" if same else "")
+    if same or len(named) != 1:
+        return None, ("ambiguous" if same else "")
+    c = named[0][0]
+    theirs, ours = st.company_key(employer) if employer else "", st.row_company_key(c)
+    if theirs and ours:
+        return (c, "name and employer") if theirs == ours else (None, "")
+    if str(c.get("status") or "").strip() in KEPT_CLOSED:
+        return c, "name, closed"
+    return None, ""
 
 
 def match_more(contacts, threads, name, url, said=(), employer: str = "") -> tuple:
@@ -1532,10 +1584,10 @@ def plan_history(contacts, threads, src=None, mine=None) -> dict:
         by_cid.setdefault(str(row.get("contact_id") or "").strip(), []).append(row)
 
     def join(name, url, said=()):
-        c, how = match_contact(contacts, name, url, index)
+        firm, title = their_firm.get(st.profile_handle(url)) or their_firm.get(
+            name_key(name)) or ("", "")
+        c, how = match_contact(contacts, name, url, index, firm)
         if c is None and how != "ambiguous":
-            firm, title = their_firm.get(st.profile_handle(url)) or their_firm.get(
-                name_key(name)) or ("", "")
             c, how = match_more(contacts, log, name, url, said, firm)
             if c is not None and id(c) not in more_seen:
                 # Matched another way: what the record lacks is taken from the export, its
@@ -1815,7 +1867,8 @@ def plan_history(contacts, threads, src=None, mine=None) -> dict:
             when = day(r.get("Connected On"))
             if when is None:
                 continue
-            c, _how = match_contact(contacts, name, r.get("URL"), index)
+            c, _how = match_contact(contacts, name, r.get("URL"), index,
+                                    (r.get("Company") or "").strip())
             if c is None:
                 continue
             cid = str(c.get("contact_id") or "").strip()
@@ -1861,8 +1914,9 @@ def plan_history(contacts, threads, src=None, mine=None) -> dict:
                | {r.get("contact_id") for r, _t, _d in out["resay"]})
     for cid in touched:
         how = joined_ids.get(cid)
-        if how in out["joined"] or how in ("logged message", "first name"):
-            # The two ways match_more finds someone are counted only where used.
+        if how in out["joined"] or how in ("logged message", "first name", "name and employer",
+                                           "name, closed"):
+            # The ways only some imports find someone are counted only where used.
             out["joined"][how] = out["joined"].get(how, 0) + 1
     # One person, one line: their messages in two conversations (a message, then a reply in
     # a new one) were two lines and counted as two people (2026-11-03).
@@ -2092,7 +2146,11 @@ def _not_same(a, b) -> bool:
 
 def _could_be_one(a, b) -> bool:
     """Nothing on the two rows says two people: the same first name, the same surname where
-    both have one, the same employer and profile address where both have one."""
+    both have one, the same employer where both have one, and the same profile address where
+    both have one, unless both carry the whole name, which with a message logged under both
+    is one person whose address changed: a person closed as ruled out came back as a second,
+    open row at another address, the same messages under both (the maintainer's copy,
+    2026-12-09)."""
     st = _state()
     na, nb = st.person_name(a.get("name")).split(), st.person_name(b.get("name")).split()
     if not na or not nb or st._slug(na[0]) != st._slug(nb[0]):
@@ -2100,7 +2158,7 @@ def _could_be_one(a, b) -> bool:
     if len(na) > 1 and len(nb) > 1 and st._slug(na[-1]) != st._slug(nb[-1]):
         return False
     ha, hb = st.profile_handle(a.get("linkedin_url")), st.profile_handle(b.get("linkedin_url"))
-    if ha and hb and ha != hb:
+    if ha and hb and ha != hb and not (len(na) > 1 and len(nb) > 1):
         return False
 
     fa, fb = st.row_company_key(a), st.row_company_key(b)
@@ -2113,8 +2171,10 @@ def same_people(contacts, threads) -> list:
     """[(the row to keep, [the rows to close as the same person])] for each set of rows the
     message log makes certain are one person: one message (the same day, the same way, the
     same words) logged under exactly two of them, and nothing on the rows saying two people.
-    A name alone never joins anyone. The row kept is the one still open, then the one with
-    their latest reply, then the latest message, then the older row."""
+    A name alone never joins anyone. The row kept is one the person closed themselves
+    (KEPT_CLOSED, never a request withdrawn), so a closed person is never made owed again by
+    a second row; then the one still open, then the one with their latest reply, then the
+    latest message, then the older row."""
     st = _state()
     closed_as = st.duplicate_of(contacts)
     by = {str(c.get("contact_id") or "").strip(): c for c in contacts}
@@ -2145,6 +2205,7 @@ def same_people(contacts, threads) -> list:
     order = {id(c): i for i, c in enumerate(contacts)}
     last_in: dict = {}
     last_any: dict = {}
+    index = st.by_contact(threads)
     for r in threads:
         cid = str(r.get("contact_id") or "").strip()
         when = str(r.get("date") or "")[:10]
@@ -2161,7 +2222,15 @@ def same_people(contacts, threads) -> list:
 
         def rank(c):
             cid = str(c.get("contact_id") or "").strip()
-            return (str(c.get("status") or "").strip() not in st.schema.TERMINAL,
+            stored = str(c.get("status") or "").strip()
+            # Closed by the person: not by a request withdrawn (which the log says by itself),
+            # nor as a copy of another row in words of a chat's own ("duplicate record of ...,
+            # <id> holds the thread"), which is no word about the person (the maintainer's
+            # copy, 2026-12-09).
+            theirs = (stored in KEPT_CLOSED and st.derive_status(index.get(cid, ())) != "closed"
+                      and not _CLOSED_AS_COPY.search(" ".join(
+                          str(c.get(k) or "") for k in ("notes", "outcome", "next_action"))))
+            return (theirs, stored not in st.schema.TERMINAL,
                     last_in.get(cid, ""), last_any.get(cid, ""), -order[id(c)])
         rows.sort(key=rank, reverse=True)
         out.append((rows[0], rows[1:]))

@@ -100,10 +100,12 @@ def _download(tmp_path):
 def test_taking_a_download_says_what_changed_since_the_last_one(tmp_path, monkeypatch):
     st, c, t = _state(tmp_path, monkeypatch)
     lines = E.take([str(_download(tmp_path))], c, t)
+    # The requests still waiting are To do's to count, never kept with this line (the
+    # maintainer's copy, 2026-12-09: the page's LinkedIn card said 412 from the download's
+    # day while To do said 609; tests/test_one_count_of_requests_to_withdraw.py).
     assert lines[0] == (
         "Since your last download (2026-01-01): 2 new connections, 1 accepted your request "
-        "(Rosalind Achterberg), 1 replied (Tamsin Oyelaran), and 1 request sent over "
-        f"{E.PENDING_DAYS} days ago still wait (export.py pending lists them).")
+        "(Rosalind Achterberg), and 1 replied (Tamsin Oyelaran).")
     assert lines[1].startswith("Saved Connections.csv, messages.csv and Invitations.csv")
     kept = json.loads((st / "documents" / "network" / "linkedin_export.json").read_text())
     assert kept["taken_on"] == TODAY.isoformat()
@@ -111,7 +113,7 @@ def test_taking_a_download_says_what_changed_since_the_last_one(tmp_path, monkey
     # Taken again at once: nothing new since, and the record's day is the one counted from.
     again = E.take([str(st / "documents" / "linkedin")], c, t)
     assert again[0].startswith(f"Since your last download ({TODAY.isoformat()}): 0 new "
-                               "connections, 0 accepted your request, 0 replied")
+                               "connections, 0 accepted your request, and 0 replied")
 
 
 def test_the_brief_asks_for_a_new_one_once_the_last_is_a_fortnight_old(tmp_path, monkeypatch):
@@ -163,7 +165,7 @@ def test_old_history_in_a_download_is_not_news(tmp_path, monkeypatch):
                  "https://www.linkedin.com/in/example-rosalind,"
                  "https://www.linkedin.com/in/morgan-ellis-example\n")
     lines = E.take([str(d)], c, t)
-    assert ", 0 replied," in lines[0], lines[0]
+    assert ", and 0 replied." in lines[0], lines[0]
 
 
 def test_an_older_download_given_again_never_replaces_a_newer_one(tmp_path, monkeypatch):

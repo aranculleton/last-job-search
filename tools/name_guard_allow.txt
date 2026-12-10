@@ -830,3 +830,7 @@ Avery Quill
 Robin Reed
 Blorvak Tesh            # invented person, tests/test_app_watch.py
 Bo Zorblax Quux Wim     # invented, tests/test_the_leak_scan_catches_a_person.py
+Previously Polar        # a headline's past, invented employer, tests/test_a_contact_is_kept_at_the_employer_they_were_found_at.py
+Previously Vault        # a headline's past, invented employer, tests/test_a_contact_is_kept_at_the_employer_they_were_found_at.py
+Polar Analytics         # invented employer, tests/test_a_contact_is_kept_at_the_employer_they_were_found_at.py
+Christopher Haldane     # invented person, tests/test_networking_messages.py

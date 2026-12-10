@@ -121,6 +121,15 @@ def _build(today, now, **kw):
     return with_page_parts(model), got
 
 
+def _gone_chats(db: dict) -> set:
+    """The chats the page's records say are no more (computer.gone_chats), or none."""
+    try:
+        import computer
+        return computer.gone_chats(db or {})
+    except Exception:  # noqa: BLE001  a record that cannot be read names nobody
+        return set()
+
+
 def _practice_docs(db: dict) -> list | None:
     """The page's practice records from a read, or None where the read holds none (the model
     then takes what this copy kept from the page's last read)."""
@@ -218,6 +227,7 @@ def no_screen(dump: str, db: dict) -> str:
     exist, and all 43 were refused (the maintainer's live run, 2026-11-05: a dump of the old
     `view` collection, left at version 3, and meta)."""
     import glob
+    import page_reads
     if glob.glob(os.path.join(dump, "screen", "*.json")):
         return ""
     cur = (db.get("meta") or {}).get("current") or {}
@@ -226,8 +236,8 @@ def no_screen(dump: str, db: dict) -> str:
     return ("view: nothing was written: this folder holds no dump of the page's screen "
             "collection, where its view is kept (view is an old name), so every write would "
             "be refused. Read the page's screen, meta, addr and work collections into a fresh "
-            "folder (ArtifactData query, one for each, out_dir that folder, limit 1000) and "
-            "run this again with --dump that folder.")
+            "folder (ArtifactData query, one for each, out_dir that folder, limit 1000"
+            + page_reads.PAGED + ") and run this again with --dump that folder.")
 
 
 COMPUTER_READS = "network~read~"
@@ -325,7 +335,10 @@ def unread_why(cid: str, model: dict, now) -> str:
             return "written to already"
         if state.request_pending(msgs, row):
             return "a connection request to them is waiting"
-        if any(str(t.get("direction") or "") == "outbound" for t in msgs):
+        # The log's own words for a message sent ("out", and "outbound" and the rest of what
+        # state.direction reads as one): compared with "outbound" alone, a row set aside with
+        # messages on its log was never found written to (the maintainer's copy, 2026-12-09).
+        if any(state.direction(t) == "out" for t in msgs):
             return "written to already"
     except Exception:  # noqa: BLE001  no contact book here: kept
         return ""
@@ -591,6 +604,102 @@ def live_behind_lines(model) -> list:
     return out
 
 
+def drawn_sections() -> tuple:
+    """Every section `view` draws as a screen of its own (`view/<name>`), in the order it draws
+    them: the model's sections, then the counts and lists it carries beside them."""
+    import app_model
+    return tuple(dict.fromkeys(tuple(app_model.SECTIONS) + ("people_count", "coming_up",
+                                                            "lists", "listener", "schedule")))
+
+
+# A read by hand that stopped at its first page (`view`, below): read on, then draw.
+SCREENS_TO_THE_END = (
+    "view: the page's screens were not all read ({n} the page holds are not in the folder: "
+    "{some}), so a read that came back in pages stopped early. Before anything is drawn, read "
+    "them again to the end: ArtifactData query, collection screen, url {url}, limit 1000, "
+    "out_dir \"{dump}\" (the same folder; never list or open what they save; where a result "
+    "gives a next_cursor, read the collection again with it (query.cursor) into the same "
+    "folder until none comes), then run this same command again.")
+SCREENS_READ_ON = ".screens-read-on"     # in a read made by hand: the screens were asked again
+
+
+def _screens_read_on(dump: str, mark: bool = False) -> bool:
+    """Were this folder's screens asked to be read again to the end already (once a folder)?
+    `mark`: say they were."""
+    path = os.path.join(dump, SCREENS_READ_ON)
+    if mark:
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("asked\n")
+        except OSError:
+            pass
+    return os.path.isfile(path)
+
+
+def screens_left_out(views: dict, names) -> list[str]:
+    """The screens a read left out of its folder that the page holds, by what the read itself
+    says: a section the page has been drawn with (`names`, each drawn on the first update) that
+    the folder lacks, a part its section's head names, or a part of a whole list the `lists`
+    screen names. [] where the folder holds no screens at all (none were read): that is asked
+    for elsewhere."""
+    import page_db
+    # Only screens read under the store's own names: a page a 4.2 chat drew holds them under
+    # the old ones, which `view` makes anew (page_db.load, "old").
+    views = {k: v for k, v in (views or {}).items() if not (isinstance(v, dict) and v.get("old"))}
+    if not views:
+        return []
+    names = list(names)
+    # A section is missed only where the read holds most of them: a page drawn by an older
+    # version (one a 4.2 chat drew, moved since) holds only the few it drew, and the first
+    # update draws the rest.
+    out = [n for n in names if n not in views] \
+        if 2 * sum(1 for n in names if n in views) >= len(names) else []
+    for doc_id, doc in views.items():
+        n = ((doc or {}).get("data") or {}).get("in_parts") if isinstance(doc, dict) else None
+        if isinstance(n, int) and not isinstance(n, bool):
+            out += [page_db.part_id(doc_id, i) for i in range(1, n + 1)
+                    if page_db.part_id(doc_id, i) not in views]
+    lists = page_db.joined(views, "lists")
+    for got in (lists.values() if isinstance(lists, dict) else ()):
+        doc, parts = (got.get("doc"), got.get("parts")) if isinstance(got, dict) else (None, 0)
+        if doc and isinstance(parts, int) and not isinstance(parts, bool):
+            out += [f"{doc}~{i}" for i in range(1, parts + 1) if f"{doc}~{i}" not in views]
+    return sorted(set(out))
+
+
+def beats_kept(db: dict, chat: str = "") -> set:
+    """The chats whose heartbeats stay on the page however old (page_db.page_upkeep): this
+    chat, the live helper (meta/listen), the brief's own chat, the computer's starter and its
+    own chat while that is not stale."""
+    import app_listen
+    import computer
+    keep = {app_listen.this_chat(""), app_listen.this_chat(chat), chat, "brief",
+            str(app_listen.record(db)[0].get("chat") or ""),
+            str(computer.starter(db).get("chat") or "")}
+    own = (((db.get(computer.LISTENER_DOC[0]) or {}).get(computer.LISTENER_DOC[1]) or {})
+           .get("data") or {})
+    if not own.get("stale_at"):
+        keep.add(str(own.get("chat") or ""))
+    try:
+        import routines
+        brief = routines._brief(routines.load()) or {}
+        keep.add(str((brief.get("chat") or {}).get("session_id") or ""))
+    except Exception:  # noqa: BLE001  no brief recorded here
+        pass
+    return {c for c in keep if c}
+
+
+def no_longer_drawn(views: dict, written) -> list[str]:
+    """The section screens the store holds (`views`, as page_db.load gives them) that this
+    update neither wrote nor left as they are (`written`): parts, whole lists and links are
+    each taken off by their own rule."""
+    import app_lists
+    import page_db
+    keep = set(written)
+    return sorted(d for d in (views or {}) if d not in keep and not d.startswith(
+        (page_db.PART_PREFIX, "list~", app_lists.LINKS_PREFIX)))
+
+
 def cmd_view(a) -> int:
     """The model as one document a section (`view/<section>`, in parts when it is too big for
     one: page_db.split) plus `meta/current` (stored as `meta/now`), so an open page updates live with no republish.
@@ -736,7 +845,9 @@ def cmd_view(a) -> int:
                       held_work=app_model.held_by_work(db.get("work")) if db else None,
                       computer=computer_seen(db or {}, now), unsaved=unsaved,
                       # The person's practice marks (issue 367), when this read holds them.
-                      practice=_practice_docs(db))
+                      practice=_practice_docs(db),
+                      # Chats the page's records say are no more: no card links one.
+                      gone_chats=_gone_chats(db))
     w = page_db.Writes(a.out_dir)
     for doc_id, version in unsaved_gone:
         w.add("delete", "meta", doc_id, if_version=version)
@@ -798,8 +909,7 @@ def cmd_view(a) -> int:
     # A section too big for one document (a long search's jobs, a big contact book) goes as
     # parts the page joins again (page_db.split), never cut short.
     written = []
-    for name in dict.fromkeys(tuple(app_model.SECTIONS) + ("people_count", "coming_up", "lists",
-                                                           "listener", "schedule")):
+    for name in drawn_sections():
         if name not in stored:
             continue
         docs = page_db.split(name, {"rev": model["rev"], "made_at": model["made_at"],
@@ -827,6 +937,13 @@ def cmd_view(a) -> int:
     for doc_id in page_db.stale_parts(db.get("view") or {}, written):
         if db["view"][doc_id]["version"] is not None:      # read under 4.2's name: kept
             w.add("delete", "view", doc_id, if_version=db["view"][doc_id]["version"])
+    # A screen no section is drawn as any more (one an older version drew, or a section this
+    # build no longer makes) is taken off: the page reads every screen its store holds, so one
+    # left there was drawn as it last was, for good. Never one another chat drew from a newer
+    # copy, which may draw a section this one does not know yet.
+    for doc_id in no_longer_drawn(views, written):
+        if views[doc_id]["version"] is not None and not newer(views[doc_id]):
+            w.add("delete", "view", doc_id, if_version=views[doc_id]["version"])
     # Where each message goes (Open profile, Open in email): the address in an owner-only
     # document per contact, read by the page only for its owner and never embedded in it.
     ids = [m["contact"] for m in model.get("messages") or [] if m.get("contact")] + \
@@ -884,6 +1001,23 @@ def cmd_view(a) -> int:
                 url=app_setup.page_record().get("url") or "<the page>", dump=a.dump,
                 keep=page_reads.keep_step(a.dump))]}), end="")
         return 2
+    # A read made by hand (the brief's, brief.py): a result can come in pages under its limit,
+    # and a read that stopped at the first page left screens out of the folder. Each was then
+    # written with no version, which the page refuses, and the whole batch with it, so those
+    # screens stayed as they were for weeks (the maintainer's copy, 2026-12-09:
+    # screen/message_budget made 2026-11-17, screen/coming_up and list~interviews~1 made
+    # 2026-11-25). Read again to the end, once, before anything is drawn.
+    if not planned and a.dump and drawn and not _screens_read_on(a.dump):
+        missing = screens_left_out(views, [n for n in drawn_sections() if n in stored])
+        if missing:
+            _screens_read_on(a.dump, mark=True)
+            print(_dump({"rev": None, "batches": list(late_batches), "for_claude": list(
+                late_lines or []) + [SCREENS_TO_THE_END.format(
+                    n=len(missing), some=", ".join(missing[:3]) + (
+                        f", and {len(missing) - 3} more" if len(missing) > 3 else ""),
+                    url=app_setup.page_record().get("url") or "<the page>", dump=a.dump)]}),
+                  end="")
+            return 2
     batches = w.save("view") if w.entries else []
     # A redraft the drafts rerun handed out (tools/remake_drafts.py) goes on the work list by
     # itself, once: read against the page's own work list, and sent in a batch of its own,
@@ -934,6 +1068,28 @@ def cmd_view(a) -> int:
                                                      keep=False)
         except Exception:  # noqa: BLE001  no record of what was put away: nothing to take off
             pass
+        # A chat on the person's computer bringing the page up to date says the computer is on,
+        # in a batch of its own: the person's own chats there never wrote its heartbeat, and
+        # the page said it was not seen while one ran (tools/computer.py alive).
+        try:
+            import computer
+            batches = list(batches) + computer.alive(db, now, os.path.join(a.out_dir, "alive"),
+                                                     dump_dir="" if planned else a.dump)
+        except Exception:  # noqa: BLE001  never a reason the page is not brought up to date
+            pass
+    # Old finished work and the heartbeats of chats long gone leave the store, a little at a
+    # time, and the doorbell is put in line, in a batch of its own sent last, so a refusal holds
+    # back nothing: 307 of a page's 318 work records were finished and 45 of its 46 heartbeats
+    # were weeks old, every one read again by each whole read, and nothing but a listener's
+    # wake ever took any off (the maintainer's copy, 2026-12-09). What the page lists, and
+    # anything still going, stays.
+    old_work: list = []
+    if a.dump and db:
+        try:
+            old_work = page_db.page_upkeep(db, now, os.path.join(a.out_dir, "upkeep"),
+                                           keep_beats=beats_kept(db, a.chat))
+        except Exception:  # noqa: BLE001  nothing read to judge it by: nothing taken off
+            old_work = []
     # Work this update queued for itself (a remake, the files, a computer read) wakes nobody by
     # itself: the brief's run starts a fresh helper for it (app_listen.brief_wakes).
     lines = app_listen.view_renewal(db, a.chat, now, queued=bool(fixes))
@@ -964,7 +1120,7 @@ def cmd_view(a) -> int:
     if planned:
         # The folder, and the copy this checkout keeps, as they will be once the batches are
         # sent: the next wake pins to the versions they leave, with no screen read.
-        page_db.keep_landed(a.dump, batches, by="view")
+        page_db.keep_landed(a.dump, list(batches) + list(old_work), by="view")
         page_reads.absorb(a.dump)
     if late_lines:
         lines = list(late_lines) + list(lines or [])
@@ -988,7 +1144,7 @@ def cmd_view(a) -> int:
             lines.append(late)
     # The taps that came in while the work ran go first: the screens are drawn with them. A
     # republish asked of the chat that answers the page goes last: refused, it holds back nothing.
-    batches = list(late_batches) + list(batches) + list(ask)
+    batches = list(late_batches) + list(batches) + list(ask) + list(old_work)
     # Pinned to numbers no read confirmed: said first, with the step that takes the store's
     # own from the read's lines (app.py versions), never refused, so a chat whose read kept
     # them by an old hook, or none at all, still sends (the audit of 2026-11-10, PE-2).
@@ -1752,12 +1908,13 @@ def cmd_job(a) -> int:
     return 0
 
 
-def _versions_said(dump: str, fresh_chat: bool = False) -> str:
+def _versions_said(dump: str, fresh_chat: bool = False, cloud: bool | None = None) -> str:
     """The step after a read that keeps each record's own version (page_db.versions_step),
     or "" where the app's hook keeps them: a chat that starts now (`fresh_chat`, a job's own)
-    runs the hooks its copy's settings register (page_db.after_read)."""
+    runs the hooks its copy's settings register, for the name its page tool has where it
+    runs (`cloud`; page_db.after_read)."""
     import page_db
-    return page_db.after_read(dump, fresh_chat=fresh_chat)
+    return page_db.after_read(dump, fresh_chat=fresh_chat, cloud=cloud)
 
 
 def job_steps(chosen: dict, claimer: str, url: str, session: bool = True,
@@ -1788,7 +1945,8 @@ def job_steps(chosen: dict, claimer: str, url: str, session: bool = True,
     reads = "work, holds and meta" if computer_only else "work and holds"
     # A job's own chat starts now, with the hooks its copy registers; a chat on the computer
     # doing it may be older than them, and keeps the versions by hand (E-6).
-    keep = _versions_said("$D", fresh_chat=session and own_chat and not computer_only)
+    keep = _versions_said("$D", fresh_chat=session and own_chat and not computer_only,
+                          cloud=chat_kind != "computer")
     import page_reads
     # Named after the job, so each job of a chat has its own: one name for every job (`j1`)
     # brought back a job chat's second job reading into the first one's folder (the review of
@@ -1981,15 +2139,20 @@ REFUSED_ONCE = ("A refused batch: python3 tools/app.py version \"$D\" <the recor
 
 
 # How a job's chat saves and waits for the save before its next step: land.py in the
-# foreground, which ends when the landing has. A chat told only to "wait until the landing has
-# ended" waited with `until ! pgrep -f tools/land.py`, which matched its own command line and
-# never ended (2026-11-10). A job's chat, or a page helper's background agent, may never see
-# CLAUDE.md's "Landing is silent", and a cloud chat's own instructions say to subscribe to a
-# pull request it opens: the chat that answers the page was subscribed on every landing
-# (2026-11-11). The rule goes with the step, as land.py prints it beside the call.
+# foreground, which ends when the landing has. It is the one exception to CLAUDE.md's
+# `--detach`, stated once in RUNBOOK.md step 4: straight after it, a job's chat says whether
+# its work landed ("on master" or "not landed") or puts itself away, and a chat put away ends
+# a landing still running in its container. Not because it cannot see CLAUDE.md: the
+# project's CLAUDE.md loads in every chat (the maintainer's computer chat, 2026-12-09). A chat
+# told only to "wait until the landing has ended" waited with `until ! pgrep -f
+# tools/land.py`, which matched its own command line and never ended (2026-11-10). A cloud
+# chat's own instructions say to subscribe to a pull request it opens: the chat that answers
+# the page was subscribed on every landing (2026-11-11), so the rule goes with the step, as
+# land.py prints it beside the call.
 import land as _land  # noqa: E402
 
-LAND_AND_WAIT = ("Save and land your work on master (CLAUDE.md, \"Saving\"): run python3 "
+LAND_AND_WAIT = ("Save and land your work on master, the one exception to CLAUDE.md's --detach "
+                 "(RUNBOOK.md step 4: what you do next needs the landing over): run python3 "
                  "tools/land.py in the foreground (never --detach, never in the background), so the "
                  "command itself ends when the landing has, then make the calls it prints. Never "
                  "wait on it with a pgrep loop: it matches its own command line and never ends. "
@@ -4632,7 +4795,8 @@ def cmd_version(a) -> int:
         url = app_setup.page_record().get("url") or "<the page>"
         first = (f" First read {', '.join(again)} again into this folder (ArtifactData query, "
                  f"url {url}, one for each, limit 1000, out_dir \"{a.dump}\"; never list or open "
-                 f"what they save), {page_reads.keep_step(a.dump)}so every record it saves "
+                 f"what they save{page_reads.PAGED}), {page_reads.keep_step(a.dump)}so every "
+                 "record it saves "
                  "again is pinned to the page's own number. Then")
     where = (f"at version {a.version} in this folder" if a.version is not None
              else "on the page already, so it is read again first")

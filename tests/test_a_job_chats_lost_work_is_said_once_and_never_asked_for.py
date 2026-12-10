@@ -1,12 +1,15 @@
-"""A finished job chat whose work never reached GitHub is asked to save it, once, then said.
+"""A finished job chat whose work never reached GitHub is said once on its card, never asked.
 
 The maintainer's copy, 2026-11-06: the "Finding jobs" chat timed out while saving, its work
 on no branch at all. It reported "not landed", the chat that answers the page kept it ("its
-work is not on GitHub yet") and said nothing, and the chat sat in the person's list. Now the
-chat that answers the page notices "finished, not landed, nothing pushed": it first asks that
-chat, once, to save its work to GitHub (land.py --keep, no check); if it still is not there,
-the work's own card on the page says plainly that it was lost, with Try again, and the chat is
-put away. Said once. Every id, title and page here is invented.
+work is not on GitHub yet") and said nothing, and the chat sat in the person's list. The
+chat that answers the page then asked that chat, by a message, to save its work; but a
+message between chats asks the person's approval every time and was refused (2026-11-10), so
+the helper met the refused prompt or stalled on it, and the work was said lost all the same
+(the maintainer's computer chat, 2026-12-09). Now no chat is messaged: once its job has ended
+half an hour ago (its own save may still be on its way before then), the work's own card on
+the page says plainly that it was lost, with Try again, and the chat is put away. Said once.
+Work that reached GitHub waits for the next landing. Every id, title and page here is invented.
 """
 from __future__ import annotations
 
@@ -77,22 +80,13 @@ def _batch(out):
         return json.load(fh)
 
 
-def test_its_report_asks_it_to_save_once_then_its_card_says_it_was_lost(copy, tmp_path,
-                                                                       monkeypatch):
+def test_its_report_says_on_its_card_that_the_work_was_lost_and_messages_no_chat(
+        copy, tmp_path, monkeypatch):
     _never_on_github(monkeypatch)
     dump = _dump(tmp_path)
     out = _close(tmp_path, dump, "2026-11-06T08:05:00Z")
-    # First: that chat is asked, once, to save its work; nothing archived, nothing said.
-    assert "send_message" in out and JOB in out and "python3 tools/land.py --keep" in out, out
-    # Nothing comes back by message: a message between chats asks the person's approval each
-    # time, and the reply this asked for made two (the second audit of 2026-11-10, C3). The
-    # next tidy-up looks again; a report that does come is judged as below.
-    assert "[app] Finished" not in out and "never message another chat" in out, out
-    assert "archive_session" not in out
-    # Judged again on a later report from that chat (it sends no answer to the ask since C3; a
-    # report it makes all the same is still read), the work still not on GitHub: the card says
-    # it was lost.
-    out = _close(tmp_path, dump, "2026-11-06T08:09:00Z")
+    # It reported after its own landing ended, so nothing more is coming: no chat is asked.
+    assert "send_message" not in out and "land.py --keep" not in out, out
     batch = _batch(out)
     assert [(e["collection"], e["doc_id"]) for e in batch] == [("work", "search~1")]
     with open(batch[0]["file_path"], encoding="utf-8") as fh:
@@ -100,16 +94,15 @@ def test_its_report_asks_it_to_save_once_then_its_card_says_it_was_lost(copy, tm
     assert body["status"] == "failed" and body["error"] == page_db.LOST_SAID
     assert batch[0]["if_version"] == 5
     assert f'archive_session {{"session_id": "{JOB}"}}' in out
-    # Said once: a third report changes nothing on the page.
+    # Said once: a second report changes nothing on the page.
     out = _close(tmp_path, dump, "2026-11-06T08:20:00Z")
     assert "send_message" not in out and page_db.LOST_SAID not in out
     assert not re.findall(r"lost\S*\.json", out)
 
 
-def test_work_that_reached_github_after_the_ask_is_kept_waiting(copy, tmp_path, monkeypatch):
+def test_work_that_reached_github_is_kept_for_the_next_landing(copy, tmp_path, monkeypatch):
     _never_on_github(monkeypatch)
     dump = _dump(tmp_path)
-    _close(tmp_path, dump, "2026-11-06T08:05:00Z")
     monkeypatch.setattr(tidy, "unmerged", lambda *_: {BRANCH})
     monkeypatch.setattr(tidy, "on_github", lambda: {"master", BRANCH})
     out = _close(tmp_path, dump, "2026-11-06T08:09:00Z")
@@ -117,7 +110,7 @@ def test_work_that_reached_github_after_the_ask_is_kept_waiting(copy, tmp_path, 
     assert "send_message" not in out and "archive_session" not in out
 
 
-def test_the_daily_tidy_up_asks_and_then_says_it_for_a_chat_that_never_reported():
+def test_the_daily_tidy_up_waits_then_says_it_for_a_chat_that_never_reported():
     chats = [_chat(LIVE, "Job search page"),
              _chat(JOB, TITLE, updated="2026-11-06T08:00:00Z")]
     det = {JOB: _detail(JOB, TITLE, branch=BRANCH)}
@@ -125,31 +118,35 @@ def test_the_daily_tidy_up_asks_and_then_says_it_for_a_chat_that_never_reported(
     items = {JOB: {"all": ["search~1"], "done": ["search~1"]}}
     today = dt.date(2026, 11, 6)
 
-    def plan(now, saves):
+    def plan(now, saves, chats=chats):
         return tidy.plan(chats, [], det, {}, LISTENER, LIVE, REPO, today, set(), set(), set(),
                          jobs, now=now, on_github={"master"}, saves=saves, job_items=items)
 
-    at = dt.datetime(2026, 11, 6, 9, 0, tzinfo=dt.timezone.utc)
-    got = plan(at, {})
-    assert got["save"] == [{"id": JOB, "title": TITLE, "work": "search~1"}]
-    assert not got["archive"] and not got["lost"]
-    asked = {JOB: {"work": "search~1", "asked": "2026-11-06T09:00:00Z"}}
-    got = plan(at + dt.timedelta(minutes=10), asked)            # not long ago: it waits
-    assert not got["save"] and not got["lost"] and not got["archive"]
-    got = plan(at + dt.timedelta(minutes=40), asked)
+    ended = dt.datetime(2026, 11, 6, 8, 0, tzinfo=dt.timezone.utc)
+    got = plan(ended + dt.timedelta(minutes=10), {})     # its own save may still be coming
+    assert "save" not in got and not got["lost"] and not got["archive"]
+    assert any(k["id"] == JOB and "on its way" in k["why"] for k in got["keep"])
+    # Used since its job ended: the half hour runs from then.
+    later = [chats[0], _chat(JOB, TITLE, updated="2026-11-06T08:20:00Z")]
+    assert not plan(ended + dt.timedelta(minutes=40), {}, later)["lost"]
+    got = plan(ended + dt.timedelta(minutes=40), {})
     assert got["lost"] == [{"id": JOB, "title": TITLE, "work": ["search~1"]}]
     assert [c["id"] for c in got["archive"]] == [JOB]
-    said = dict(asked, **{JOB: dict(asked[JOB], lost="2026-11-06T09:40:00Z")})
-    got = plan(at + dt.timedelta(hours=2), said)                 # once only
+    said = {JOB: {"lost": "2026-11-06T08:40:00Z"}}
+    got = plan(ended + dt.timedelta(hours=2), said)       # once only
     assert not got["lost"] and [c["id"] for c in got["archive"]] == [JOB]
+    # A record an older version left, asked and never said: said now, never asked again.
+    asked = {JOB: {"work": "search~1", "asked": "2026-11-06T08:05:00Z"}}
+    assert plan(ended + dt.timedelta(minutes=40), asked)["lost"]
     # Without the page's records the tidy-up judges as before.
     got = tidy.plan(chats, [], det, {}, LISTENER, LIVE, REPO, today, set(), set(), set(), jobs,
-                    now=at, on_github={"master"})
-    assert not got["save"] and not got["archive"]
+                    now=ended + dt.timedelta(hours=1), on_github={"master"})
+    assert not got["archive"]
     assert any(k["id"] == JOB and "not on GitHub" in k["why"] for k in got["keep"])
 
 
-def test_the_daily_tidy_up_command_asks_then_sends_the_card_once(copy, tmp_path, monkeypatch):
+def test_the_daily_tidy_up_command_messages_no_chat_and_sends_the_card_once(
+        copy, tmp_path, monkeypatch):
     import routines
     _never_on_github(monkeypatch)
     monkeypatch.setattr(tidy, "_campaign_chats", lambda: set())
@@ -162,14 +159,24 @@ def test_the_daily_tidy_up_command_asks_then_sends_the_card_once(copy, tmp_path,
                       "--sessions", _json(tmp_path, "s.json", {"data": chats}),
                       "--details", _json(tmp_path, "d.json", _detail(JOB, TITLE, branch=BRANCH))])
 
+    out = plan("2026-11-06T08:10:00Z")
+    assert "send_message" not in out and f"save {JOB}" not in out, out
+    assert f"lost {JOB}:" not in out and f"archive {JOB}" not in out, out
     out = plan("2026-11-06T09:00:00Z")
-    assert f"save {JOB}:" in out and "python3 tools/land.py --keep" in out, out
-    assert f"archive {JOB}" not in out
-    out = plan("2026-11-06T09:45:00Z")
     assert f"lost {JOB}:" in out and f"archive {JOB}" in out, out
+    assert "send_message" not in out
     assert _batch(out)[0]["doc_id"] == "search~1"
     out = plan("2026-11-06T11:00:00Z")
-    assert f"lost {JOB}:" not in out and f"save {JOB}:" not in out and f"archive {JOB}" in out
+    assert f"lost {JOB}:" not in out and f"archive {JOB}" in out
+
+
+def test_no_tidy_step_and_no_job_step_messages_another_chat():
+    with open(os.path.join(ROOT, "tools", "tidy.py"), encoding="utf-8") as fh:
+        code = fh.read()
+    assert "send_message {" not in code and "send_message\"" not in code
+    with open(os.path.join(ROOT, ".claude", "skills", "app", "jobs.md"), encoding="utf-8") as fh:
+        jobs = " ".join(fh.read().split())
+    assert "make its send_message" not in jobs and "**No chat messages another**" in jobs
 
 
 def test_what_the_card_says_is_plain():

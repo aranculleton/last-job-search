@@ -1107,8 +1107,8 @@ def connection_note(name, hook, who_line, work_auth=None, seniority="peer",
             "work, or pass their= with the employer, product or event the note "
             "refers to." % (tone.first_name(name) or "them"))
     limit = schema.LIMITS["connection_note_chars"]
-    if len(note) > limit:
-        raise TooLong("connection note", len(note), limit)
+    if sent_chars(note) > limit:
+        raise TooLong("connection note", sent_chars(note), limit)
     return _voice("connection note", note)
 
 
@@ -1611,6 +1611,13 @@ BRIEF_CHARS = _as(getattr(_NET, "SENIOR_NOTE_CHARS", 0) or 220, 220)
 CONNECTED_CHARS = 600
 
 
+def sent_chars(text) -> int:
+    """The characters `text` runs to on LinkedIn's own counter, which counts UTF-16 units: an
+    emoji, or any character past the basic plane, is two. Counted as one, a 300-character note
+    with one emoji in it was 301 there (the maintainer's computer chat, 2026-12-09)."""
+    return len(str(text or "").encode("utf-16-le")) // 2
+
+
 def length_findings(text, kind: str = "connection", shape: str = "") -> list:
     """The length check validate() runs, alone: every character of the text as it goes is
     counted against the kind's limit (a connection note's is the plan's, or the shape's),
@@ -1624,7 +1631,7 @@ def length_findings(text, kind: str = "connection", shape: str = "") -> list:
     limits = dict(KIND_LIMITS[k])
     if k == "connection" and shape:
         limits["chars"] = note_chars(shape)
-    chars, words = len(sent_text), len(tone._visible(sent_text).split())
+    chars, words = sent_chars(sent_text), len(tone._visible(sent_text).split())
     out = []
     if "chars" in limits and chars > limits["chars"]:
         out.append(tone.Violation("too_long", f"{chars} characters, limit {limits['chars']}"))
@@ -1681,18 +1688,31 @@ _DEFAULT = object()      # "the caller did not say": the phrase bank chooses
 # the line about the sender: chosen only when asked for, because most of a batch opening on
 # that one line is a template of its own (reading.alike).
 FIRST_NOTE_ORDERS = ("them_first", "me_second", "question_then_me", "me_first")
+# Where the line about the sender goes when a note is not told: the person's own recipe
+# (profile/networking.py NOTE_ORDER). "them_first", or unset, leads with a reason for writing
+# and varies the order across a batch, as before the setting; "me_first" opens every note it
+# fits on who they are. Every composed note led with the common ground, the reverse of the
+# maintainer's own recipe, with nothing that could say otherwise (the maintainer's computer
+# chat, 2026-12-09).
+NOTE_ORDERS = ("them_first", "me_first")
+NOTE_ORDER = str(getattr(_NET, "NOTE_ORDER", "") or "them_first").strip().lower()
+if NOTE_ORDER not in NOTE_ORDERS:
+    NOTE_ORDER = "them_first"
 
 
 def first_note_order(key="", order=None, warm=False, about_me=True, reasons=1,
                      question=False) -> str:
-    """The order for this note: `order` where given, else one chosen by `key` (the contact
+    """The order for this note: `order` where given, else the person's NOTE_ORDER where it is
+    "me_first" and the note has a line about the sender, else one chosen by `key` (the contact
     id) among the orders this note's parts allow, so a batch varies and a redraft does not.
     "me_second" needs two reasons for writing, "question_then_me" a question, and every
     order but "them_first" a line about the sender; a warm introduction leads with the
-    person who made it."""
+    person who made it, whatever NOTE_ORDER says."""
     usable = ["them_first"]
     if about_me:
         usable += (["me_second"] if reasons >= 2 else []) + (["question_then_me"] if question else [])
+    if order is None and NOTE_ORDER == "me_first" and about_me and not warm:
+        return "me_first"
     if order is not None:
         if order not in FIRST_NOTE_ORDERS:
             raise ValueError(f"order is one of {', '.join(FIRST_NOTE_ORDERS)}, not {order!r}")
@@ -1740,7 +1760,8 @@ def first_note(name, common_ground="", question=None, about_me=ABOUT_ME, ask=_DE
     SAY_THE_ROLE, and the ask from the phrase bank for that reader unless `ask=` is
     given (`ask=None` when the question carries it). `variant_key` (the contact id)
     picks the variant, so a batch varies, and the order too (`first_note_order()`;
-    `order=` to choose, one of FIRST_NOTE_ORDERS). A warm introduction always leads with
+    `order=` to choose, one of FIRST_NOTE_ORDERS), unless the person's NOTE_ORDER is
+    "me_first": then the line about them comes first. A warm introduction always leads with
     the referrer or the mutual connection.
 
     `reading` is what was read about them. A common ground given alone must rest on it
@@ -1849,12 +1870,12 @@ def first_note(name, common_ground="", question=None, about_me=ABOUT_ME, ask=_DE
     if not tone.reaches_them(note, tuple(their or ()) + ((mutual,) if mutual else ())):
         raise NoteIsAllAboutTheSender(_reaches_fix(name, their))
     limit = note_chars(shape)
-    if len(note) > limit:
+    if sent_chars(note) > limit:
         if hedged and (common_ground, parallel) != (asked["common_ground"], asked["parallel"]):
             # The hedge is what tipped it over: the note goes as written rather than not at
             # all, and advise() still warns on the inference.
             return first_note(**dict(asked, hedged=False))
-        raise TooLong("first note", len(note), limit)
+        raise TooLong("first note", sent_chars(note), limit)
     read = None
     if told:
         import reading as _reading
@@ -2033,7 +2054,62 @@ def thread_findings(text, thread, today=None) -> list:
                 "repeats_your_last_message",
                 f"\"{s.strip()[:120]}\" tells them again what your message of {when} already "
                 "said: leave it out, and follow up on that message instead"))
-    return out
+    return out + old_times_findings(t, thread, today)
+
+
+# A follow-up that points back at times the person proposed: "If Friday didn't suit, any day
+# this week or next" was offered as ready 26 days after the Friday was proposed, and "If those
+# times didn't suit" with no times in it (the maintainer's copy, 2026-12-09). Read cold, weeks
+# on, neither says which day or which times.
+_DAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+_POINTS_AT_TIMES = re.compile(
+    r"\bif\s+(?:(?P<day>" + _DAY + r"(?:['’]s)?|(?:that|this)\s+(?:time|slot|day|date))"
+    r"|(?P<those>(?:those|these|the|my|your|either\s+of\s+(?:those|these|the|my))\s+"
+    r"(?:suggested\s+|proposed\s+)?(?:times?|slots?|days?|dates?|options?)))\b"
+    r"[^.!?\n]{0,25}?\b(?:didn['’]?t|did\s+not|doesn['’]?t|does\s+not|don['’]?t|do\s+not|"
+    r"won['’]?t|wouldn['’]?t|isn['’]?t|aren['’]?t|wasn['’]?t|weren['’]?t|can['’]?t|couldn['’]?t)"
+    r"\s+(?:\w+\s+)?(?:suit|work|fit)"
+    r"|\bif\s+none\s+of\s+(?P<none>(?:those|these|the|my)\s+(?:times|slots|days|dates|options))\b",
+    re.I)
+# A time a message carries of its own: a day, a clock time, a date.
+_TIME_SAID = re.compile(
+    r"\b" + _DAY + r"s?\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b"
+    r"|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b"
+    r"|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?\b"
+    r"|\b\d{4}-\d{2}-\d{2}\b", re.I)
+# Past this, a proposal is weeks old: "If Friday didn't suit" no longer says which Friday.
+PROPOSAL_STALE_DAYS = 14
+
+
+def old_times_findings(text, thread, today=None) -> list:
+    """A follow-up that points at times the person proposed, where the proposal is more
+    than PROPOSAL_STALE_DAYS old, or the times it points at ("those times") are not in it,
+    as tone.Violation (`points_at_old_times`). [] when they spoke last or it points at none."""
+    import state
+    t = tone._visible(str(text or ""))
+    m = _POINTS_AT_TIMES.search(t)
+    if not m or unanswered_ours(thread) is None:
+        return []
+    today = state.as_date(today) if today else person.today()
+    ours = [r for r in _thread_rows(thread) if state.direction(r) == "out"
+            and str(r.get("full_text") or r.get("summary") or "").strip()]
+    # The proposal: the person's newest message that named a time; else their newest.
+    named = [r for r in ours if _TIME_SAID.search(str(r.get("full_text") or r.get("summary")))]
+    proposal = (named or ours or [None])[-1]
+    on = state.as_date((proposal or {}).get("date"))
+    said = " ".join(m.group(0).split())
+    rest = t[:m.start()] + " " + t[m.end():]
+    if (m.group("those") or m.group("none")) and not _TIME_SAID.search(rest):
+        return [tone.Violation(
+            "points_at_old_times",
+            f"\"{said}\" points at times this message does not name: say the times again, "
+            "or offer new ones")]
+    if on is not None and (today - on).days > PROPOSAL_STALE_DAYS:
+        return [tone.Violation(
+            "points_at_old_times",
+            f"\"{said}\" points at times proposed on {_said_on(proposal)}, "
+            f"{(today - on).days} days ago: offer new times instead")]
+    return []
 
 
 # What a draft says they said, offered or wrote, read against what they did. A nudge said
@@ -2238,8 +2314,8 @@ def nudge(name, reason, close=None, opener=None, their=(), thread=None) -> str:
         parts.append(_sentence(close))
     text = " ".join(p for p in parts if p)
     limit = schema.LIMITS["nudge_chars"]
-    if len(text) > limit:
-        raise TooLong("nudge", len(text), limit)
+    if sent_chars(text) > limit:
+        raise TooLong("nudge", sent_chars(text), limit)
     _thread_gate(text, thread, "nudge")
     return _gate("nudge", text, "nudge", name=name)
 
@@ -2509,11 +2585,11 @@ def inmail(name, subject=None, common_ground="", question=None, evidence="",
     if not tone.reaches_them(body, their):
         raise NoteIsAllAboutTheSender(_reaches_fix(name, their))
     high = schema.LIMITS["inmail_words"][1]
-    if len(body) > INMAIL_CHAR_LIMIT or (high and len(body.split()) > high):
+    if sent_chars(body) > INMAIL_CHAR_LIMIT or (high and len(body.split()) > high):
         if hedged and (common_ground, parallel) != (asked["common_ground"], asked["parallel"]):
             return inmail(**dict(asked, hedged=False))     # as for a first note
-    if len(body) > INMAIL_CHAR_LIMIT:
-        raise TooLong("InMail", len(body), INMAIL_CHAR_LIMIT)
+    if sent_chars(body) > INMAIL_CHAR_LIMIT:
+        raise TooLong("InMail", sent_chars(body), INMAIL_CHAR_LIMIT)
     if high and len(body.split()) > high:
         raise TooLong("InMail", len(body.split()), high, unit="words")
     return InMail(subj, _first_note_voice(body), rtype, recruiter)
@@ -2611,8 +2687,8 @@ def warm_intro(referrer_name, name, body, close=None, work_auth=None,
             f"to the opening sentence and recompose.")
     if channel == "connection":
         limit = schema.LIMITS["connection_note_chars"]
-        if len(text) > limit:
-            raise TooLong("warm intro sent as a connection request", len(text), limit)
+        if sent_chars(text) > limit:
+            raise TooLong("warm intro sent as a connection request", sent_chars(text), limit)
     else:
         high = INTRO_WORDS[1]
         if high and len(text.split()) > high:

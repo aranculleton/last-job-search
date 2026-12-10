@@ -43,3 +43,16 @@ def test_a_word_that_names_no_area_is_refused_by_both_with_the_areas_there_are(t
                  ("brief", "astrology")):
         code, out = run(profile, *args)
         assert code != 0 and "one of voice, messages" in out, (args, out)
+
+
+def test_a_cover_letter_is_a_document_as_a_letter_is(tmp_path):
+    """`brief cover` and `brief "cover letter"` were refused while letter, resume and cv were
+    taken (the maintainer's copy, 2026-12-09)."""
+    profile = app_state.profile_copy(str(tmp_path / "profile"))
+    code, out = run(profile, "record", "--area", "cover letter",
+                    "--said", "no 'I am writing to apply' openers",
+                    "--rule", "A letter never opens with I am writing to apply.")
+    assert code == 0, out
+    for word in ("cover", "cover letter", "cover-letter", "Cover Letters", "letter"):
+        code, out = run(profile, "brief", word)
+        assert code == 0 and "A letter never opens with I am writing to apply." in out, (word, out)

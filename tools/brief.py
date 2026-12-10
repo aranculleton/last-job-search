@@ -1065,7 +1065,7 @@ def _gather(today: dt.date, write: bool) -> dict:
 
     live = [i for i in got if not i.get("held") and not i.get("quiet") and not i.get("old")
             and i.get("kind") != "request_pending"]
-    asks = [i for i in got if i.get("kind") == "request_pending" and not i.get("held")]
+    asks = open_actions.to_withdraw(got)
     old = [i for i in got if i.get("old")]
     held = [i for i in got if i.get("held") and not i.get("quiet")]
     replies = [i for i in live if i.get("half") == "contact" and i.get("kind") in ("reply", "resume")]
@@ -1112,8 +1112,17 @@ def _gather(today: dt.date, write: bool) -> dict:
     export_line, profile_line = _export_due(today, threads), _own_profile_due(today, contacts, threads)
     page = page_url()
     new = bool(set_up_on) and (today - set_up_on).days < QUIET_DAYS
+    # Each round booked from today on, and how ready the person is for it (issue 367), from
+    # their practice on the page as this copy last read it: read before Next three, which a
+    # round this week not ready yet leads (the maintainer's copy, 2026-12-09).
+    try:
+        import interview_round
+        rounds = interview_round.brief_rounds(tracker, today)
+    except Exception:  # noqa: BLE001  never a brief lost to a round that cannot be read
+        rounds = []
     three = _next_three(got, counts, replies, unconfirmed(tracker, today), preps, export_line,
-                        profile_line, sent_lately, warm, today, page=bool(page), new=new)
+                        profile_line, sent_lately, warm, today, page=bool(page), new=new,
+                        rounds=rounds)
     where = _where_once(write)
     if where:
         lines.append(where)
@@ -1125,12 +1134,8 @@ def _gather(today: dt.date, write: bool) -> dict:
     wide = wider(today, live_names, watch, qs)
     searches = numbered(qs, wide, watch, today)
     # Each round booked from today on, in one plain line: how ready, and the one thing to do
-    # next (issue 367), from the person's practice on the page as this copy last read it.
-    try:
-        import interview_round
-        ready = interview_round.brief_lines(tracker, today)
-    except Exception:  # noqa: BLE001  never a brief lost to a round that cannot be read
-        ready = []
+    # next (issue 367).
+    ready = [r["line"] for r in rounds]
     b = {
         "readiness": ready,
         "date": iso, "weekday": today.strftime("%A"), "since": since.isoformat(),
@@ -1452,13 +1457,42 @@ def _owed_line(i: dict) -> dict:
         what = "follow-up %s" % ((i.get("what") or "").split(",")[0].replace("nudge ", "")) \
             + (" %s" % i["to"].replace("to: ", "to ").split(" (")[0] if i.get("to") else "")
     status = {"ready": "draft ready", "check": "draft to rewrite",
-              "write": ("%s to write" % ("reply" if d.get("kind") == "reply" else "draft"))
+              "write": ("%s to %s" % ("reply" if d.get("kind") == "reply" else "draft",
+                                      "rewrite" if _saved_but_stale(d) else "write"))
               if d.get("who") == "here" else "needs you",
-              "none": ""}[d["status"]]
+              "none": _nothing_to_send(i, d)}[d["status"]]
     return {"text": "%s: %s%s%s" % (i.get("name"), what, ", %dd" % late if late else "",
                                      "; " + status if status else ""),
             "id": i.get("id"), "status": d["status"], "kind": i.get("kind"),
             "half": i.get("half")}
+
+
+def _saved_but_stale(d: dict) -> bool:
+    """A draft that was saved (an earlier pack's, or the one waiting on the card) and no
+    longer stands: written before the conversation moved on, or refused as it now reads (a
+    proposal weeks old). It needs a rewrite, never "draft ready" (the maintainer's copy,
+    2026-12-09)."""
+    return bool(d.get("stale") or (d.get("text") and d.get("source") in ("stored", "pack")))
+
+
+def _nothing_to_send(i: dict, d: dict) -> str:
+    """Where a follow-up's draft stands when there is nothing to send: every nudge line says
+    it, as every other line does. "nudge due, 20d" with no draft status at all was the one
+    line of the brief that said nothing of its draft (the maintainer's copy, 2026-12-09)."""
+    if i.get("half") != "contact" or i.get("kind") not in ("nudge", "first_message", "reply"):
+        return ""                            # an action: its own words say what to do
+    why = str(d.get("why") or "")
+    if d.get("hold_role"):
+        return "on hold until a role is posted there"
+    if "chat that runs this employer" in why:
+        return "drafted in that employer's own chat"
+    if "hiring process at" in why:
+        return "held while your process there runs"
+    if "referral is in progress" in why:
+        return "held while a referral there runs"
+    if "conversation ended there" in why:
+        return "held: the conversation ended there"
+    return "held, nothing to send" if why.startswith("held") else "nothing to send"
 
 
 def _noun() -> str:
@@ -1542,12 +1576,15 @@ def _linkedin_on_file() -> bool:
 
 
 def _next_three(got, counts, replies, drafted, preps, export_line, profile_line, sent_lately,
-                warm, today, page: bool = True, new: bool = False) -> list[str]:
+                warm, today, page: bool = True, new: bool = False, rounds=()) -> list[str]:
     """Exactly three things to do before the next brief, most valuable first, each one line
     and under half an hour. With no page, each says the words to use in a chat, never a
     button they do not have (X-68). In the first fortnight after setup, a search comes before
     the question about their own LinkedIn profile, which is asked as whether they have one
-    when none is on file (X-72)."""
+    when none is on file (X-72). A round booked within the week that the person is not ready
+    for comes first (`rounds`, interview_round.brief_rounds): the headline said a round on
+    Monday was 0% ready while Next three were three replies a month old (the maintainer's
+    copy, 2026-12-09)."""
     out: list[str] = []
     seen: set = set()
     find_jobs = ("Find new jobs: Jobs, Find jobs." if page else
@@ -1566,13 +1603,20 @@ def _next_three(got, counts, replies, drafted, preps, export_line, profile_line,
             out.append(text)
 
     live = [i for i in got if not i.get("held") and not i.get("quiet") and not i.get("old")]
+    # A round this week that the person is not ready for, the nearest first.
+    import interview_round
+    near = [r for r in rounds or () if 0 <= int(r.get("days") or 0) <= interview_round.NEAR_DAYS
+            and not interview_round.is_ready(r.get("ready"))]
+    for r in sorted(near, key=lambda r: (r["day"], r["company"])):
+        add("round:" + str(r.get("key") or r["company"]), _round_step(r))
     # An interview's own first, whatever else is owed: the day to choose, the prep before it,
     # the thank-you after it (the audit, 2026-11-03: the thank-you came after every reply).
     for i in live:
         if i.get("kind") == "interview" and i.get("sub") == "choose":
             add(i.get("key"), "%s: %s." % (i["name"].split(" (")[0], i["what"]))
     for i in live:
-        if i.get("kind") == "interview" and "no pack yet" in (i.get("what") or ""):
+        if i.get("kind") == "interview" and "no pack yet" in (i.get("what") or "") \
+                and "round:" + str(i.get("key")) not in seen:
             add(i.get("key"), "Prepare for your interview at %s, %s." % (
                 i["name"].split(" (")[0], i["what"].split(" (")[0].replace("interview ", "", 1)))
     for i in live:
@@ -1633,6 +1677,20 @@ def _next_three(got, counts, replies, drafted, preps, export_line, profile_line,
     add("network", find_people)
     add("targets", watch)
     return out
+
+
+def _round_step(r: dict) -> str:
+    """One round's next step for Next three: "Get ready for Larkspur Retail, second round on
+    Mon 14 Dec (0% ready): go through your 12 answer cards once." Its day is said as a date,
+    never "tomorrow", so the line holds on whichever day it is read."""
+    d = _d(r.get("day"))
+    stage = str(r.get("stage") or "").strip() or "next round"
+    ready = r.get("ready") or {}
+    nxt = str(ready.get("next") or "").strip().rstrip(".")
+    return "Get ready for %s, %s%s (%d%% ready)%s." % (
+        r.get("company") or "your interview", stage[:1].lower() + stage[1:],
+        " on %s %d %s" % (d.strftime("%a"), d.day, d.strftime("%b")) if d else "",
+        int(ready.get("score") or 0), ": " + nxt[:1].lower() + nxt[1:] if nxt else "")
 
 
 def _tip(today) -> str:
@@ -2104,8 +2162,13 @@ def claude_lines(b: dict) -> list[str]:
                        "before its data, whatever the prompt you read before this run's update "
                        "says (an older one said never to republish; this update replaced that "
                        "rule): %s" % (behind, " ".join(behind_steps(b["page"]))))
+        # Read to the end: a result can come in pages under its limit, and the brief's read
+        # stopped at the first, so the screens it left out were written with no version and
+        # refused for weeks (the maintainer's copy, 2026-12-09).
         out.append("the page, once the news is recorded (step 4): ArtifactData query, url %s, "
-                   "collections screen, meta, addr, work and beats, out_dir <D>, limit 1000; "
+                   "collections screen, meta, addr, work and beats, out_dir <D>, limit 1000 "
+                   "(where a result gives a next_cursor, read that collection again with it, "
+                   "query.cursor, into the same folder until none comes); "
                    "python3 tools/app.py view <D>/view --dump <D> --chat brief; send every batch "
                    "it prints, and do any for_claude line it prints at once, unasked (a fresh "
                    "helper when the helper's day is up or work waits that no chat is awake to "
@@ -2483,9 +2546,13 @@ def carry_news(today: dt.date, need: int = NEWS_MAX, skip=(), paths=None) -> tup
                 continue
             texts.add(s)
             # A line written without its day keeps the day it was found, so a carried point
-            # never reads as today's (the release review, 2026-11-03).
-            s = news_as_of(_UNDATED_SOURCE.sub(r"(\1, %s, \2)" % d.isoformat(), s, count=1),
-                           today)
+            # never reads as today's (the release review, 2026-11-03), and its time words are
+            # read against that day where it has no date at all. A time word with its day
+            # beside it is said as the day alone, whatever its piece's date: "tomorrow, Wed 9
+            # Dec" was carried into 9 December (the maintainer's copy, 2026-12-09).
+            s = _UNDATED_SOURCE.sub(r"(\1, %s, \2)" % d.isoformat(), s, count=1)
+            at = _source_at(s)
+            s = news_as_of(said_days(s[:at]) + s[at:], today, found=d)
             items.append(s)
             texts.add(s)
             links |= got
@@ -2513,14 +2580,54 @@ def _month_name(d: dt.date, n: int) -> str:
     return dt.date(d.year + y, m + 1, 1).strftime("%B")
 
 
-def news_as_of(line: str, today: dt.date) -> str:
+# A time word said beside the day it meant ("tomorrow, Wed 9 Dec", "Wed 9 Dec (tomorrow)",
+# "next week (14 Dec)"): the day holds on any day the line is read, the word only on the day
+# it was written. The brief of 9 December carried "tomorrow, Wed 9 Dec" from the day before
+# into the day it meant (the maintainer's copy, 2026-12-09).
+_MONTH_WORD = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|"
+               r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?")
+_DAY_SAID = (r"(?:(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|"
+             r"fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b\.?,?\s+)?"
+             r"(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _MONTH_WORD + r"(?:\s+\d{4})?"
+             r"|" + _MONTH_WORD + r"\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+\d{4})?"
+             r"|\d{4}-\d{2}-\d{2})")
+_TIME_WORD = (r"(?:later today|today|tonight|tomorrow|yesterday|last night|"
+              r"(?:this|next|last)\s+(?:week|weekend|month|monday|tuesday|wednesday|thursday|"
+              r"friday|saturday|sunday))")
+_WORD_THEN_DAY = re.compile(r"\b%s(?P<sep>,\s*|\s+on\s+|\s*\(\s*|\s+)(?P<day>%s)"
+                            r"(?P<close>\s*\))?" % (_TIME_WORD, _DAY_SAID), re.I)
+_DAY_THEN_WORD = re.compile(r"\b(?P<day>%s)(?:\s*\(\s*%s\s*\)|,\s*(?:today|tonight|tomorrow|"
+                            r"yesterday)\b(?!['\u2019]))" % (_DAY_SAID, _TIME_WORD), re.I)
+# Where a line's source begins: brackets that hold a link, or the link itself.
+_SOURCE_START = re.compile(r"\((?=[^()]*https?://)|https?://")
+
+
+def said_days(what: str) -> str:
+    """A news line's words with each time word that has its day beside it left out: the day
+    alone ("Wed 9 Dec"), which never goes wrong on a later day."""
+    what = _WORD_THEN_DAY.sub(lambda m: m.group("day") + (
+        "" if "(" in m.group("sep") else (m.group("close") or "")), what)
+    return _DAY_THEN_WORD.sub(lambda m: m.group("day"), what)
+
+
+def _source_at(line: str) -> int:
+    """Where a news line's source begins (its dated brackets, brackets with a link, or a bare
+    link), else its end: what comes before is what happened."""
+    at = [m.start() for m in (_ITEM_SOURCE.search(line), _SOURCE_START.search(line)) if m]
+    return min(at) if at else len(line)
+
+
+def news_as_of(line: str, today: dt.date, found=None) -> str:
     """A news line whose piece is dated before `today`, its time words ("next week",
-    "tomorrow", "this month") written against that date instead; any other line as it is."""
+    "tomorrow", "this month") written against that date instead; any other line as it is.
+    `found`, the day a brief found it, stands for the piece's date where the line gives none
+    of its own. A time word with its day beside it is left out for the day."""
     m = _ITEM_SOURCE.search(line)
-    d = _d(m.group("date")) if m else None
+    d = _d(m.group("date")) if m else (found if isinstance(found, dt.date) else _d(found))
     if not d or d >= today:
         return line
-    what = line[:m.start()]
+    at = m.start() if m else _source_at(line)
+    what = said_days(line[:at])
 
     def day(n: int) -> str:
         return _short_date((d + dt.timedelta(days=n)).isoformat())
@@ -2549,7 +2656,7 @@ def news_as_of(line: str, today: dt.date) -> str:
     )
     for pat, new in subs:
         what = re.sub(pat, new, what, flags=re.I)
-    return what + line[m.start():]
+    return what + line[at:]
 
 
 def again_line(n: int, today: dt.date) -> str:

@@ -74,7 +74,6 @@ With a page, they answer there (its To do). An answer in this chat later is reco
 ## 6. Land, after the message
 
 With the message ready, first the push a FOR CLAUDE line asks for, as it says; then the
-one call before your final reply starts `python3 tools/land.py
---message "Brief <YYYY-MM-DD>"` in the background (Bash, `run_in_background`), and the
-message follows at once: it goes out before anything lands. When it wakes you, `_common.md`
-"Landing work"; write nothing after the message.
+one call before your final reply, `python3 tools/land.py --detach --message "Brief
+<YYYY-MM-DD>"`, as `_common.md` "Landing work" says, and the message follows at once: it
+goes out before anything lands. Nothing wakes you after it; write nothing after the message.

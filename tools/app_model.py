@@ -763,7 +763,12 @@ def _app(ctx: Ctx, targets: dict) -> dict:
     worked out a second time."""
     u = _updates(ctx, targets)
     waiting = u.get("waiting") or None
-    news = ((u.get("changed") or [{}])[0].get("lines") or [])[:3]
+    # No news of its own: Settings' Updates draws each release's lines from `updates`, with its
+    # version and day, and took these only where that had none, which never happens. Carried
+    # here too, a release's line stood on the page's app screen with no version or day, as if
+    # it were news of the day (the maintainer's copy, 2026-12-09: "A page updated many times
+    # can be updated again." on screen/app days after its release).
+    news: list = []
     try:
         import app_setup
         owner, name = app_setup.origin()
@@ -1090,7 +1095,8 @@ def _needs_you(ctx: Ctx, targets: dict) -> list:
     """What only the person can answer: first what only they can do outside the page (their
     private copy, the job sites, the chat on their computer), then the rest."""
     import app_setup
-    out = app_setup.outside_items(targets, app_setup.repo_kind_offline())
+    out = app_setup.outside_items(targets, app_setup.repo_kind_offline(),
+                                  gone=ctx._got.get("gone_chats") or ())
     try:
         out += _zone_question(ctx, targets)
         out += _profile_questions(ctx, targets)
@@ -1303,7 +1309,7 @@ def _sent_questions(ctx: Ctx, targets: dict) -> list:
     for i in ctx.due_items:
         if i.get("half") != "contact" or not str(i.get("what") or "").startswith(UNCONFIRMED):
             continue
-        if (i.get("rule") or {}).get("why") in ("employer", "place", "closed"):
+        if (i.get("rule") or {}).get("why") in ("employer", "place", "closed", "stopped"):
             continue            # their own rules stop anything going to them
         cid = str(i.get("contact_id") or "")
         c = book.get(cid) or {}
@@ -2060,6 +2066,10 @@ def _jobs(ctx: Ctx, targets: dict) -> dict:
     n75 = sum(1 for r in now if (r["score"] or 0) >= 75)
     summary = (f"{len(now)} {'role' if len(now) == 1 else 'roles'} from the last search to look "
                f"at, {n75} of them scoring 75 or more.")
+    if not now and rows:
+        # Every role already decided says where each stands, never "0 roles ... to look at"
+        # over a list of twelve, ten with drafts ready (the maintainer's copy, 2026-12-09).
+        summary = "Nothing from the last search is left to look at." + _where_rows_stand(rows)
     if len(look) > len(now):
         summary += f" {len(look) - len(now)} more from earlier searches, not decided yet."
     if filtered["count"]:
@@ -2068,6 +2078,26 @@ def _jobs(ctx: Ctx, targets: dict) -> dict:
     return {"round": name, "made_at": stamp(made) if made else None, "met": met,
             "summary": summary,
             "rows": rows, "filtered": filtered}
+
+
+_ROW_STANDS = (("ready", "{n} {have} a draft ready", "has", "have"),
+               ("drafting", "{n} {have} a draft on its way", "has", "have"),
+               ("applied", "{n} {have} been applied for", "has", "have"),
+               ("dismissed", "{n} {have} been set aside", "has", "have"))
+
+
+def _where_rows_stand(rows: list) -> str:
+    """" Of the 12 roles here, 10 have a draft ready and 2 have been applied for.", counted from
+    the rows Jobs lists, so the line agrees with them; "" for none."""
+    parts = []
+    for status, words, one, many in _ROW_STANDS:
+        n = sum(1 for r in rows if r.get("status") == status)
+        if n:
+            parts.append(words.format(n=n, have=one if n == 1 else many))
+    if not parts:
+        return ""
+    said = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return (f" Of the {len(rows)} {'role' if len(rows) == 1 else 'roles'} here, {said}.")
 
 
 def found_on(row: dict, seen: dict | None = None, ran: dt.date | None = None) -> dt.date | None:
@@ -3036,6 +3066,7 @@ _BLOCK_WORDS = {
     "reads_as_generated": "a phrase in it reads as written by a machine",
     "ignores_your_last_message": "it was written as if your last message to them never went",
     "repeats_your_last_message": "it repeats news your last message already gave them",
+    "points_at_old_times": "it points at times from weeks ago, or at times it does not name",
     "referral_ask_too_soon": "it asks for a referral before they have engaged",
     "manufactured_connection": "it claims a connection you do not have",
     "gatekeeping": "it asks them to pass you to someone else",
@@ -4141,8 +4172,10 @@ def _due(ctx: Ctx, targets: dict) -> list:
                                       and i.get("kind") != "reply")]
     # Requests nobody accepted are never nudged: nothing can be sent to them. They are one
     # row, withdraw them on LinkedIn, then tick (FUNCTIONS_SPEC G8; state.py withdraw).
-    pending = [i for i in items if i.get("half") == "contact" and i.get("kind") == "request_pending"]
-    items = [i for i in items if i not in pending]
+    # The one list (open_actions.to_withdraw), as the brief and the due list count it.
+    pending = open_actions.to_withdraw(ctx.due_items)
+    items = [i for i in items if not (i.get("half") == "contact"
+                                      and i.get("kind") == "request_pending")]
     items.sort(key=open_actions.urgency)
     app_ids = {(str(r.get("company") or ""), str(r.get("role") or "role not recorded")): rid
                for r, rid in zip(ctx.tracker, ctx.tracker_ids)}
@@ -4307,30 +4340,42 @@ def _due(ctx: Ctx, targets: dict) -> list:
         # Oldest first: the ones most worth withdrawing.
         who.sort(key=lambda w: (w["on"] or "", w["first_name"].lower(), w["contact"]))
         n = len(ids)
-        days = [w["on"] for w in who if w["on"]]
-        due = min(days) if days else min(i["due"] for i in pending)
-        firsts = list(dict.fromkeys(w["first_name"] or "someone" for w in who))
-        named = (firsts[0] if len(firsts) == 1 else " and ".join(firsts) if len(firsts) == 2
-                 else ", ".join(firsts[:2]) + f" and {len(firsts) - 2} more")
-        weeks = min(((ctx.today - since[c]).days // 7 for c in ids
-                     if since.get(c) and since[c] != dt.date.min), default=0)
+        # Named by people, the rest counted by people: counted by first names, "and 508 more"
+        # stood over a list of 609 (the maintainer's copy, 2026-12-09).
+        names = []
+        for w in who:
+            first = w["first_name"] or "someone"
+            if first not in names:
+                names.append(first)
+            if len(names) == 2:
+                break
+        more = n - len(names)
+        named = ", ".join(names) + f" and {more} more" if more else " and ".join(names)
+        # The ages it holds, youngest to oldest: "nobody accepted them in 3 weeks" stood over
+        # requests 27 weeks old (the same).
+        weeks = sorted((ctx.today - since[c]).days // 7 for c in ids
+                       if since.get(c) and since[c] != dt.date.min)
+        from network import state as _st
+        young, old = (weeks[0], weeks[-1]) if weeks else (_st.REQUEST_WITHDRAW_DAYS // 7,) * 2
+        span = f"{old} weeks" if young == old else f"{young} to {old} weeks"
         title = (who[0]["said"] if n == 1 and who[0]["said"] else
-                 f"Withdraw your requests to {named}: nobody accepted them in "
-                 f"{weeks or 3} weeks")
+                 f"Withdraw your requests to {named}: they have waited {span}")
+        # A chore with no deadline of its own, due today: dated by the oldest request's
+        # withdraw day it read 171 days late and came before everything owed to someone (the
+        # same). Each request keeps its own day in `who`.
+        due = ctx.today.isoformat()
         item = {"id": did, "kind": "withdraw", "sub": "withdraw",
                 "title": title,
                 # Every due item carries `context` (the contract, _ITEM_KEYS): this one was the
                 # only one without, and `app.py check` failed every real model that had it.
                 "context": "Withdrawing them keeps your request count clear for new notes.",
-                "due": due, "company": "",
-                "overdue_days": max((ctx.today - _date(due)).days, 0) if _date(due) else
-                max(int(i.get("late") or 0) for i in pending),
+                "due": due, "company": "", "overdue_days": 0,
                 "action": "requests.withdrawn", "item": None, "work": None,
                 "who": who, "steps": "linkedin-withdraw-invitation",
                 "done": {"action": "requests.withdrawn",
                          "label": "I withdrew it" if n == 1 else "I withdrew them"},
                 "snooze": None, "rev": rev_of(did, ids)}
-        out.insert(0, item)
+        out.append(item)
         targets[did] = {"kind": "due", "half": "requests", "contacts": ids, "rev": item["rev"]}
     by_contact: dict = {}
     for d in out:
@@ -4352,7 +4397,7 @@ def _due(ctx: Ctx, targets: dict) -> list:
                 continue
             room -= 1
         shown.append(d)
-    out = [d for d in out if d.get("kind") == "withdraw"] + shown
+    out = shown + [d for d in out if d.get("kind") == "withdraw"]
     # The people the cut left off, each once (one person may owe two rows) and never one
     # shown: at 716 people To do listed 93 and said nothing of the rest (the re-audit of
     # 4 November).
@@ -4389,7 +4434,9 @@ def _hidden_row(ruled: dict, more: int, follow: int = 0) -> dict | None:
     words = {"employer": "at employers you turned down", "place": "outside where you look",
              "request": "whose connection request nobody accepted", "closed": "closed",
              # surface.held "recent": the person's own quiet days after a message (NW-16)
-             "recent": "written to in the last few days"}
+             "recent": "written to in the last few days",
+             # surface.held "stopped": the person's own "no more messages" (state.stop_said)
+             "stopped": "you said to stop messaging"}
     parts = [f"{n} {'person' if n == 1 else 'people'} {words.get(w, w)}"
              for w, n in sorted(ruled.items(), key=lambda x: -x[1])]
     said = [", ".join(parts) + " not shown"] if parts else []
@@ -4547,7 +4594,7 @@ def _interviews(ctx: Ctx, targets: dict) -> list:
                             "scheduled": s_["scheduled"],
                             "with": _third_party(s_.get("with"), ctx.names) or None}
                            for s_ in stages if s_["done"] or s_["step"] != "offer"],
-                "format": _format_of(text, stage.get("label")),
+                "format": _format_of(text, stage.get("label"), stage.get("format")),
                 "one_screen": _one_screen(text, ctx.names),
                 # The prep itself, so it is read on the page, never only from a chat (the
                 # maintainer, 2026-10-28), as parts in plain words: the few things for the
@@ -4558,7 +4605,11 @@ def _interviews(ctx: Ctx, targets: dict) -> list:
                 # space and its digits, and the reader could no longer take it out (2026-11-03).
                 "prep_read": _scrubbed(interview_pack.reading(text, row.get("company") or ""),
                                        ctx.names) if text else None,
-                "practice": interview_pack.practice(text) if text else None,
+                # The questions the page's practice asks, and only them: each answer and its
+                # follow-ups are in prep_read already, and carried here and in the round's
+                # cards as well, one interview's 64 questions made 274KB of the page (the
+                # maintainer's copy, 2026-12-09). The page reads only each question's words.
+                "practice": _practice(text) if text else None,
                 # The live prep, the interview in the order it runs (tools/interview_live.py):
                 # only for a round still ahead and only the one it was built for; any other
                 # interview draws its prep as before, until /interview makes it again.
@@ -4791,15 +4842,32 @@ def _one_screen(text, names) -> dict | None:
     return got
 
 
-def _format_of(text, label) -> dict | None:
-    """The round's kind: as the document says it, else as the stage's own name says it."""
+def _format_of(text, label, recorded="") -> dict | None:
+    """The round's kind: as the document says it, else as the round's record says it (its
+    Format line, `recorded`), else as the stage's own name says it. `text`, which the card
+    shows, is the record's words for it, who and where left to their own places: a round
+    whose Format line said "in person, case study and behavioural, 60 min" showed no format
+    (the maintainer's copy, 2026-12-09)."""
     import interview_pack
+    import what_works
+    said = what_works.format_parts(recorded)["kind"]
     got = interview_pack.format_of(text) if text else None
     if got:
-        return got
+        return dict(got, text=said) if said else got
     found = [interview_pack.FORMAT_NAMES[f] for f, rx in interview_pack.FORMATS
-             if rx.search(str(label or ""))]
+             if rx.search(" ".join((str(label or ""), said)))]
+    if said:
+        return {"names": found, "assumed": False, "told": [said], "text": said}
     return {"names": found, "assumed": False, "told": []} if found else None
+
+
+def _practice(text) -> dict:
+    """interview_pack.practice, each question its words alone (the page's practice asks them;
+    their answers are prep_read's)."""
+    import interview_pack
+    got = interview_pack.practice(text)
+    got["questions"] = [{"question": q["question"]} for q in got.get("questions") or []]
+    return got
 
 
 def _prep_stale(folder: str, text: str, stage: dict) -> bool:
@@ -5854,7 +5922,10 @@ def _linkedin(ctx: Ctx, targets: dict) -> dict:
         "counts": rec.get("counts") or rec.get("rows") or {},
         # What a chat reads from the export, said for the person: never a tool's name
         # ("(export.py pending lists them)" was the card's last words, 2026-11-03).
-        "changed": [re.sub(r"\s*\([^()]*\b[\w-]+\.py\b[^()]*\)", "", scrub(x, ctx.names))
+        # Without the count of requests still waiting an older line carried, kept from the
+        # day of the download: To do's card counts them (export.waiting_said).
+        "changed": [export.waiting_said(re.sub(r"\s*\([^()]*\b[\w-]+\.py\b[^()]*\)", "",
+                                               scrub(x, ctx.names)))
                     for x in rec.get("changed") or []],
         "steps": {"lines": claude_surfaces.steps("linkedin-export-files"),
                   "checked": e.get("verified_on"), "link": claude_surfaces.official(e)},
@@ -6805,7 +6876,7 @@ def build(today: dt.date | None = None, now: dt.datetime | None = None,
           only=None, shown: dict | None = None, full: dict | None = None,
           work_time: dict | None = None, computer: dict | None = None,
           held_work: dict | None = None, unsaved: list | None = None,
-          practice: list | None = None) -> tuple[dict, dict]:
+          practice: list | None = None, gone_chats=None) -> tuple[dict, dict]:
     """(the model, what each item id stands for in the repo). `only` builds just those
     sections, for an applier that needs one item's rev and not the whole page. `shown` is
     {suggestion id: the day it first showed} from the page's database, so at most three new
@@ -6813,16 +6884,17 @@ def build(today: dt.date | None = None, now: dt.datetime | None = None,
     every whole list (tools/app_lists.py) for `app.py view` to write to the database.
 
     Each employer's tier and verdict and each posting's pay are worked out once for the build
-    (tools/remembered.py; the second audit, D8)."""
+    (tools/remembered.py; the second audit, D8). `gone_chats`: the chats the page's records
+    say are no more (computer.gone_chats, from `app.py view`), which no card links to."""
     import remembered
     _SAVED_AT.clear()             # what git says is asked once a build, never kept past it
     with remembered.build():
         return _make_model(today, now, only, shown, full, work_time, computer, held_work,
-                           unsaved, practice)
+                           unsaved, practice, gone_chats)
 
 
 def _make_model(today, now, only, shown, full, work_time, computer, held_work,
-                unsaved, practice=None) -> tuple[dict, dict]:
+                unsaved, practice=None, gone_chats=None) -> tuple[dict, dict]:
     if today is None or now is None:
         t, n = clock()
         today, now = today or t, now or n
@@ -6836,6 +6908,8 @@ def _make_model(today, now, only, shown, full, work_time, computer, held_work,
     ctx._got["computer"] = dict(computer or {})
     # A save a retired chat gave up on, from the page's records (app.unsaved_saves): one card.
     ctx._got["unsaved"] = list(unsaved or [])
+    # The chats the page's records say are no more: a card never offers to open one.
+    ctx._got["gone_chats"] = set(gone_chats or ())
     # The person's practice marks from the page's database (`app.py view`), else what this
     # copy kept from the page's last read: each interview's readiness and card order.
     if practice is None:

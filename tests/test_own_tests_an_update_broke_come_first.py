@@ -212,3 +212,17 @@ def test_only_the_tests_that_failed_are_run_again_when_theirs_change(tmp_path):
           .read().replace("== 2", "== 3"))
     assert sync_app.own_tests_step(root) == ""
     assert not os.path.exists(ran), "only the test that failed was run again"
+
+
+def test_one_background_run_of_their_tests_at_a_time(tmp_path, monkeypatch):
+    """Two runs started three seconds apart at a container's start each ran the whole suite
+    (the maintainer's copy, 2026-12-09): the second finds the first's lock and stops."""
+    root = _repo(tmp_path)
+    ran = []
+    monkeypatch.setattr(sync_app, "own_tests", lambda r=None: ran.append(r))
+    lock = os.path.join(sync_app._git_dirs(root)[0], sync_app.OWN_TESTS_LOCK)
+    open(lock, "w").close()
+    assert sync_app.own_tests_record_once(root) == 0 and ran == []
+    os.remove(lock)
+    assert sync_app.own_tests_record_once(root) == 0 and ran == [root]
+    assert not os.path.exists(lock)                 # let go once done

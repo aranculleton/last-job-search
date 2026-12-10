@@ -193,6 +193,30 @@ def _entry(company, city=""):
     return {"company": company, "city": city}
 
 
+class SharedGenericWordsAreNoMatch(unittest.TestCase):
+    """Overlap on "bank", "of" and "Canada" counted toward a match, so three unrelated banks
+    each showed one bank's pay, and another bank a different one's (the maintainer's
+    computer chat, 2026-12-09). Every bank here is invented."""
+
+    DATA = _make_data(_entry("Northgate Bank of Canada"), _entry("Harbour Bank of Ellerwick"),
+                      _entry("Kestrel Financial Group"))
+
+    def _found(self, query):
+        return [e["company"] for e in search_company(self.DATA, query)]
+
+    def test_another_bank_never_shows_this_ones_pay(self):
+        for query in ("Harbour Bank of Canada", "Bank of Ellerwick", "Ellerwick Trust Bank",
+                      "Northgate Bank of Ellerwick"):
+            self.assertNotIn("Northgate Bank of Canada", self._found(query), query)
+        self.assertEqual(self._found("Kestrel Bank of Canada"), [])
+
+    def test_the_employers_own_words_still_find_it(self):
+        self.assertEqual(self._found("Northgate Bank of Canada"), ["Northgate Bank of Canada"])
+        self.assertEqual(self._found("Kestrel Financial"), ["Kestrel Financial Group"])
+        self.assertEqual(self._found("Kestrel Group Inc"), ["Kestrel Financial Group"])
+        self.assertEqual(self._found("Harbour Ellerwick"), ["Harbour Bank of Ellerwick"])
+
+
 class SearchCompanyTests(unittest.TestCase):
     def test_search_company_with_none_city(self):
         data = {

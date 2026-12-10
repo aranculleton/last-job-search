@@ -564,6 +564,13 @@ def interview_items(tracker, today, now=None, read_stages=None):
     return items
 
 
+def _unfilled(text) -> list:
+    """The gaps a message leaves unfilled ("[name]", "<name>", "{name}"): the gate's own
+    reading (tone.placeholders), so this list and the brief never disagree."""
+    import tone
+    return tone.placeholders(text)
+
+
 def _stored_draft(contact) -> str:
     """The message waiting in a contact's notes. Everything after "| DRAFT:" is it."""
     notes = str(contact.get("notes") or "")
@@ -700,7 +707,13 @@ def due_items(contacts, threads, tracker, today, docs=None, network=None, now=No
                      if not quiet else followups.stop_line(n)),
             "to": followups.to_line(n) if n["state"] == "due" else "",
             "text": followups.body(n) if n["state"] == "due" else "",
-            "held": list(n["held"]), "quiet": quiet, "ready": bool(n["message"])})
+            "held": list(n["held"]), "quiet": quiet,
+            # Drafted is not ready: a text still holding "[name]" (a recipient on file with no
+            # name to greet) needs that gap filled first. The owed list counted eleven such
+            # "ready to send" while the brief, through the same gate, called them drafts to
+            # write (the maintainer's copy, 2026-12-09).
+            "drafted": bool(n["message"]),
+            "ready": bool(n["message"]) and not _unfilled(n["message"])})
     items += interview_items(tracker, today, now, read_stages)
     # An employer with a chat of its own (a campaign chat, interview_pack.py campaign): that
     # chat drafts what is owed there, and nothing else writes it. It is still owed, and still
@@ -785,6 +798,47 @@ def _digest(label, items, late=True, note=""):
     return "%s (%d%s): %s%s" % (label, len(items), note, shown, more)
 
 
+def do_line(i) -> str:
+    """What to do for one contact's item, never blank. The row's own step where it has one
+    due; else what is owed, by its kind, with the command that drafts it. "do: " with nothing
+    after it was printed for every reply owed with no step of the person's on the row, and
+    for the held (the maintainer's copy, 2026-12-09: the brief's Next three among them)."""
+    what = " ".join(str(i.get("what") or "").split())
+    cid = i.get("contact_id") or "<contact_id>"
+    since = str(i.get("since") or "")
+    kind = i.get("kind")
+    reply_cmd = "python3 tools/network/reply.py prepare %s" % cid
+    if what and kind == "reply" and state.NO_REPLY_OWED.match(what):
+        # The person's own "Nothing owed ... Look again on <day>", come due: the day to look
+        # again, said as that, never as the note read back.
+        return ("look again at their message%s, which your note marked as needing no answer "
+                "(\"%s\"): reply now (%s), or, if it still needs none, say so again: python3 "
+                "tools/network/state.py no-reply %s --why \"<why>\""
+                % (" of " + since if since else "", followups._clip(what), reply_cmd, cid))
+    if what:
+        return what
+    draft_cmd = "python3 tools/followup_drafts.py --contact %s" % cid
+    said = {
+        "reply": "reply to their message%s: %s" % (" of " + since if since else "", reply_cmd),
+        "nudge": "one follow-up to your message%s: %s" % (" of " + since if since else "",
+                                                          draft_cmd),
+        "first_message": "write them a first message, as they accepted%s: %s"
+                         % (" on " + since if since else "", draft_cmd),
+        "request_pending": "withdraw the request on LinkedIn, then record it: python3 "
+                           "tools/network/state.py withdraw %s" % cid,
+    }.get(kind, "decide the next step from their thread: python3 tools/followup_drafts.py "
+                "context %s" % cid)
+    return ("nothing while it is held; if the hold ends, " + said) if i.get("held") else said
+
+
+def to_withdraw(items) -> list:
+    """The connection requests nobody accepted, past their withdraw day and held by nothing:
+    the one list To do's card, the brief and the due list all count. Each counted its own, and
+    one search was told 609, about 510 and 412 at once (the maintainer's copy, 2026-12-09)."""
+    return [i for i in items if i.get("half") == "contact"
+            and i.get("kind") == "request_pending" and not i.get("held")]
+
+
 def render_due(items, today):
     """The due list, summary first. The first five lines are written to stand alone.
 
@@ -795,9 +849,9 @@ def render_due(items, today):
     the first line, and `state.py` still lists each one."""
     old = [i for i in items if i.get("old")]
     items = [i for i in items if not i.get("old")]
-    asks = sorted((i for i in items if i.get("kind") == "request_pending" and not i["held"]),
-                  key=lambda i: (-i["late"], i["name"].lower()))
-    items = [i for i in items if not (i.get("kind") == "request_pending" and not i["held"])]
+    asks = sorted(to_withdraw(items), key=lambda i: (-i["late"], i["name"].lower()))
+    asked = {id(i) for i in asks}
+    items = [i for i in items if id(i) not in asked]
     live = [i for i in items if not i["held"] and not i["quiet"]]
     over = sorted((i for i in live if i["late"] > 0), key=_urgency)
     now = sorted((i for i in live if i["late"] <= 0), key=_urgency)
@@ -814,7 +868,8 @@ def render_due(items, today):
     # is made of.
     replies = sum(1 for i in over + now if i.get("kind") == "reply")
     queued = sum(1 for i in over + now if i.get("status") == "not_contacted")
-    no_one = sum(1 for i in apps if not i.get("ready") and i.get("kind") != "interview")
+    no_one = sum(1 for i in apps if not (i.get("ready") or i.get("drafted"))
+                 and i.get("kind") != "interview")
     head = [
         "%s: %d overdue, %d due today, %d blocked by holds%s%s%s (%d replies owed, "
         "%d first messages queued, %d application follow-ups with no recipient)"
@@ -847,7 +902,7 @@ def render_due(items, today):
             body.append("- %s%s%s" % (when, i["who"], what))
             body += ["    held: " + why for why in i["held"]]
             if i["half"] == "contact":
-                body.append("    do: " + i["what"])
+                body.append("    do: " + do_line(i))
             elif i["to"]:
                 body.append("    " + i["to"])
             if i["text"]:

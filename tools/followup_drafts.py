@@ -83,6 +83,13 @@ WRITE_HERE_MAX = 4
 # An application's id holds its employer's key, which can have a space in it ("app:kestrel
 # mutual::..."): read up to " kind=", or its draft was never found again.
 _MARK = re.compile(r"^<!-- draft id=(?P<id>.+?) kind=(?P<kind>\S+) source=(?P<source>\S+) -->$")
+# The line above each marker: the day its words were first written (`made`) and what of theirs
+# it knew then (`knew`, "<day of their newest message>:<how many that day>", or "none").
+# Reused, a draft is written into each day's pack again, and judged by the pack's own day it
+# never grew old: a reply drafted in mid-November was offered as ready in December, past an
+# assessment, a first round and their invitation to a second (the maintainer's copy,
+# 2026-12-09).
+_MADE = re.compile(r"^<!-- draft made=(?P<made>\d{4}-\d{2}-\d{2})(?: knew=(?P<knew>\S+))? -->$")
 _FENCE = "```"
 
 
@@ -453,22 +460,42 @@ def read_pack(path: str) -> dict:
                 body.append(lines[j])
                 j += 1
             day = re.search(r"(\d{4}-\d{2}-\d{2})", os.path.basename(path))
+            made = _MADE.match(lines[i - 1].strip()) if i else None
             out[m.group("id")] = {"kind": m.group("kind"), "source": m.group("source"),
                                   "text": "\n".join(body).strip(),
-                                  "day": day.group(1) if day else ""}
+                                  "day": day.group(1) if day else "",
+                                  "made": made.group("made") if made else "",
+                                  "knew": (made.group("knew") or "") if made else ""}
             i = j
         i += 1
     return out
 
 
-def earlier_drafts(today: str) -> dict:
-    """The drafts in today's pack, then the newest earlier pack's, today's winning."""
+def _packs(today: str, shelved: bool = False) -> list[str]:
+    """The packs up to `today`, oldest first; with `shelved`, those in old/ too."""
     folder = person.state(*PACK_DIR)
-    packs = sorted(p for p in glob.glob(os.path.join(folder, PACK_NAME % "*"))
-                   if os.path.basename(p)[len("followup_pack_"):-3] <= today)
+    found = glob.glob(os.path.join(folder, PACK_NAME % "*"))
+    if shelved:
+        found += glob.glob(os.path.join(folder, "old", PACK_NAME % "*"))
+    return sorted((p for p in found if os.path.basename(p)[len("followup_pack_"):-3] <= today),
+                  key=os.path.basename)
+
+
+def earlier_drafts(today: str) -> dict:
+    """The drafts in today's pack, then the newest earlier pack's, today's winning. A draft
+    from a pack written before packs said when its words were made is dated by the first
+    pack, kept ones included, that holds the same words for it."""
     out: dict = {}
-    for p in packs[-2:]:
+    for p in _packs(today)[-2:]:
         out.update(read_pack(p))
+    if any(not d.get("made") for d in out.values()):
+        first: dict = {}
+        for p in _packs(today, shelved=True):
+            for iid, d in read_pack(p).items():
+                first.setdefault((iid, d["text"]), d["day"])
+        for iid, d in out.items():
+            if not d.get("made"):
+                d["made"] = first.get((iid, d["text"])) or d.get("day") or ""
     return out
 
 
@@ -683,13 +710,87 @@ def _new(status, kind="", text="", why="", who="", source="", warnings=(), findi
     return out
 
 
+def _knew(msgs) -> str:
+    """What of theirs a draft written now knows: "<day of their newest message>:<how many
+    that day>", or "none"."""
+    from network import state
+    day, n = state._their_newest(msgs)
+    return "%s:%d" % (day, n) if day else "none"
+
+
+def overtaken(old: dict, msgs, contact=None, tracker=(), today: str = "") -> str:
+    """What has happened since an earlier pack's draft was written, in a few words, or "":
+    a message of theirs it never knew of, anything logged after the day its words were made
+    (`made`, else the pack's day), or a round of their employer's process held since
+    (outcome.md)."""
+    from network import state
+    made = state.as_date((old or {}).get("made") or (old or {}).get("day"))
+    if made is None:
+        return ""
+    day, n = state._their_newest(msgs)
+    then, _, seen = str((old or {}).get("knew") or "").partition(":")
+    if day and then:
+        try:
+            seen_n = int(seen or 0)
+        except ValueError:
+            seen_n = 0
+        if then == "none" or day > then or (day == then and n > seen_n):
+            return "their message of %s" % day
+    later = [r for r in msgs or () if (state.as_date(r.get("date")) or made) > made]
+    if later:
+        last = max(later, key=lambda r: str(r.get("date") or ""))
+        return "%s message of %s" % ("their" if state._direction(last) == "in" else "your",
+                                     str(last.get("date") or "")[:10])
+    return round_since(contact, tracker, made, today)
+
+
+def round_since(contact, tracker, after, today: str = "") -> str:
+    """The latest round of a hiring process at the contact's employer held after `after` and
+    by `today`, from each application's outcome.md ("the Round 1 interview on 2026-11-28"),
+    or "". A booked round ahead is not one: the draft may well have known of it."""
+    from network import state
+    k = company_key((contact or {}).get("company"))
+    if not k or not tracker:
+        return ""
+    import open_actions
+    end = state.as_date(today) or person.today()
+    held = []
+    for r in tracker:
+        if company_key(r.get("company")) != k:
+            continue
+        for st in open_actions.stages(r)[2]:
+            d = state.as_date(st.get("date"))
+            if d and after < d <= end:
+                held.append((d, str(st.get("label") or "interview").strip()))
+    if not held:
+        return ""
+    d, label = max(held)
+    return "the %s on %s" % (label, d.isoformat())
+
+
 def draft(item: dict, contacts_by_id: dict, threads_index: dict, tracker, earlier: dict,
           rows: list[dict], today: str = "") -> dict:
     """The draft for one due item: {"status": ready | check | write | none, ...}.
 
     ready  made by code and clean; check  made by code, with advise's warnings to rewrite on;
     write  code could not make it cleanly (`why`, and `who` writes it: here or you);
-    none   nothing to write (an action: send a file, prep a call, withdraw a request)."""
+    none   nothing to write (an action: send a file, prep a call, withdraw a request).
+
+    A contact's draft with words carries `knew`: what of theirs it knew when made, kept with
+    it in the pack (render_pack), so a later run sees what it never saw (`overtaken`)."""
+    seen: dict = {}
+    got = _draft(item, contacts_by_id, threads_index, tracker, earlier, rows, today, seen)
+    if got.get("text") and not got.get("knew") and item.get("half") == "contact":
+        got["knew"] = _knew(threads_index.get(item.get("contact_id") or "", ()))
+    if seen.get("stale_text"):
+        # The earlier words it found overtaken: their copy on the card is set aside with them
+        # (keep_drafted), whatever is drafted in their place.
+        got.setdefault("stale_text", seen["stale_text"])
+    return got
+
+
+def _draft(item: dict, contacts_by_id: dict, threads_index: dict, tracker, earlier: dict,
+           rows: list[dict], today: str, seen: dict) -> dict:
     if item.get("held") or item.get("quiet") or item.get("old"):
         return _new("none", why="held: " + "; ".join(item.get("held") or ["not due"]))
     if item.get("campaign"):
@@ -699,7 +800,9 @@ def draft(item: dict, contacts_by_id: dict, threads_index: dict, tracker, earlie
     if item.get("half") == "application":
         if item.get("kind") == "interview":
             return _new("none", why=item.get("what") or "")
-        if not item.get("ready"):
+        # A text with a gap in it ("Hi [name],") is drafted, not ready: the gate below refuses
+        # it, as the due list counts it (open_actions.due_items).
+        if not (item.get("ready") or item.get("drafted")):
             return _new("write", kind="message", who="you",
                         why=item.get("text") or item.get("to") or "no recipient on file")
         name = ""
@@ -752,10 +855,20 @@ def draft(item: dict, contacts_by_id: dict, threads_index: dict, tracker, earlie
             got["closed"] = True
             return got
     old = earlier.get(cid)
-    # An earlier pack's draft answers the thread as it stood that day: once anything has
-    # been logged since, it answers a conversation that has moved on.
-    if old and any(str(r.get("date") or "")[:10] > (old.get("day") or "") for r in msgs):
+    # An earlier pack's draft answers the thread as it stood the day its words were made:
+    # once anything has been logged since, or a round held at their employer, it answers a
+    # conversation that has moved on, and is written again, never offered as ready.
+    moved = overtaken(old, msgs, contact, tracker, today) if old and old.get("kind") == kind \
+        else ""
+    made = (old or {}).get("made") or (old or {}).get("day") or ""
+    stale_text = ""
+    if moved:
+        stale_text = seen["stale_text"] = str(old.get("text") or "").strip()
         old = None
+        if stored.strip() == stale_text:
+            # The same words waiting on their card (put there from the pack): as old as the
+            # pack says, so set aside with it (keep_drafted), never checked again as new.
+            stored = ""
     refused = None
     for text, source in ((stored, "stored"), ((old or {}).get("text") if old and
                                               old.get("kind") == kind else "", "pack")):
@@ -763,9 +876,18 @@ def draft(item: dict, contacts_by_id: dict, threads_index: dict, tracker, earlie
             got = _checked(text, kind, name=name, title=title, company=company, contact=cid,
                            their_message=their, source=source,
                            card_only=card_only and source == "stored", today=today)
+            if source == "pack":            # its words keep the day they were made
+                got.update(made=made, knew=old.get("knew") or "")
             if got["status"] != "write":
                 return got
             refused = refused or got        # kept: a draft to rewrite on its findings
+    if moved and item.get("kind") in ("reply", "first_message"):
+        got = refused or _new(
+            "write", kind=kind, who="here", source="pack",
+            why="the draft written on %s came before %s, so it answers a conversation that "
+                "has moved on: write it again from the thread as it stands" % (made, moved))
+        got.update(stale=True, stale_text=stale_text)
+        return got
     if item.get("kind") == "reply":
         return refused or _new("write", kind=kind, who="here",
                                why="a reply answers what they said, which is in the log")
@@ -1241,7 +1363,9 @@ def render_pack(today: str, got: list[dict], contacts) -> str:
             out.append("Check before it goes: " + "; ".join(d["warnings"]))
         if d.get("roles_checked"):
             out.append("Open roles: " + d["roles_checked"] + ".")
-        out += ["<!-- draft id=%s kind=%s source=%s -->" % (i["id"], d["kind"], d["source"]),
+        out += ["<!-- draft made=%s%s -->" % (d.get("made") or today,
+                                              " knew=%s" % d["knew"] if d.get("knew") else ""),
+                "<!-- draft id=%s kind=%s source=%s -->" % (i["id"], d["kind"], d["source"]),
                 _FENCE + "text", d["text"], _FENCE, log_line(i, d["kind"]), ""]
     if todo:
         out += ["## Needs writing", ""]
@@ -1569,8 +1693,37 @@ def keep_drafted(got) -> list[str]:
     the card, unflagged, and finished it as ready (a person's copy, 2026-11-11). It reaches
     the card only once rewritten and passed (`keep_checked`)."""
     hold_for_role(got)
+    set_aside_overtaken(got)
     return keep((i.get("contact_id"), i["draft"]["text"]) for i in got
                 if i.get("half") == "contact" and i["draft"]["status"] == "ready")
+
+
+def set_aside_overtaken(got) -> list[str]:
+    """Each contact whose earlier draft this run found overtaken (`draft`'s `stale_text`),
+    where their card still holds those same words: set aside (state.OLDER, kept, never
+    deleted), so the page never offers it as ready. Judged by each pack's own day, a pack's
+    draft could be put back on the card with what it knew read afresh, and a reply drafted
+    in mid-November went on being offered past two rounds (the maintainer's copy,
+    2026-12-09). Words the person changed are theirs and stay. The ids set aside."""
+    from network import state
+    try:
+        import reading
+    except ImportError:
+        return []
+    out = []
+    for i in got:
+        words = str((i.get("draft") or {}).get("stale_text") or "").strip()
+        cid = str(i.get("contact_id") or "").strip()
+        if i.get("half") != "contact" or not words or not cid:
+            continue
+        try:
+            with open(reading.draft_path(cid), encoding="utf-8") as fh:
+                on_card = reading.note_body(fh.read()).strip()
+        except (OSError, ValueError):
+            continue
+        if on_card == words and state.park_draft(cid, as_name=state.OLDER):
+            out.append(cid)
+    return out
 
 
 def hold_for_role(got) -> list[str]:

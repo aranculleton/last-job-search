@@ -41,6 +41,20 @@ STRIP_PATTERNS = [
     r",\s*.*$",  # everything after comma (sub-entities)
 ]
 
+# Words that join a name or say what kind of employer it is, never which one: a match on
+# words alone leaves them out (match_score_optimized). A place is not one of them: it is
+# what tells one country's bank from another's.
+GENERIC_WORDS = frozenset({
+    "of", "the", "and", "for", "at", "de", "la", "le", "du", "des", "und", "et", "og", "af",
+    "til",
+    "bank", "banken", "banque", "insurance", "forsikring", "financial", "finance", "credit",
+    "union", "mutual", "trust", "capital", "company", "co", "corp", "corporation", "inc",
+    "ltd", "limited", "plc", "llc", "llp", "group", "holding", "holdings", "international",
+    "global", "services", "service", "solutions", "systems", "technologies", "technology",
+    "partners", "consulting", "management", "industries", "enterprises", "foundation",
+    "fonden", "kommune", "region", "university", "universitet", "hospital",
+})
+
 
 def fail_data_error(message):
     """Exit with a user-facing salary data setup error."""
@@ -228,26 +242,14 @@ def match_score_optimized(q_norm, q_ang, q_words_set, q_words_ang_set, query, en
         else:
             return 75
 
-    n_words = set(extract_core_words(entry_name))
-    if not q_words_set or not n_words:
-        return 0
-
-    overlap = q_words_set & n_words
-    if not overlap:
-        n_words_ang = {anglicize(w) for w in n_words}
-        overlap = q_words_ang_set & n_words_ang
-
-    if overlap:
-        if len(q_words_set) == 1:
-            q_word = list(q_words_set)[0]
-            if q_word in n_words or anglicize(q_word) in {anglicize(w) for w in n_words}:
-                return 70
-            else:
-                return 0
-
-        coverage = len(overlap) / len(q_words_set)
-        return int(30 + coverage * 40)
-
+    # A match on words alone counts only the words that name this employer, and needs every
+    # one of them the query has. "Bank", "of" and "Canada" were counted, a quarter of the
+    # query's words was enough, and three unrelated banks each showed one bank's pay (the
+    # maintainer's computer chat, 2026-12-09).
+    q_own = q_words_ang_set - GENERIC_WORDS
+    n_own = {anglicize(w) for w in extract_core_words(entry_name)} - GENERIC_WORDS
+    if q_own and n_own and q_own <= n_own:
+        return 70
     return 0
 
 

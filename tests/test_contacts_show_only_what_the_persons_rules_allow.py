@@ -869,7 +869,11 @@ def test_the_linkedin_download_card_names_no_tool(book):
         blob = json.dumps(book.model()["linkedin"])
     finally:
         os.remove(path)
-    assert "still wait" in blob and ".py" not in blob, blob[:400]
+    # The line is shown without the tool, and without the count of requests still waiting it
+    # kept from its day: To do's card counts them (the maintainer's copy, 2026-12-09;
+    # tests/test_one_count_of_requests_to_withdraw.py).
+    assert "3 new connections" in blob and ".py" not in blob, blob[:400]
+    assert "still wait" not in blob, blob[:400]
 
 
 def test_a_length_suggestion_counts_only_notes_written_since_the_persons_own_rule(tmp_path):

@@ -360,6 +360,9 @@ def test_words_about_what_was_shown_still_count(said, kind):
     "That's very blunt isn't it",
     "tell him I got an offer, less bite than what u said which is far ruder",
     "Stfu and tell him the offer",
+    # The page chat's audit of the maintainer's copy, 2026-12-09.
+    "make it shorter", "not like that", "that was wrong", "this is shit", "too cheesy",
+    "cut the first line", "shorter pls",
 ])
 def test_a_short_correction_of_a_draft_is_a_reaction(said):
     assert learned.reaction(said), said
@@ -380,6 +383,21 @@ def test_a_short_correction_of_a_draft_is_a_reaction(said):
     "the commute is far colder",
     "Duties include lecturing to new analysts",
     "No apologies needed, can you find me jobs",
+    "Is it wrong to apply to two roles at one employer?",
+    "make a list of the jobs I applied to",
+    "Is a shorter commute worth less pay?",
 ])
 def test_words_near_those_that_correct_nothing_are_no_reaction(said):
     assert learned.reaction(said) == "", said
+
+
+def test_a_probe_of_the_hook_is_cleared_without_touching_the_persons_record(profile):
+    """Agents trying the hook out put three fake reactions on a chat's list, and skipping
+    them wrote them into the person's learned file, reverted by hand twice (the page chat's
+    audit of the maintainer's copy, 2026-12-09)."""
+    learned.note_reaction("i hate this draft", "i hate this")
+    before = json.dumps(learned._data(), sort_keys=True)
+    assert learned.main(["skip", "--said", "i hate this draft", "--why", "a probe",
+                         "--not-theirs"]) in (0, None)
+    assert learned.pending() == []
+    assert json.dumps(learned._data(), sort_keys=True) == before

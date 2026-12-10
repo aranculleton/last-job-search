@@ -146,6 +146,18 @@ def has_letter(draft: dict | None) -> bool:
     return not (d.get("general") or d.get(RESUME_ONLY))
 
 
+# A resume for no posting (tools/general_resume.py): drafted as employer "General", kept in
+# documents/cv/general (its draft) and documents/cv (its files), never an application.
+GENERAL_COMPANY = "General"
+GENERAL_DRAFT_DIR = ("documents", "cv", "general")     # general_resume.DRAFT_DIR
+
+
+def is_general(draft: dict | None) -> bool:
+    """Is this the resume for no posting: marked so, or drafted for the employer "General"."""
+    d = draft if isinstance(draft, dict) else {}
+    return bool(d.get("general")) or str(d.get("company") or "").strip() == GENERAL_COMPANY
+
+
 LETTER_FIELDS = ("p1", "p2", "lead", "cl_bullets", "p4")
 
 
@@ -895,6 +907,30 @@ def _stamp(path) -> str:
         .strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def general_strays(base=None) -> list[str]:
+    """Folders under applications that hold only the checks of a resume for no posting
+    (verify.json naming the abbreviation "General"): left there by verify_batch.py before it
+    kept them beside that resume, each failed the person's own folder check (2026-12-09)."""
+    base = base or person.state("documents", "applications")
+    try:
+        names = sorted(d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d)))
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        folder = os.path.join(base, n)
+        if sorted(os.listdir(folder)) != ["verify.json"]:
+            continue
+        try:
+            with open(os.path.join(folder, "verify.json"), encoding="utf-8") as fh:
+                abbr = str(json.load(fh).get("abbr") or "")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if abbr.strip().lower() == GENERAL_COMPANY.lower():
+            out.append(folder)
+    return out
+
+
 def merge_twins(base=None) -> list[str]:
     """Each stray's files moved into its home, and the stray removed: a file the home
     lacks is moved; the same file in both is kept once; two different copies keep the
@@ -930,6 +966,16 @@ def merge_twins(base=None) -> list[str]:
         shutil.rmtree(stray, ignore_errors=True)
         lines.append(f"{os.path.basename(stray)}: {moved} file(s) moved into "
                      f"{os.path.basename(home)}")
+    # The checks of a resume for no posting, moved beside it (unless newer ones are there).
+    home = person.state(*GENERAL_DRAFT_DIR) if base is None else os.path.join(
+        os.path.dirname(os.path.dirname(base)), *GENERAL_DRAFT_DIR)
+    for stray in general_strays(base):
+        src, dst = os.path.join(stray, "verify.json"), os.path.join(home, "verify.json")
+        os.makedirs(home, exist_ok=True)
+        if not os.path.exists(dst) or _stamp(src) > _stamp(dst):
+            shutil.move(src, dst)
+        shutil.rmtree(stray, ignore_errors=True)
+        lines.append(f"{os.path.basename(stray)}: the general resume's checks moved beside it")
     return lines
 
 

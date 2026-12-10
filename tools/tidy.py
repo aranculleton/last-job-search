@@ -57,12 +57,12 @@ remembered (profile/tidy.json `runs`) until it is old enough to tidy.
 list_triggers returned, every page; `--details` what get_session returned for each chat
 `plan` asks about. Pure code apart from one `git branch` read; it calls no tool itself.
 
-A big job's chat is closed as soon as it reports back (send_message: "Finished <id>, on
-master, in chat <its id>"), not at the next tidy-up: the chat that answers the page reads it
-with get_session and runs `close`, which names the archive_session call only for one of the
-app's own job chats on this copy whose job has ended and whose work is on master; `closed`
-records it with the title it has now. The daily tidy-up stays the way out for a job chat
-that never reported.
+A big job's chat started before job chats stopped messaging (2026-11-10) is closed as soon as
+it reports back ("Finished <id>, on master, in chat <its id>"), not at the next tidy-up: the
+chat that answers the page reads it with get_session and runs `close`, which names the
+archive_session call only for one of the app's own job chats on this copy whose job has ended
+and whose work is on master; `closed` records it with the title it has now. The daily tidy-up
+is the way out for every other job chat. No step here sends a message to another chat.
 """
 from __future__ import annotations
 
@@ -490,15 +490,16 @@ def _record_path() -> str:
 
 # A finished job chat whose work is neither on master nor waiting on any branch on GitHub: its
 # save timed out, and its shortlist was in its container alone (the "Finding jobs" chat,
-# 2026-11-06). It is asked once to save its work (land.py --keep, seconds, no check), then
-# judged again when it answers, or SAVE_WAIT_S on with no answer: still not there, its work's
-# own card says it was lost, with Try again (page_db.lose), once, and the chat is put away.
+# 2026-11-06). Its own landing ran in the foreground before it stopped, so once its job has
+# ended SAVE_WAIT_S ago nothing more is coming: its work's own card says so, with Try again
+# (page_db.lose), once, and the chat is put away. It was asked to save first, by a message to
+# that chat; but a message between chats asks the person's approval every time and was refused
+# (2026-11-10), so the chat that answers the page met the refused prompt or stalled on it, and
+# the work was said lost all the same (the maintainer's computer chat, 2026-12-09). No chat is
+# messaged now: what reached GitHub is landed by the next landing, what did not is tried again.
 SAVE_WAIT_S = 30 * 60
 SAVE_ANSWER_S = 60
-# One message to the job chat, the only way to reach a chat that has finished; nothing comes
-# back by message: the next tidy-up sees the work on GitHub, or says it was lost. A message
-# between chats asks the person's approval each time, and the answer that was asked for here
-# made two (the second audit of 2026-11-10, C3).
+# Kept for a person's own tests that read it; never sent: no message goes between chats.
 SAVE_ASK = ("[app] Save {work}: your work for it is not on GitHub yet, so the page cannot show "
             "it. Run python3 tools/land.py --keep (it saves your work to GitHub in a minute, "
             "with no check), and do nothing else: never message another chat, and never write "
@@ -531,19 +532,23 @@ def _note_save(sid: str, **fields) -> None:
         fh.write("\n")
 
 
-def unsaved(sid: str, now: dt.datetime, record: dict, answered: bool = False) -> str:
-    """What is next for a finished job chat whose work never reached GitHub: "ask" (not asked
-    yet), "wait" (asked lately), "lost" (asked, and it answered or SAVE_WAIT_S went by with the
-    work still not there) or "said" (its card says so already)."""
+def unsaved(sid: str, now: dt.datetime, record: dict, answered: bool = False,
+            ended=None) -> str:
+    """What is next for a finished job chat whose work never reached GitHub: "wait" (its job
+    ended, or the chat was last used, under SAVE_WAIT_S before `now`: its own save may still be
+    on its way), "lost" (its work's card is to say so, with Try again) or "said" (it says so
+    already). `answered`: the chat reported back, after its landing ended, so nothing more is
+    coming and there is no wait. Never "ask": no chat is asked to save (SAVE_ASK)."""
     import app_model
     rec = (record or {}).get(sid) or {}
-    asked = app_model.parse_time(rec.get("asked"))
-    if asked is None:
-        return "ask"
     if rec.get("lost"):
         return "said"
-    age = (now - asked).total_seconds()
-    return "lost" if age >= SAVE_WAIT_S or (answered and age >= SAVE_ANSWER_S) else "wait"
+    if answered:
+        return "lost"
+    since = app_model.parse_time(ended)
+    if since is not None and (now - since).total_seconds() < SAVE_WAIT_S:
+        return "wait"
+    return "lost"
 
 
 # Work done on the person's computer: its save is pushed from there and brought to master by
@@ -954,13 +959,13 @@ def plan(chats: list[dict], triggers: list[dict], info: dict, reg: dict, listene
          renamed: dict | None = None) -> dict:
     """{"ask": [ids to read with get_session], "archive": [{id, title, why}],
     "rename": [{id, title, to}] (new_name; `renamed`, the ones asked for before, never again),
-    "keep": [{id, title, why}], "brief": [calls] or [], "save": [{id, title, work}],
-    "lost": [{id, title, work: [ids]}]}. `jobs` is finished_jobs(): a chat in it is not kept
-    for being used lately. `now` (else noon of `today`) times recent use; `on_github`, every
-    branch GitHub holds, tells a branch never pushed from one merged. With `job_items`
-    (job_items(), the page's records) and `saves` (the record of asks), a finished job chat
-    whose work never reached GitHub is asked to save it once ("save"), then its work said lost
-    ("lost") and the chat put away (unsaved)."""
+    "keep": [{id, title, why}], "brief": [calls] or [], "lost": [{id, title, work: [ids]}]}.
+    `jobs` is finished_jobs(): a chat in it is not kept for being used lately. `now` (else noon
+    of `today`) times recent use; `on_github`, every branch GitHub holds, tells a branch never
+    pushed from one merged. With `job_items` (job_items(), the page's records) and `saves` (the
+    record of what was said), a finished job chat whose work never reached GitHub is kept
+    SAVE_WAIT_S from its job's end, then its work is said lost on its own card, with Try again
+    ("lost"), once, and the chat put away (unsaved). No chat is ever messaged."""
     jobs = jobs or {}
     import routines
     now = now or dt.datetime.combine(today, dt.time(12), tzinfo=dt.timezone.utc)
@@ -1004,8 +1009,8 @@ def plan(chats: list[dict], triggers: list[dict], info: dict, reg: dict, listene
     ops = str((reg.get("ops_session") or {}).get("id") or "")
     brief = next((r for r in reg.get("routines") or [] if routines._is_brief(r)), None) or {}
     brief_chat = str((brief.get("chat") or {}).get("session_id") or "")
-    out: dict = {"ask": pending_ask, "archive": [], "keep": [], "brief": [], "save": [],
-                 "lost": [], "retiring": ret, "gone": []}
+    out: dict = {"ask": pending_ask, "archive": [], "keep": [], "brief": [], "lost": [],
+                 "retiring": ret, "gone": []}
 
     # The brief runs in a chat of its own, made with create_session and the copy attached
     # (routines.own_chat_calls; the maintainer, 2026-11-10). Bound to the chat that answers the
@@ -1333,16 +1338,13 @@ def plan(chats: list[dict], triggers: list[dict], info: dict, reg: dict, listene
             keep(ON_COMPUTER_KEPT)
             continue
         if local and sid in jobs and job_items is not None:
-            # Finished, not landed, nothing pushed: asked once, then said (unsaved).
+            # Finished, not landed, nothing pushed: kept while its own save may still come,
+            # then said once on its card, with Try again, never asked of the chat (unsaved).
             items = job_items.get(sid) or {}
-            next_step = unsaved(sid, now, saves or {})
-            if next_step == "ask":
-                out["save"].append({"id": sid, "title": title,
-                                    "work": (items.get("all") or [""])[0]})
-                keep("its work is not on GitHub yet; it is asked once to save it")
-                continue
+            ended = last if _after(last, jobs.get(sid)) else jobs.get(sid)
+            next_step = unsaved(sid, now, saves or {}, ended=ended)
             if next_step == "wait":
-                keep("it was asked to save its work a short while ago")
+                keep("its job ended a short while ago; its save may still be on its way")
                 continue
             if next_step == "lost":
                 out["lost"].append({"id": sid, "title": title, "work": items.get("done") or []})
@@ -1775,13 +1777,6 @@ def run_plan(a) -> int:
         _record([c["id"] for c in got["gone"]], {c["id"]: c["title"] for c in got["gone"]},
                 today.isoformat())
     import app_model
-    for c in got.get("save") or []:
-        ask = SAVE_ASK.format(work=c["work"] or "its job",
-                              listener=listener.get("chat") or me or "<your chat id>")
-        print(f"save {c['id']}: {c['title']} (its job finished, but its work never reached "
-              f"GitHub): send_message {json.dumps({'session_id': c['id'], 'message': ask}, ensure_ascii=False)}, "
-              "once, and keep the chat. Say nothing about it.")
-        _note_save(c["id"], work=c["work"], asked=app_model.stamp(at))
     for c in got.get("lost") or []:
         import page_db
         paths = page_db.lose(pagedb or {}, c["work"], at,
@@ -1989,9 +1984,9 @@ def close(sid: str, work: str, db: dict, info: dict, listener: dict, this_chat: 
     work is on master; else ("keep", why). `info` is get_session's record of that chat, so the
     title judged and recorded is the one it has now. Still running is expected: its report is
     the last thing it does. `github`: every branch GitHub holds (on_github). Given `now` and
-    `record` (saves()), a finished one whose work is on no branch GitHub holds is ("save",
-    why) the first time and ("lost", its title) once it answers with the work still not
-    there."""
+    `record` (saves()), a finished one whose work is on no branch GitHub holds is ("lost", its
+    title): it reported after its own landing ended, so nothing more is coming, and no chat is
+    asked to save (unsaved); once said, ("archive", its title)."""
     import page_db
     d = info.get(sid) or {}
     title = str(d.get("title") or "").strip()
@@ -2046,13 +2041,9 @@ def close(sid: str, work: str, db: dict, info: dict, listener: dict, this_chat: 
     if local and any(on_computer(v) for v in items.values()):
         return "keep", ON_COMPUTER_KEPT
     if local and now is not None:
-        # It reported, finished, with its work on no branch GitHub holds: asked once to save
-        # it, and once it has answered with the work still not there, said lost (unsaved).
+        # It reported, finished, with its work on no branch GitHub holds: its landing is over,
+        # so its card says the work was lost, with Try again, once (unsaved).
         step = unsaved(sid, now, record or {}, answered=True)
-        if step == "ask":
-            return "save", "its work is not on GitHub yet (" + ", ".join(local) + ")"
-        if step == "wait":
-            return "keep", "it was asked to save its work a short while ago"
         return ("lost" if step == "lost" else "archive"), title
     if local:
         return "keep", "its work is not on GitHub yet (" + ", ".join(local) + ")"
@@ -2185,21 +2176,14 @@ def run_close(a) -> int:
     what, said = close(a.id, a.work, db, read, listener, me, _repo(),
                        unmerged(own_branches(read)), on_github(), now=now, record=record,
                        fresh=bool(getattr(a, "fresh", False)))
-    if what == "save":
-        print(f"save {a.id}: {said}, and its job has finished: it is asked once to save it. "
-              f"send_message {json.dumps({'session_id': a.id, 'message': SAVE_ASK.format(work=a.work, listener=listener.get('chat') or me or '<your chat id>')}, ensure_ascii=False)}. "
-              "Keep the chat; nothing comes back by message: the next tidy-up (tidy.py plan) "
-              "finds the work saved, or says it was lost. Say nothing about it.")
-        _note_save(a.id, work=a.work, asked=app_model.stamp(now))
-        return 0
     if what == "lost":
         ids = [k for k, v in (db.get("work") or {}).items()
                if k == a.work or str((v.get("data") or {}).get("with") or "") == a.work]
         paths = page_db.lose(db, ids, now, os.path.join(a.dump, "lost"))
         _note_save(a.id, lost=app_model.stamp(now))
         if paths:
-            print(f"lost {a.id}: its job finished, but its work never reached GitHub and it "
-                  "had nothing to save when asked, so it is lost. Send this batch "
+            print(f"lost {a.id}: its job finished, but its work never reached GitHub, so it "
+                  "is lost. Send this batch "
                   "(ArtifactData batch), asking nobody: the work's own card says so in plain "
                   "words, with Try again. Say nothing else about it.")
             for p in paths:

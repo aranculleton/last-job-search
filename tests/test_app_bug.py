@@ -44,10 +44,17 @@ def copy(tmp_path, monkeypatch):
     git.mkdir()
     monkeypatch.setattr(app_bug, "_git_dir", lambda: str(git))
     monkeypatch.setattr(app_bug, "_head", lambda: "a" * 40)
+    # What the list of private words is built from, as one hash (inputs_key, read for real in
+    # the tests that build a copy): a test moves it on by setting "now".
+    built_from = {"now": "a" * 64}
+    monkeypatch.setattr(app_bug, "inputs_key", lambda: built_from["now"])
     monkeypatch.setattr(app_bug, "_version", lambda: "4.15.1")
     monkeypatch.setattr(app_bug, "_app_commit", lambda: "0123456789ab")
     monkeypatch.setattr(app_bug, "_where", lambda: "a cloud chat")
     monkeypatch.setattr(sync_app, "maintainers", lambda: True)
+    # The app's own words, as name_guard reads them from the app's master the copy fetched;
+    # the tests below that build a copy read them for real (_real_copy).
+    monkeypatch.setattr(app_bug, "_known", lambda: set(KNOWN))
     builds = []
 
     def build(out, tokens):
@@ -57,7 +64,8 @@ def copy(tmp_path, monkeypatch):
         return _Built()
     body = tmp_path / "bug.md"
     body.write_text(BODY, encoding="utf-8")
-    return {"git": git, "build": build, "builds": builds, "body": body, "tmp": tmp_path}
+    return {"git": git, "build": build, "builds": builds, "body": body, "tmp": tmp_path,
+            "built_from": built_from}
 
 
 def _check(copy, capsys, title="Sync stops on start", key="", body=None, hold=False):
@@ -154,14 +162,18 @@ def test_a_held_issue_keeps_its_tool_for_the_look(copy, capsys, monkeypatch):
     assert "these words find it: sync_app follow" in capsys.readouterr().out
 
 
-def test_the_denylist_is_built_once_and_again_when_the_copy_moves_on(copy, capsys, monkeypatch):
+def test_the_denylist_is_built_once_and_again_when_what_it_reads_moves_on(copy, capsys,
+                                                                          monkeypatch):
     _check(copy, capsys)
     _check(copy, capsys)
     assert len(copy["builds"]) == 1                     # kept, in the git folder
     assert (copy["git"] / app_bug.TOKENS).is_file()
     monkeypatch.setattr(app_bug, "_head", lambda: "b" * 40)
     _check(copy, capsys)
-    assert len(copy["builds"]) == 2                     # a new commit may name someone new
+    assert len(copy["builds"]) == 1                     # a landing alone changes nothing it reads
+    copy["built_from"]["now"] = "b" * 64
+    _check(copy, capsys)
+    assert len(copy["builds"]) == 2                     # a new row may name someone new
 
 
 def test_a_denylist_that_cannot_be_built_files_nothing(copy, capsys):
@@ -257,7 +269,7 @@ def test_a_held_issue_that_now_names_someone_stays_held(copy, capsys, monkeypatc
     monkeypatch.setattr(app_bug, "ROOT", str(copy["tmp"]))
     _check(copy, capsys, body=BODY + "Seen on the row for Wexmoor.\n", hold=True)
     copy["build"] = lambda out, tokens: (open(tokens, "w").write("Wexmoor\n"), _Built())[1]
-    monkeypatch.setattr(app_bug, "_head", lambda: "c" * 40)   # the copy moved on: built again
+    copy["built_from"]["now"] = "c" * 64          # the copy wrote someone down: built again
     assert app_bug.file_held(build=copy["build"], known=KNOWN) == 0
     out = capsys.readouterr().out
     assert "stays held" in out and "Wexmoor" not in out.split("stays held")[0]
@@ -290,6 +302,258 @@ def test_a_copy_not_the_maintainers_files_nothing_and_keeps_the_link(copy, capsy
     assert "files nothing" in out and "Something looks wrong" in out
     assert app_bug.main(["woken", "--trigger", "trig_EXAMPLEBUILDER"]) == 2
     assert not (copy["git"] / app_bug.STATE).exists()
+
+
+# ------------------------------------------------------------------ the person's link, checked
+#
+# The "Something looks wrong" link was written by the chat and checked only with name_guard
+# text, whose words came from the copy's own HEAD: a contact the person had saved read as a
+# word the app knew, and a one-word employer, an email or a phone was never looked for. One
+# tap made it public (the maintainer's computer chat, 2026-12-09). These build a copy on disk
+# and read the app's words for real, from the app's master as the sync fetches it.
+
+REAL_KNOWN = app_bug._known
+
+
+def _real_copy(tmp_path, monkeypatch, fetched=True, origin=""):
+    """A copy on disk: the app as fetched (refs/remotes/app/master), then the person's own
+    commit, whose contacts name someone and a one-word employer."""
+    import subprocess
+    import name_guard
+    repo = tmp_path / "repo"
+    (repo / "tools").mkdir(parents=True)
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c",
+                        "user.email=test@example.com", "-c", "commit.gpgsign=false", *args],
+                       check=True, capture_output=True)
+    git("init", "-q")
+    (repo / "tools" / "sync_app.py").write_text(
+        "# The Sync Stops On Start. What Happened: Version, Where, From\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "the app")
+    if fetched:
+        git("update-ref", app_bug.APP_REF, "HEAD")
+    if origin:
+        git("remote", "add", "origin", origin)
+    else:
+        (repo / "profile").mkdir()
+        (repo / "profile" / "person.json").write_text("{}\n", encoding="utf-8")
+        (repo / "network_contacts.csv").write_text(
+            "contact_id,name,company\nquillon_varga,Quillon Varga,Wexmoor\n", encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-q", "-m", "their contacts")
+    monkeypatch.setattr(app_bug, "ROOT", str(repo))
+    monkeypatch.setattr(name_guard, "ROOT", str(repo))
+    monkeypatch.setattr(app_bug, "_known", REAL_KNOWN)
+    return repo
+
+
+def _their_words(out, tokens):
+    # As build_app writes them: a contact by name, a tracker employer case-sensitive.
+    with open(tokens, "w", encoding="utf-8") as fh:
+        fh.write("Quillon Varga\n=Wexmoor\n")
+    return _Built()
+
+
+def _link(copy, capsys, body, title="Sync stops on start"):
+    copy["body"].write_text(body, encoding="utf-8")
+    code = app_bug.main(["link", str(copy["body"]), "--title", title], build=_their_words)
+    return code, capsys.readouterr().out
+
+
+def test_the_persons_link_is_printed_only_when_nothing_of_theirs_is_in_it(
+        copy, capsys, monkeypatch, tmp_path):
+    import name_guard
+    _real_copy(tmp_path, monkeypatch)
+    monkeypatch.setattr(sync_app, "maintainers", lambda: False)
+    # What let it through: the copy's own HEAD knows every contact it saved.
+    assert name_guard.names("Quillon Varga replied.", name_guard.vocabulary("HEAD")) == []
+    for leak, said, word in (
+            ("Quillon Varga replied, then it stopped.", "denylist entry 1", "Quillon"),
+            ("It stopped on the Wexmoor row.", "denylist entry 2", "Wexmoor"),
+            ("It stopped after q.varga" + "@" + "realmail.net wrote.", "email address", "varga"),
+            ("It stopped after 079" + "11 123456 rang.", "phone number", "123456"),
+            ("Brannock Quillfeather saw it stop.", "a full name the app has never carried",
+             "Brannock")):
+        code, out = _link(copy, capsys, BODY + leak + "\n")
+        assert code == 1 and "no link" in out and said in out, (leak, out)
+        assert "line 3 of what happened" in out, out
+        assert "issues/new" not in out and word not in out, out
+    code, out = _link(copy, capsys, BODY, title="Sync stops on Wexmoor")
+    assert code == 1 and "the title: denylist entry 2" in out and "Wexmoor" not in out
+    # Nothing of theirs: the link, with the version and where before what happened.
+    code, out = _link(copy, capsys, BODY)
+    assert code == 0, out
+    url = out.strip().splitlines()[-1]
+    assert url.startswith(f"https://github.com/{app_setup.APP_REPO}/issues/new?title=From%20a"
+                          "%20copy%3A%20Sync%20stops%20on%20start&body=Version%3A%204.15.1"), url
+    assert "Where%3A%20a%20cloud%20chat" in url and "KeyError" in url
+    # In the maintainer's own copy there is no link: check files it.
+    monkeypatch.setattr(sync_app, "maintainers", lambda: True)
+    code, out = _link(copy, capsys, BODY)
+    assert code == 2 and "issues/new" not in out and "app_bug.py check" in out
+
+
+def test_a_copy_that_has_not_fetched_the_app_checks_nothing_rather_than_trust_its_own_words(
+        copy, capsys, monkeypatch, tmp_path):
+    # It fell back to the copy's HEAD, whose saved contacts read as the app's own words.
+    _real_copy(tmp_path, monkeypatch, fetched=False)
+    code = app_bug.check(str(copy["body"]), "Sync stops", build=copy["build"])
+    assert code == 3 and "sync_app.py fetches" in capsys.readouterr().out
+    monkeypatch.setattr(sync_app, "maintainers", lambda: False)
+    code, out = _link(copy, capsys, BODY + "Quillon Varga replied.\n")
+    assert code == 3 and "sync_app.py fetches" in out and "issues/new" not in out
+    code, out = _link(copy, capsys, BODY)
+    assert code == 3 and "issues/new" not in out
+
+
+def test_with_the_app_fetched_a_saved_contact_is_still_a_name_the_app_never_carried(
+        copy, capsys, monkeypatch, tmp_path):
+    _real_copy(tmp_path, monkeypatch)
+    code, out = _check(copy, capsys, body=BODY + "Quillon Varga replied.\n")
+    assert code == 1 and "a full name the app has never carried" in out
+    code = app_bug.check(str(copy["body"]), "Sync stops", build=copy["build"])
+    assert code == 1 and "a full name the app has never carried" in capsys.readouterr().out
+
+
+def test_the_apps_own_checkout_reads_its_own_words(copy, monkeypatch, tmp_path):
+    # The builder's: the app's address, no profile, no fetch of itself to read.
+    _real_copy(tmp_path, monkeypatch, fetched=False, origin=sync_app.app_url())
+    assert app_bug._app_ref() == "HEAD" and "Sync" in app_bug._known()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="file modes are POSIX")
+def test_the_builders_list_of_private_words_is_this_users_alone(tmp_path, monkeypatch):
+    # Made with the default modes, the maintainer's private words sat readable by every
+    # account on the machine; the push gate keeps that folder 0700 and its own (the
+    # maintainer's computer chat, 2026-12-09).
+    import stat
+    import subprocess
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    cache = tmp_path / "cache" / "ljs-push-gate"
+    cache.mkdir(parents=True, mode=0o755)
+    os.chmod(cache, 0o755)                          # as an older gate or an umask left it
+    mine = tmp_path / "copy"
+    mine.mkdir()
+    subprocess.run(["git", "-C", str(mine), "init", "-q"], check=True)
+
+    def build(src, out, toks):
+        with open(toks, "w", encoding="utf-8") as fh:
+            fh.write("Quillon Varga\n")
+    old = os.umask(0o022)
+    try:
+        got = app_bug.copy_tokens(str(mine), build)
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE(os.stat(cache).st_mode) == 0o700
+    assert stat.S_IMODE(os.stat(got).st_mode) == 0o600
+    assert stat.S_IMODE(os.stat(str(got) + ".head").st_mode) == 0o600
+    # A folder that is a link to somewhere else is never written to or read.
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "elsewhere"))
+    (tmp_path / "elsewhere").mkdir()
+    os.symlink(cache, tmp_path / "elsewhere" / "ljs-push-gate")
+    with pytest.raises(RuntimeError, match="not this user's own folder"):
+        app_bug.copy_tokens(str(mine), build)
+
+
+# ------------------------------------------------------------------ the list's cost
+#
+# `check` was slow: the list of private words was kept only while stamped with HEAD, so every
+# landing made the next check build it again (about a minute, up to fifteen); the builder's
+# clone had no time limit, a list a stopped build left was taken for a new one, and a build
+# that ran out of time was said as a command's own error (the page chat's audit of the
+# maintainer's copy, 2026-12-09).
+
+REAL_INPUTS_KEY = app_bug.inputs_key
+
+
+def test_the_list_is_built_again_only_when_what_it_reads_changes(copy, monkeypatch, tmp_path):
+    import subprocess
+    repo = _real_copy(tmp_path, monkeypatch)
+    monkeypatch.setattr(app_bug, "inputs_key", REAL_INPUTS_KEY)
+    monkeypatch.setenv("LJS_PROFILE", str(repo / "profile"))
+    monkeypatch.setenv("LJS_STATE", str(repo))
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=Test", "-c",
+                        "user.email=test@example.com", "-c", "commit.gpgsign=false", *args],
+                       check=True, capture_output=True)
+    first = app_bug.inputs_key()
+    assert app_bug.inputs_key() == first
+    # A landing that touches nothing it reads: the same list.
+    (repo / "tools" / "other.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "app work")
+    assert app_bug.inputs_key() == first
+    # Someone written down, in the contact book or a prep note: built again.
+    book = repo / "network_contacts.csv"
+    book.write_text(book.read_text(encoding="utf-8") + "brannock_q,Brannock Quillfeather,X\n",
+                    encoding="utf-8")
+    second = app_bug.inputs_key()
+    assert second != first
+    git("add", "-A")
+    git("commit", "-q", "-m", "a contact")
+    assert app_bug.inputs_key() != second                  # its history is read too
+    third = app_bug.inputs_key()
+    (repo / "documents" / "acme").mkdir(parents=True)
+    (repo / "documents" / "acme" / "prep.md").write_text("# Prep\n", encoding="utf-8")
+    assert app_bug.inputs_key() != third
+    fourth = app_bug.inputs_key()
+    (repo / "documents" / "acme" / "notes.pdf").write_bytes(b"%PDF")   # never read by it
+    assert app_bug.inputs_key() == fourth
+
+
+def test_a_build_that_runs_out_of_time_is_said_plainly_after_saying_it_may_take_a_minute(
+        copy, capsys):
+    import subprocess
+
+    def slow(out, tokens):
+        raise subprocess.TimeoutExpired(["python3", "tools/build_app.py"], 900)
+    code = app_bug.check(str(copy["body"]), "Sync stops", build=slow, known=KNOWN)
+    out = capsys.readouterr().out
+    assert code == 3 and out.index("this can take a minute") < out.index("nothing filed")
+    assert "took longer than 15 minutes" in out and "build_app.py" not in out, out
+    # Kept, the list is read at once, with nothing said about a minute.
+    _check(copy, capsys)
+    code, out = _check(copy, capsys)
+    assert code == 0 and "this can take a minute" not in out
+
+
+def test_the_builders_clone_has_a_time_limit_and_a_stopped_build_leaves_nothing_used(
+        tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    mine = tmp_path / "copy"
+    mine.mkdir()
+    subprocess.run(["git", "-C", str(mine), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(mine), "remote", "add", "origin", str(tmp_path / "gone")],
+                   check=True)
+    real, clones = subprocess.run, []
+
+    def run(cmd, *a, **kw):
+        if cmd[:2] == ["git", "clone"]:
+            clones.append(kw.get("timeout"))
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout") or 0)
+        return real(cmd, *a, **kw)
+    monkeypatch.setattr(app_bug.subprocess, "run", run)
+    cache = os.path.join(str(tmp_path / "cache"), "ljs-push-gate")
+    os.makedirs(cache)
+    with open(os.path.join(cache, "tokens.new"), "w", encoding="utf-8") as fh:
+        fh.write("left by a build that was stopped\n")
+    seen = []
+
+    def nothing(src, out, toks):
+        seen.append(src)                    # writes no list
+    with pytest.raises(RuntimeError, match="could not be built"):
+        app_bug.copy_tokens(str(mine), nothing)
+    assert clones == [app_bug.CLONE_TIMEOUT_S] and seen == [str(mine)]
+    assert not os.path.exists(os.path.join(cache, "tokens"))
+
+    def slow(src, out, toks):
+        raise subprocess.TimeoutExpired(["build_app.py"], 900)
+    with pytest.raises(RuntimeError, match="took longer than 15 minutes"):
+        app_bug.copy_tokens(str(mine), slow)
 
 
 # ------------------------------------------------------------------ the builder's own needs

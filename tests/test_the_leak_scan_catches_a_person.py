@@ -64,6 +64,30 @@ def test_fiction_ranges_and_placeholders_pass(tmp_path, monkeypatch):
     assert _scan(t, monkeypatch=monkeypatch) == []
 
 
+def test_a_number_written_the_national_way_with_no_plus_is_a_phone_too(tmp_path):
+    # A UK mobile from its 0 and a US number with its area code in brackets passed the scan
+    # that guards public issues, pull requests and commits: it read only numbers that
+    # began with "+" (the maintainer's computer chat, 2026-12-09). Assembled at run time,
+    # so this file passes the scan it tests.
+    real = ["079" + "11 123456", "079" + "11123456", "079" + "11 123 456",
+            "016" + "1 496 0123", "020 " + "7946 0958",
+            "(415) " + "867-5309", "(415)" + "867-5309", "415-" + "867-5309"]
+    fiction = ["07700 " + "900123", "07700 " + "900 123", "(415) " + "555-0123",
+               "415-" + "555-0142"]
+    # Digits that are not a phone: a version, a date, a time, an id, an amount, a hash.
+    other = ["version 4.19.1", "2026-12-09", "10:30-11:45", "issue #2026", "£45,000-£55,000",
+             "commit 0123456789ab", "row 0123456789", "v0.12.3456.7890", "123-456-7890",
+             "1-800-555-0100", "http://localhost:8080/0123456789", "07:00 900 runs"]
+    t = tmp_path / "issue.txt"
+    t.write_text("\n".join(f"Seen with {x}." for x in real + fiction + other) + "\n",
+                 encoding="utf-8")
+    found = leak_scan.scan_text([str(t)], [])
+    assert found == [f"issue.txt:{n}: phone number" for n in range(1, len(real) + 1)], found
+    # The same in a tree, which the app's CI scans.
+    tree = _tree(tmp_path / "tree", {"notes.md": t.read_text(encoding="utf-8")})
+    assert len(leak_scan.scan(tree, [], leak_scan.load_allow(None))) == len(real)
+
+
 def test_an_example_handle_with_an_accented_letter_encoded_passes_and_a_real_one_does_not(
         tmp_path, monkeypatch):
     # "%C3%A9" is an é: an example handle may spell one so, and is still an example.
@@ -209,7 +233,8 @@ def test_a_phone_number_is_an_entry_in_the_forms_it_is_written_anywhere():
     au = "+61" + " 400 111 222"            # assembled, so this file passes the scan it tests
     assert build_app.phone_forms(au) == ["400 111 222", "0400 111 222"]
     assert build_app.phone_forms("0400 111 222") == ["0400 111 222"]
-    assert build_app.phone_forms("020 7946 0011") == ["020 7946 0011"]
+    london = "020 7946" + " 0011"          # assembled, as the number above is
+    assert build_app.phone_forms(london) == [london]
     # never a short group on its own: it would match everywhere
     for number in ("+44 7700 900123", "+1 416 555 0126", "416-555-0126"):
         assert all(len(f.replace(" ", "")) >= 7 for f in build_app.phone_forms(number)), number

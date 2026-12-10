@@ -32,10 +32,13 @@ def copy(tmp_path, monkeypatch):
     monkeypatch.setattr(app_bug, "ROOT", str(tmp_path))
     monkeypatch.setattr(app_bug, "_git_dir", lambda: str(git))
     monkeypatch.setattr(app_bug, "_head", lambda: "a" * 40)
+    monkeypatch.setattr(app_bug, "inputs_key", lambda: "a" * 64)
     monkeypatch.setattr(app_bug, "_version", lambda: "4.18.0")
     monkeypatch.setattr(app_bug, "_app_commit", lambda: "0123456789ab")
     monkeypatch.setattr(app_bug, "_where", lambda: "a cloud chat")
     monkeypatch.setattr(sync_app, "maintainers", lambda: True)
+    # The app's master fetched, as every sync fetches it: without it nothing is checked.
+    monkeypatch.setattr(app_bug, "_app_ref", lambda: app_bug.APP_REF)
 
     def build(out, tokens):
         with open(tokens, "w", encoding="utf-8") as fh:

@@ -331,9 +331,16 @@ def uncommented(text: str) -> str:
     return _HTML_COMMENT.sub("\n", text or "")
 
 
+# An apostrophe as a phone or a word processor types it (’, or the modifier letter ʼ) is the
+# one every rule is written for: "I’m reaching out", "It’s not about X. It’s about Y." and
+# "today’s fast-paced world" passed every hard rule (the maintainer's computer chat,
+# 2026-12-09). One character for one, so a finding's place in the text is unchanged.
+_APOSTROPHES = str.maketrans({"’": "'", "ʼ": "'"})
+
+
 def check(text: str, *, source: str = "") -> list[dict]:
     """Every finding in `text`. Empty list means it reads as written by a person."""
-    body = plain(uncommented(unquoted(text or "")))
+    body = plain(uncommented(unquoted(text or ""))).translate(_APOSTROPHES)
     out: list[dict] = []
     for _, m in banned_phrases(body):
         start = max(0, m.start() - 40)
@@ -385,11 +392,6 @@ def check(text: str, *, source: str = "") -> list[dict]:
     return out
 
 
-# The one rule a caller may lift. The house style is about a phrase recurring
-# from document to document, so a phrase of the person's own (networking.py
-# OWN_VOICE in a first note) or a light "hope" inside a live thread can share
-# it. A cliche, a dash, or a phrase the person has said never to use is never
-# lifted, whatever `allow` matches.
 # ------------------------------------------------------------ said aloud
 
 # An answer the person will say out loud is held to the spoken register, not the
@@ -500,7 +502,15 @@ def answer_findings(answer: str, question: str = "", seconds: int = 0) -> list[s
     return out
 
 
-ALLOWABLE = frozenset({"house-style"})
+# The rules a caller may lift. The house style is about a phrase recurring
+# from document to document, so a phrase of the person's own (networking.py
+# OWN_VOICE in a first note) or a light "hope" inside a live thread can share
+# it. The "I hope you are well" opener is lifted only where it is the person's own
+# words (their OPENER, a template, a message they approved): their OPENER "I hope you
+# are well" was refused in every first note the composer wrote with it (the
+# maintainer's computer chat, 2026-12-09). A cliche, a dash, or a phrase the person
+# has said never to use is never lifted, whatever `allow` matches.
+ALLOWABLE = frozenset({"house-style", "opener-hope"})
 
 
 def own_wording():

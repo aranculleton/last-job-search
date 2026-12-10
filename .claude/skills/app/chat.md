@@ -116,10 +116,13 @@ and fix what is theirs. Where it is the app's own fault, work round it for them 
 honest way the app allows, and add one line, once, never again for it, in plain words for
 someone who has never heard of GitHub: "This one is the app's, not yours: I've worked round
 it. If you'd like it fixed in a future update, tap here and press the green button (it only
-takes a moment): <link>". The link is a new issue on the app's own
-page (`app_setup.APP_REPO` + `/issues/new?title=...&body=...`) with what happened and the
-page's version only, never a name, an employer or anything else of theirs (`tools/name_guard.py
-text` on it first). Never ask them to report it, and never chase it (2026-10-30). **Look first**:
+takes a moment): <link>". The link is a new issue on the app's own page with what happened
+in the app's words, never a name, an employer or anything else of theirs, and only `python3
+tools/app_bug.py link <a file of what happened> --title "<what breaks>"` makes it: it checks
+the words for their own private words, any address or phone, and names the app has never
+carried, and prints the link only when they pass. Reword a line it names and run it again;
+never give a link it did not print. Never ask them to report it, and never chase it
+(2026-10-30). **Look first**:
 before the link, run `python3 tools/app_bug.py similar --title "<what breaks>"` and look as it
 prints, at the app's open issues and those closed lately. Where one is the same bug, there is no
 link: the line ends "I've worked round it, and it's already reported." (issue #221).

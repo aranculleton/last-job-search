@@ -1626,6 +1626,12 @@ def _msg_sent(r: Run) -> dict:
         step = step[:90].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
     then = (f" Next: {step}, {_weekday(nxt.isoformat())}." if nxt and nxt > r.day and step
             else f" Next: {_weekday(nxt.isoformat())}." if nxt and nxt > r.day else "")
+    stop = state.stop_said(row or {})
+    if stop is not None:
+        # A send after "no more messages" opens nothing: said, so the person is never left to
+        # think a follow-up will be offered (the maintainer's copy, 2026-12-09).
+        then = (f" No follow-up will be offered: you said no more messages to {who} on "
+                f"{_weekday(stop.isoformat())}.")
     return {"note": f"Logged as sent to {who} on {day}.{then}",
             "undo": {"action": "msg.unsent", "target": {"kind": "message", "contact": cid},
                      "value": {"kind": kind, "channel": channel, "text": text,
@@ -1909,7 +1915,8 @@ def _inmail_credits(r: Run) -> dict:
                     "people worth one, and keeps one back.", "undo": None}
 
 
-def _set_contact(r: Run, status: str, action: str, due: str, note: str) -> dict:
+def _set_contact(r: Run, status: str, action: str, due: str, note: str,
+                 reopen: bool = False) -> dict:
     cid = r.target.get("contact") or ""
     row, _ = _contact(cid)
     if row is None:
@@ -1917,7 +1924,8 @@ def _set_contact(r: Run, status: str, action: str, due: str, note: str) -> dict:
     before = {"status": row.get("status") or "", "next_action": row.get("next_action") or "",
               "due": row.get("next_action_due") or ""}
     code, out = _cli(_state(), ["set", cid, "--status", status, "--next-action", action,
-                                "--due", due, "--note", note, "--today", r.day.isoformat()])
+                                "--due", due, "--note", note, "--today", r.day.isoformat()]
+                     + (["--reopen"] if reopen else []))
     if code:
         raise Refused(_said(out))
     return before
@@ -1975,8 +1983,13 @@ def _person_stop(r: Run) -> dict:
     not the employer any more (them closed, everyone there not yet written to closed too,
     and no more roles or people from it); or in touch another way (no note drafted, the
     route kept as a conversation)."""
-    why = r.words() or "no more messages, said on the page"
+    st = _state()
+    why = r.words() or st.STOP_NOTE
     scope = str(r.value.get("scope") or "")
+    if scope != "other" and not st.STOP_WORDS.search(why):
+        # Kept in words the engine reads as a stop (state.stop_said), whatever words came with
+        # it: a stop it cannot read holds no follow-up.
+        why = f"{st.STOP_NOTE} ({why})"
     cid = r.target.get("contact") or ""
     target = {"kind": "person", "contact": cid}
     if scope == "other":
@@ -1990,7 +2003,6 @@ def _person_stop(r: Run) -> dict:
         return {"note": f"No more messages to {_first(cid)}.",
                 "undo": {"action": "person.status", "target": target, "value": before}}
     from company_key import key as _ckey
-    st = _state()
     row, _ = _contact(cid)
     company = str((row or {}).get("company") or r.value.get("employer") or "")
     k = _ckey(company)
@@ -2021,16 +2033,22 @@ def _person_status(r: Run) -> dict:
     status = r.words("status")
     if not status:
         raise Refused("Which status: none was given.")
+    st = _state()
+    # The person's own change on the page to a thread still going (the undo of a stop among
+    # them) is them opening it again on purpose: their "no more messages" is lifted
+    # (state.stop_said). Nothing else lifts it (the maintainer's copy, 2026-12-09).
+    reopen = status not in st.schema.TERMINAL
     before = _set_contact(r, status, str(r.value.get("next_action") or ""),
-                          str(r.value.get("due") or ""), r.words() or "changed on the page")
+                          str(r.value.get("due") or ""), r.words() or "changed on the page",
+                          reopen=reopen)
     cid = r.target.get("contact") or ""
     # The undo of "not the employer any more": everyone else it closed, and the employer.
-    st = _state()
     for o in r.target.get("others") or []:
         v = o.get("value") or {}
         _cli(st, ["set", o["contact"], "--status", v.get("status") or "not_contacted",
                   "--next-action", v.get("next_action") or "", "--due", v.get("due") or "",
-                  "--note", "brought back on the page", "--today", r.day.isoformat()])
+                  "--note", "brought back on the page", "--today", r.day.isoformat(),
+                  "--reopen"])
     if r.target.get("declined"):
         _undecline(str(r.target["declined"]))
     if r.target.get("parked"):

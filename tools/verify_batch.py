@@ -302,6 +302,11 @@ def _record(entry: dict, flags: list, resume_pages, letter_pages, letter: bool,
         # With the abbreviation the documents were written under, as outreach.py names it:
         # without it, before the tracker had a row, this was a second folder (2026-10-26).
         folder = outreach.app_folder(entry["company"], entry["role"], entry.get("abbr") or "")
+        # A resume for no posting is no application: its checks are kept beside it, never in
+        # a folder under applications that holds nothing else (a person's copy's own CI
+        # failed on documents/applications/general_<role>/, 2026-12-09).
+        if docpaths.is_general(entry):
+            folder = person.state(*docpaths.GENERAL_DRAFT_DIR)
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "verify.json"), "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

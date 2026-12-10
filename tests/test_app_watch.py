@@ -282,9 +282,39 @@ def test_a_look_that_runs_out_of_time_keeps_what_it_read(tmp_path, monkeypatch, 
     nothing again (2026-12-09)."""
     app, _ = _setup(tmp_path, monkeypatch)
     monkeypatch.setattr(app_watch, "BUDGET_S", -1)
-    assert app_watch.main([]) == 0
-    assert "the next sync carries on" in capsys.readouterr().out
+    # Never the day's look, and never "clean": marked as the day's, the rest waited a day
+    # (the page chat's audit, 2026-12-09).
+    assert app_watch.main([]) == 3
+    out = capsys.readouterr().out
+    assert "the next sync carries on" in out and "clean" not in out
     monkeypatch.setattr(app_watch, "BUDGET_S", 200)
     assert app_watch.main([]) == 0
     out = capsys.readouterr().out
     assert "1 branch(es), 1 new file" in out          # the cut look kept the list it used
+
+
+def test_many_files_are_read_from_one_buffer_by_offset(tmp_path, monkeypatch):
+    """Each file sliced the rest of the buffer off again, quadratic in its size: about 190 of
+    the look's 200 seconds over 80 MB in 4,000 files (the page chat's audit, 2026-12-09)."""
+    import subprocess
+    root = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    blobs = {}
+    for i in range(300):
+        body = (f"file {i}\n" + "x" * 2000 + "\n").encode()
+        r = subprocess.run(["git", "-C", str(root), "hash-object", "-w", "--stdin"], input=body,
+                           capture_output=True, check=True)
+        blobs[f"d/f{i}.txt"] = r.stdout.decode().strip()
+    monkeypatch.setattr(app_watch, "ROOT", str(root))
+    seen = {}
+    import leak_scan
+
+    def scan(d, *a, **k):
+        for p in blobs:
+            with open(os.path.join(d, p), encoding="utf-8") as fh:
+                seen[p] = fh.read()
+        return []
+    monkeypatch.setattr(leak_scan, "scan", scan)
+    assert app_watch._files_findings(blobs, []) == []
+    assert len(seen) == 300 and all(seen[f"d/f{i}.txt"].startswith(f"file {i}\n")
+                                    for i in range(300))

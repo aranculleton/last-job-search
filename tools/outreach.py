@@ -178,12 +178,32 @@ def check_note(note):
     return problems
 
 
+# The room a note keeps for its reader's first name while it still says "[name]": a name as
+# long as most get ("Christopher", "Konstantinos"). Measured with the six characters of
+# "[name]", a 296-character note went out at 301 to a Christopher, past LinkedIn's 300 (the
+# maintainer's computer chat, 2026-12-09).
+LONG_FIRST_NAME = 12
+
+
+def sent_length(note, a=None) -> int:
+    """How many characters `note` runs to once "[name]" is the reader's first name: the name
+    the posting gives (`contact_person`, "<name> (<their title>)" as it is kept) where there
+    is one, else room for a long one (LONG_FIRST_NAME). Counted as LinkedIn's counter
+    counts, in UTF-16 units (compose.sent_chars): an emoji is two."""
+    raw = re.split(r"\s*[(,]", str((a or {}).get("contact_person") or ""), maxsplit=1)[0]
+    name = (_tone.greeting_name(raw) if _tone is not None else (raw.split() or [""])[0]) \
+        if raw.strip() else ""
+    sent = note.replace("[name]", name or "x" * LONG_FIRST_NAME)
+    return len(sent.encode("utf-16-le")) // 2
+
+
 def short_note(a, limit=None):
     """The note cut to fit a connection request, for someone not yet connected.
 
     The note runs to about 470 characters, which goes as a message to a
     connection or as an InMail, never as a connection request (300 characters on
-    Premium, 200 on a free account). Same pieces, fewer of them.
+    Premium, 200 on a free account). Same pieces, fewer of them, each measured as
+    it is sent, with the reader's name in it (`sent_length`).
     """
     limit = limit or (_schema.LIMITS["connection_note_chars"] if _schema else 200)
     company, role = R.short_name(a["company"]), a["role"]
@@ -193,7 +213,7 @@ def short_note(a, limit=None):
     ask = _ask_for(a)
     for parts in ((opening, hook, ask), (opening, ask), (opening,)):
         note = " ".join(x for x in parts if x)
-        if len(note) <= limit:
+        if sent_length(note, a) <= limit:
             return note
     return ""
 
@@ -427,7 +447,7 @@ def write(a, meta, today):
                 "day as the application. Replace [name]. Do not attach anything.\n\n")
         f.write("---\n\n" + note + "\n\n---\n\n")
         f.write(f"Words: {len(note.split())}. Characters: {len(note)}.\n\n")
-        if len(note) > limit:
+        if sent_length(note, a) > limit:
             short = short_note(a, limit)
             # An InMail only where the plan has them: a free account has none.
             inmail = (_schema.LIMITS.get("inmail_credits_per_month", 0) if _schema else 0) > 0

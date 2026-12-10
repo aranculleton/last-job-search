@@ -149,10 +149,16 @@ def _files_findings(files: dict[str, str], tokens) -> list[str]:
         cat = subprocess.run(["git", "-C", ROOT, "cat-file", "--batch"],
                              input="".join(f"{b}\n" for b in files.values()).encode(),
                              capture_output=True).stdout
+        # Walked by offset: slicing the rest off at each file copied the whole buffer again
+        # every time, about 190 of the look's 200 seconds over 80 MB in 4,000 files (the page
+        # chat's audit of the maintainer's copy, 2026-12-09).
+        at = 0
         for path in files:
-            head, _, cat = cat.partition(b"\n")
+            nl = cat.find(b"\n", at)
+            nl = len(cat) if nl < 0 else nl
+            head, at = cat[at:nl], nl + 1
             size = int(head.split()[2]) if len(head.split()) == 3 else 0
-            data, cat = cat[:size], cat[size + 1:]
+            data, at = cat[at:at + size], at + size + 1
             full = os.path.join(d, path)
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "wb") as fh:
@@ -178,6 +184,7 @@ def _text_findings(label: str, text: str, tokens) -> list[str]:
 
 
 BUDGET_S = 200    # a look's own time, inside the sync's five minutes for it
+CARRIES_ON = "the next sync carries on"
 PER_PAGE = 50     # API's per_page
 # Pages of pull requests read at most in one look: ten requests of the sixty an hour
 # GitHub allows a reader with no account, and five hundred pull requests.
@@ -337,7 +344,7 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
                    "prs_since": ""} if fresh else {})})
         findings, _aside = build_app.without_aside(findings, denylist, when, f"{REFS}master", ROOT)
         return findings, (f"{len(done_branches)} of {len(by_branch)} branches' new files checked "
-                          "so far; the next sync carries on")
+                          "so far; " + CARRIES_ON)
     seen -= {b for files in again.values() for b in files.values() if "blob " + b in still}
     newest = max([str(p.get("updated_at") or "") for p in prs] + [since])
     # The pull request mark stops short of the oldest one with a finding, so it is read
@@ -418,6 +425,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("  Every match, where it is: python3 tools/app_watch.py --all")
         return 1
+    if summary.endswith(CARRIES_ON):
+        # Cut short at its budget: nothing found so far, but not the day's look. Marked as the
+        # day's, the rest waited until the next day (the page chat's audit of the maintainer's
+        # copy, 2026-12-09); unmarked, the next sync carries on.
+        print(f"App watch: nothing found so far ({summary}).")
+        return 3
     print(f"App watch: clean ({summary}).")
     return 0
 

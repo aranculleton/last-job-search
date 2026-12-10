@@ -62,7 +62,12 @@ def add(folder: str, question: str, answer: str, note: str = "", draft: bool = F
         text = f"# Screening answers: {role or '<role>'} at {company or '<company>'}\n\n"
     new = block(question, answer, note, draft)
     q = _one_line(question)
-    same = re.compile(r"^###\s+" + re.escape(q) + r"[^\n]*\n(?:(?!^###\s|^---\s*$).*\n?)*", re.M)
+    # The whole question, never its start: "...in Canada?" answered again replaced "...in
+    # Canada? (Yes/No)", another question's answer (the maintainer's computer chat,
+    # 2026-12-09). Only the flag the sheet writes after a question may follow it.
+    same = re.compile(r"^###[ \t]+" + re.escape(q)
+                      + r"(?:[ \t]+\*\*\(decide per application\)\*\*)?[ \t]*\n"
+                      + r"(?:(?!^###\s|^---\s*$).*\n?)*", re.M)
     if same.search(text):
         text = same.sub(lambda _m: new, text, count=1)
     else:

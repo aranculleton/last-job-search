@@ -18,9 +18,9 @@ page waited on every tap (2026-10-29). `next` never hands one to this chat to ru
   `next` printed it (where it says `<your chat id>`, put that in first, from `get_session`
   with no id). That chat runs the one item, pins its progress, finishes it, lands it on
   master (`land.py` in the foreground, so it ends when the landing has), brings the page up
-  to date itself and takes the next job waiting. It never messages this chat: a message
-  between chats asks the person's approval every time, and was refused (2026-11-10). It never
-  publishes, watches or answers the page, and is titled `Job search: <title>`, never the same
+  to date itself and takes the next job waiting. **No chat messages another**: a message
+  between chats asks the person's approval every time, and was refused (2026-11-10), so no
+  step here makes `send_message`. It never publishes, watches or answers the page, and is titled `Job search: <title>`, never the same
   as another job's chat at work; it puts itself away once its work is saved and nothing else
   waits, and the daily tidy puts away one that could not.
 - **A question typed in the page's Chat gets a chat of its own too** (`Last Job Search · Chat
@@ -84,10 +84,10 @@ send its batch, so the results are on the page. Then close that chat: `get_sessi
 --work <id> --dump "$D" --details <that file>`; do what it prints (`archive_session`, then
 `tidy.py closed <its id>`). It names the archive only for one of the app's own job chats on
 this copy whose job has ended and whose work is on master; any other it keeps, for the daily
-tidy-up. A finished one whose work never reached GitHub gets a `save` line (make its
-send_message, once: that chat saves its work and sends nothing back; the next tidy-up finds it
-saved) and, if it still is not there, a `lost` line (send its batch: the work's own card says so, with Try again) and the
-archive; the daily tidy-up does the same for one that never reported. Then `wake` with the same folder (step 3 again), so a job waiting for a free place
+tidy-up. A finished one whose work never reached GitHub gets a `lost` line (send its batch:
+the work's own card says so, with Try again) and the archive; the daily tidy-up does the same,
+half an hour after its job ended, for one that never reported. Work that did reach GitHub the
+next landing brings in by itself. Then `wake` with the same folder (step 3 again), so a job waiting for a free place
 starts now, and land this turn's work (step 5).
 
 Drafting and audits are never moved below this chat's model. The other chats are never

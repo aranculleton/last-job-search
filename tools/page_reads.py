@@ -522,6 +522,8 @@ def fresh_read(dump: str, now: dt.datetime | None = None) -> dict:
 # A result can come in pages even under the limit (the store's own size cap): 47 of a
 # helper's 78 screen records came back with a next_cursor, and nothing said to read on
 # (the maintainer's copy, 2026-12-02).
+# Said with every read: on 2 Dec a read of the screens came back with 47 of 78 and a cursor,
+# and only two of the read steps said to follow it (the page chat's audit, 2026-12-09).
 PAGED = ("; where a result gives a next_cursor, read that collection again with it (query.cursor) "
          "into the same folder until none comes")
 
@@ -730,21 +732,21 @@ def read_screens_again(dump: str) -> bool:
 
 NEED_SCREENS = ("view: another chat drew the page since this copy last did, so its screens are "
                 "read now: ArtifactData query, collections {colls}, url <the page>, limit 1000, "
-                "out_dir \"{dump}\" (the same folder; never list or open what they save), {keep}then "
-                "run this again.")
+                "out_dir \"{dump}\" (the same folder; never list or open what they save" + PAGED
+                + "), {keep}then run this again.")
 
 
 SCREENS_AGAIN = ("view: the copy this checkout keeps of the page lacks a screen the page holds, so "
                  "its screens are read now: ArtifactData query, collection screen, url {url}, "
                  "limit 1000, out_dir \"{dump}\" (the same folder; never list or open what they "
-                 "save), {keep}then run this again.")
+                 "save" + PAGED + "), {keep}then run this again.")
 
 
 LATE = ("view: before this batch ends, read what came in while the work ran (taps and work "
         "asked for since this wake's read), so a tap made meanwhile is applied now, never left "
         "for the person's next message: ArtifactData query, each of these in one message, url "
-        "{url}, out_dir \"{dump}\" (the same folder; never list or open what they save), {keep}then "
-        "run this same command again: {queries}")
+        "{url}, out_dir \"{dump}\" (the same folder; never list or open what they save" + PAGED
+        + "), {keep}then run this same command again: {queries}")
 
 
 def keep_step(dump: str) -> str:
@@ -863,8 +865,8 @@ def needs(dump: str) -> list[str]:
 
 AGAIN = ("reads: what this checkout last wrote to the page's work did not all reach it, so the "
          "work not finished is read again: ArtifactData query, url {url}, out_dir \"{dump}\" "
-         "(the same folder; never list or open what it saves), {keep}then run {then} again: "
-         "{queries}")
+         "(the same folder; never list or open what it saves" + PAGED + "), {keep}then run {then} "
+         "again: {queries}")
 
 
 def again(dump: str) -> list[dict]:

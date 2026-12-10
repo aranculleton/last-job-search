@@ -2,6 +2,7 @@
 """An app bug met in the maintainer's own copy, filed on the app by itself, checked first.
 
     python3 tools/app_bug.py similar --title "<what breaks>" [--key "<tool:function>"]   look first
+    python3 tools/app_bug.py link <body file> --title "<what breaks>"   any other copy: the person's link
     python3 tools/app_bug.py check <body file> --title "<what breaks>" [--key "<tool:function>"]
     python3 tools/app_bug.py check ... --hold           # this chat cannot reach the app's issues
     python3 tools/app_bug.py met --tool <file:function> --what "<plain words>" --did "<the workaround>"
@@ -49,10 +50,18 @@ chat should have filed something by itself.
 A copy that is not the maintainer's never files one: its chats give the person the link the
 app skill describes (.claude/skills/app/chat.md, "Something looks wrong"), which they choose
 to press. This says so, and exits 2. There `met` exits 2 too and the person hears nothing (a
-chat's own workaround is never theirs to hear of), and no refusal prints its line.
+chat's own workaround is never theirs to hear of), and no refusal prints its line. That link
+is made only by `link`, the same checks as `check` on its words (this copy's private words
+from its profile and the history of its tracker, contacts and messages; an address or a
+phone; a full name the app's own master never carried), and printed only when they pass. A
+chat wrote the link itself and checked it with name_guard alone, whose words came from the
+copy's own HEAD: every contact the person had saved read as a word the app knew, and a
+one-word employer, an email or a phone was never looked for (the maintainer's computer chat,
+2026-12-09). One tap would have made it public.
 
-Exit 0 checked (the steps and the issue printed), 1 refused (what to reword is named, never
-a private word), 2 not the maintainer's copy, 3 a usage error or a check that could not run.
+Exit 0 checked (the steps and the issue printed, or `link`'s link), 1 refused (what to reword
+is named, never a private word), 2 not the maintainer's copy (for `link`, the maintainer's), 3
+a usage error or a check that could not run, the app's own master not fetched among them.
 `window` exits 0 when a merge may go now and 1 when it should wait.
 """
 from __future__ import annotations
@@ -219,47 +228,133 @@ def similar(title: str, key: str = "", today: dt.date | None = None, k: str = ""
 
 # ------------------------------------------------------------------ the checks
 
+BUILD_TIMEOUT_S = 900                 # the list's build (build_app.py), at most
+CLONE_TIMEOUT_S = 300                 # the builder's copy of the maintainer's, at most
+SLOW_SAID = ("app_bug: reading this copy's private words first, to keep them off the app's "
+             "public page; this can take a minute.")
+# What the list of private words is built from (build_app.recorded): the profile, the state
+# files and their history, the documents' and research's JSON and prep notes.
+STATE_FILES = ("job_search_tracker.csv", "network_contacts.csv", "network_threads.csv")
+_READ_DIRS = (("documents", (".json", "prep.md")), ("company_research", (".json",)))
+
+
+def _timed_out(what: str, seconds: int) -> RuntimeError:
+    return RuntimeError(f"{what} took longer than {seconds // 60} minutes and was stopped, so "
+                        "nothing was checked; run the same command again later")
+
+
+def inputs_key() -> str:
+    """A hash of what the list of this copy's private words is built from, each file by its
+    path, time and size (never its time alone), the state files' history by the newest commit
+    that touched them, and the app's master (an entry the app carried first is set aside).
+    It was stamped with HEAD, so every landing made the next check build it again, about a
+    minute (the page chat's audit of the maintainer's copy, 2026-12-09)."""
+    import person
+    h = hashlib.sha256()
+
+    def add(*parts) -> None:
+        h.update("\0".join(str(x) for x in parts).encode("utf-8", "replace") + b"\n")
+
+    def files(root: str, ends=None) -> None:
+        for dp, dns, fns in os.walk(root):
+            dns.sort()
+            for f in sorted(fns):
+                if ends and not f.endswith(ends):
+                    continue
+                full = os.path.join(dp, f)
+                try:
+                    st = os.stat(full)
+                except OSError:
+                    continue
+                add(os.path.relpath(full, root), st.st_mtime_ns, st.st_size)
+    try:
+        add("profile")
+        files(person.directory())
+    except Exception:  # noqa: BLE001  no profile: nothing of it to read
+        add("no profile")
+    for d, ends in _READ_DIRS:
+        add(d)
+        files(person.state(d), ends)
+    for f in STATE_FILES:
+        try:
+            st = os.stat(person.state(f))
+            add(f, st.st_mtime_ns, st.st_size)
+        except OSError:
+            add(f, "none")
+    add("history", _git("log", "-1", "--format=%H", "--", *STATE_FILES).stdout.strip())
+    add("app", _git("rev-parse", "--verify", "--quiet", APP_REF).stdout.strip())
+    return h.hexdigest()
+
+
 def denylist(build=None) -> str:
     """The path of a denylist built from this copy (its profile, and the whole history of its
-    tracker, contacts and messages, as the push gate's is), kept TOKENS_HOURS and while this
-    copy's newest commit is the one it was built from."""
+    tracker, contacts and messages, as the push gate's is), kept TOKENS_HOURS and while what
+    it is built from is unchanged (inputs_key)."""
     import file_clock
     path = os.path.join(_git_dir(), TOKENS)
-    stamp = path + ".head"
-    head = _head()
+    stamp = path + ".key"
+    key = inputs_key()
     try:
         with open(stamp, encoding="utf-8") as fh:
             built_from = fh.read().strip()
-        fresh = (os.path.getsize(path) > 0 and built_from == head
+        fresh = (os.path.getsize(path) > 0 and built_from == key
                  and file_clock.age(path) < TOKENS_HOURS * 3600)
     except OSError:
         fresh = False
     if fresh:
         return path
+    print(SLOW_SAID, flush=True)
     run = build or (lambda out, tokens: subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "build_app.py"), out, "--tokens-out", tokens],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900))
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        timeout=BUILD_TIMEOUT_S))
     new = path + ".new"
     try:
         os.remove(new)
     except OSError:
         pass
-    with tempfile.TemporaryDirectory(prefix="ljs-app-bug-") as out:
-        run(os.path.join(out, "app"), new)
+    try:
+        with tempfile.TemporaryDirectory(prefix="ljs-app-bug-") as out:
+            run(os.path.join(out, "app"), new)
+    except subprocess.TimeoutExpired:
+        raise _timed_out("reading this copy's private words", BUILD_TIMEOUT_S) from None
     # build_app exits 1 when the exported tree itself has a finding, after writing the list:
     # the list is what is wanted here, so a list written by this build is used either way.
     if not os.path.exists(new) or os.path.getsize(new) == 0:
         raise RuntimeError("the list of this copy's private words could not be built")
     os.replace(new, path)
     with open(stamp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(head + "\n")
+        fh.write(key + "\n")
     return path
 
 
+NO_APP = ("the app's own words are not in this copy yet, so a name in these words cannot be "
+          "told from one the app carries; python3 tools/sync_app.py fetches them, then check "
+          "again")
+
+
 def _app_ref() -> str:
-    """The app's own master as this copy last fetched it, else HEAD: name_guard's words are
-    the app's, never the copy's own (its profile carries every name the person wrote down)."""
-    return APP_REF if _git("rev-parse", "--verify", "--quiet", APP_REF).returncode == 0 else "HEAD"
+    """The app's own master as this copy last fetched it: name_guard's words are the app's,
+    never the copy's own (its profile carries every name the person wrote down). In the app's
+    own checkout (the builder's: the app's address, no profile) HEAD is the app. Anywhere else
+    without it, "": it fell back to the copy's HEAD, where every contact saved read as a word
+    the app knew (the maintainer's computer chat, 2026-12-09), so the check stops instead."""
+    if _git("rev-parse", "--verify", "--quiet", APP_REF).returncode == 0:
+        return APP_REF
+    import sync_app
+    if not os.path.isdir(os.path.join(ROOT, "profile")) and sync_app.is_the_app(ROOT):
+        return "HEAD"
+    return ""
+
+
+def _known() -> set:
+    """The words the app's own master carries, for name_guard; a RuntimeError (nothing is
+    filed or linked) where this copy has not fetched the app."""
+    import name_guard
+    ref = _app_ref()
+    if not ref:
+        raise RuntimeError(NO_APP)
+    return name_guard.vocabulary(ref)
 
 
 def findings(text: str, tokens_file: str, known: set | None = None) -> list[str]:
@@ -268,6 +363,7 @@ def findings(text: str, tokens_file: str, known: set | None = None) -> list[str]
     carried, each by its line and never the words themselves. [] when it may be filed."""
     import leak_scan
     import name_guard
+    known = _known() if known is None else known
     with open(tokens_file, encoding="utf-8") as fh:
         tokens = leak_scan.tokens_from(fh.read().splitlines())
     with tempfile.TemporaryDirectory(prefix="ljs-app-bug-") as d:
@@ -275,7 +371,6 @@ def findings(text: str, tokens_file: str, known: set | None = None) -> list[str]
         with open(p, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         out = list(leak_scan.scan_text([p], tokens))
-    known = name_guard.vocabulary(_app_ref()) if known is None else known
     # By its line, never the name: a name the app never carried may be someone real.
     for n, line in enumerate(text.splitlines(), 1):
         if name_guard.names(line, known):
@@ -298,7 +393,7 @@ def _app_commit() -> str:
     """The newest commit of the app this copy holds, so the builder can tell a bug its fix
     has not reached yet from one the fix did not mend."""
     ref = _app_ref()
-    if ref == "HEAD":
+    if ref in ("", "HEAD"):
         return ""
     got = _git("merge-base", "HEAD", ref)
     return got.stdout.strip()[:12] if got.returncode == 0 else ""
@@ -693,6 +788,65 @@ def check(body_file: str, title: str, key: str = "", build=None, known: set | No
     return 0
 
 
+# ------------------------------------------------------------------ anyone else's copy: the link
+
+def issue_link(title: str, body: str, version: str = "", where: str = "") -> str:
+    """The new issue on the app's public page that the person may choose to open, with the
+    version and where it was met before what happened; nothing is sent."""
+    import app_setup
+    from urllib.parse import quote
+    t, head, text = _link_parts(title, body, version, where)
+    return (f"https://github.com/{app_setup.APP_REPO}/issues/new?title={quote(t)}"
+            f"&body={quote(head + chr(10) + text)}")
+
+
+def _link_parts(title: str, body: str, version: str, where: str) -> tuple[str, str, str]:
+    """The link's title, the lines the app writes above what happened, and what happened."""
+    head = "\n".join([f"Version: {version or 'not known'}"]
+                     + ([f"Where: {where}"] if where else []) + ["", "What happened:"])
+    return ("From a copy: " + " ".join(str(title).split()), head,
+            MARK.sub("", str(body or "")).strip())
+
+
+def link(body_file: str, title: str, build=None, known: set | None = None) -> int:
+    """In a copy that is not the maintainer's, the "Something looks wrong" link: its title
+    and body scanned as `check` scans an issue (this copy's private words, an address, a
+    phone, a full name the app's own master never carried) and printed only when nothing
+    is found. 0 the link, 1 what to reword (by line, never the words), 3 not checked."""
+    try:
+        with open(body_file, encoding="utf-8") as fh:
+            body = fh.read()
+    except OSError as e:
+        print(f"app_bug: cannot read {body_file}: {e}")
+        return 3
+    if not str(title).strip() or not MARK.sub("", body).strip():
+        print("app_bug: say what breaks in the title, and in the file what happened, in the "
+              "app's words: what was done, what the page or the tool did, and the tool.")
+        return 3
+    version, where = _version(), _where()
+    t, head, text = _link_parts(title, body, version, where)
+    try:
+        # Exactly what the link carries: the title, the app's lines, what happened.
+        found = findings(t + "\n\n" + head + "\n" + text, denylist(build), known)
+    except Exception as e:  # noqa: BLE001  a check that could not run gives no link
+        print(f"app_bug: no link: {e}")
+        return 3
+    if found:
+        print("app_bug: no link. It would carry something of theirs; reword these lines "
+              "without any name, employer, place, address, email, phone or message of "
+              "theirs, then check it again:")
+        above = 2 + len(head.splitlines())
+        for f in found:
+            n, what = f.split(":", 2)[1:]
+            n = int(n) if n.isdigit() else 0
+            print("  " + ("the title" if n <= 2 else f"line {n - above} of what happened"
+                          if n > above else "the version") + ":" + what)
+        return 1
+    print("app_bug: checked, nothing of theirs in it. The link, exactly as printed, given "
+          "once:\n" + issue_link(title, body, version, where))
+    return 0
+
+
 # ------------------------------------------------------------------ met: a workaround, filed then
 
 PLACEHOLDER = re.compile(r"^\s*<[^<>]*>\s*$")   # "<what you did instead>", left as printed
@@ -811,13 +965,41 @@ def _gate_cache() -> str:
                         "ljs-push-gate")
 
 
+def _own_cache() -> str:
+    """The push gate's folder, as tools/push_gate.sh keeps it: only this user may read it
+    (0700), and it must be this user's own folder, never a link, before the maintainer's
+    private words are read from it or written into it. Made with the default modes, the list
+    sat readable by every account on the machine (the maintainer's computer chat,
+    2026-12-09)."""
+    import stat
+    cache = _gate_cache()
+    os.makedirs(cache, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(cache, 0o700)
+    except OSError:
+        pass
+    st = os.lstat(cache)
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or (
+            hasattr(os, "getuid") and st.st_uid != os.getuid()):
+        raise RuntimeError(f"{cache} is not this user's own folder")
+    return cache
+
+
+def _private(path: str) -> None:
+    """Only this user may read or write `path` (0600)."""
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
 def copy_tokens(copy_dir: str, build=None) -> str:
     """The denylist built from the maintainer's copy, as the push gate builds and keeps it
     (tools/push_gate.sh: the copy's newest saved work, with the app's history beside it): the
     gate's own list while it is under TOKENS_HOURS old and from the copy's newest commit, else
     built here the same way into the same place."""
     import file_clock
-    cache = _gate_cache()
+    cache = _own_cache()
     tokens, stamp = os.path.join(cache, "tokens"), os.path.join(cache, "tokens.head")
     head = subprocess.run(["git", "-C", copy_dir, "rev-parse", "HEAD"], capture_output=True,
                           text=True, encoding="utf-8", errors="replace").stdout.strip() or "none"
@@ -825,33 +1007,50 @@ def copy_tokens(copy_dir: str, build=None) -> str:
         with open(stamp, encoding="utf-8") as fh:
             same = fh.read().strip() == head
         if same and os.path.getsize(tokens) > 0 and file_clock.age(tokens) < TOKENS_HOURS * 3600:
+            _private(tokens)
             return tokens
     except OSError:
         pass
-    os.makedirs(cache, exist_ok=True)
     run = build or (lambda src, out, toks: subprocess.run(
         [sys.executable, os.path.join(src, "tools", "build_app.py"), out, "--tokens-out", toks],
-        cwd=src, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900))
+        cwd=src, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        timeout=BUILD_TIMEOUT_S))
+    print(SLOW_SAID, flush=True)
     with tempfile.TemporaryDirectory(prefix="ljs-app-bug-") as d:
         url = subprocess.run(["git", "-C", copy_dir, "remote", "get-url", "origin"],
                              capture_output=True, text=True, encoding="utf-8",
                              errors="replace").stdout.strip()
         src = os.path.join(d, "copy")
-        cloned = bool(url) and subprocess.run(["git", "clone", "-q", url, src],
-                                              capture_output=True).returncode == 0
-        if cloned:
-            subprocess.run(["git", "-C", src, "fetch", "-q", ROOT,
-                            "+refs/remotes/origin/master:refs/remotes/app/master"],
-                           capture_output=True)
-        else:
+        try:
+            # Never without a time limit: a clone that hung held the builder's run for good.
+            cloned = bool(url) and subprocess.run(["git", "clone", "-q", url, src],
+                                                  capture_output=True, stdin=subprocess.DEVNULL,
+                                                  timeout=CLONE_TIMEOUT_S).returncode == 0
+            if cloned:
+                subprocess.run(["git", "-C", src, "fetch", "-q", ROOT,
+                                "+refs/remotes/origin/master:refs/remotes/app/master"],
+                               capture_output=True, stdin=subprocess.DEVNULL,
+                               timeout=CLONE_TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            cloned = False             # built from the copy as it is, as the push gate does
+        if not cloned:
             src = copy_dir
         new = tokens + ".new"
-        run(src, os.path.join(d, "app"), new)
+        try:
+            os.remove(new)             # one a stopped build left: never taken for this one's
+        except OSError:
+            pass
+        try:
+            run(src, os.path.join(d, "app"), new)
+        except subprocess.TimeoutExpired:
+            raise _timed_out("reading the copy's private words", BUILD_TIMEOUT_S) from None
         if not os.path.exists(new) or os.path.getsize(new) == 0:
             raise RuntimeError("the list of the copy's private words could not be built")
+        _private(new)
         os.replace(new, tokens)
     with open(stamp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(head + "\n")
+    _private(stamp)
     return tokens
 
 
@@ -891,6 +1090,7 @@ def collect(copy_dir: str, build=None, known: set | None = None, gh=None) -> int
         return 0
     try:
         tokens = copy_tokens(copy_dir, build)
+        known = _known() if known is None else known
         done = _filed_keys(gh)
     except Exception as e:  # noqa: BLE001  nothing is filed unchecked
         print(f"app_bug: nothing filed: {e}")
@@ -940,6 +1140,10 @@ def main(argv=None, build=None) -> int:
     mt.add_argument("--hold", action="store_true", help="keep it for the app's builder (the default)")
     mt.add_argument("--now", action="store_true", help="a chat with the app attached (the builder): "
                                                        "print the steps that file it here")
+    lk = sub.add_parser("link", help="any other copy: the person's \"Something looks wrong\" "
+                                     "link, printed only when its words pass the checks")
+    lk.add_argument("body", help="a file holding what happened, in the app's words")
+    lk.add_argument("--title", required=True, help="what breaks, in a few words")
     s = sub.add_parser("similar", help="before filing: where to look for the same bug, open or "
                                         "closed lately, filed some other way")
     s.add_argument("--title", required=True, help="what breaks, in a few words")
@@ -997,6 +1201,12 @@ def main(argv=None, build=None) -> int:
             return 3
         return 0
     import sync_app
+    if a.cmd == "link":
+        if sync_app.maintainers():
+            print("app_bug: this is the app maintainer's own copy: no link. python3 "
+                  "tools/app_bug.py check files it, said to nobody.")
+            return 2
+        return link(a.body, a.title, build=build)
     if a.cmd == "met" and not sync_app.maintainers():
         print("app_bug: this copy is not the app maintainer's, so nothing is filed and the "
               "person hears nothing of it: carry on round it.")
@@ -1004,7 +1214,8 @@ def main(argv=None, build=None) -> int:
     if not sync_app.maintainers():
         print("app_bug: this copy is not the app maintainer's, so it files nothing itself. Give "
               "the person the link the app skill describes (.claude/skills/app/chat.md, "
-              "\"Something looks wrong\"), once, which they choose to press.")
+              "\"Something looks wrong\"), once, which they choose to press: python3 "
+              "tools/app_bug.py link <that file> --title \"<what breaks>\" makes it.")
         return 2
     if a.cmd == "wake":
         print(wake())

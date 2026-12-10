@@ -10,6 +10,7 @@ into draft.json outside the fence; it is saved as fit_to_page saves now.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import subprocess
@@ -40,6 +41,17 @@ def test_the_first_render_dates_the_draft_and_later_ones_keep_it():
     assert a["letter_date"] == d["letter_date"] == R.gen._long_date()
     again = R.build(dict(a, letter_date="4 March 2026"))
     assert again["letter_date"] == "4 March 2026"
+
+
+def test_the_first_render_dates_the_letter_on_the_persons_own_day(monkeypatch):
+    """The computer's clock dated it: a cloud chat runs on UTC, so a letter drafted in the
+    person's evening was dated tomorrow and kept that date in its draft.json (the maintainer's
+    computer chat, 2026-12-09). Their day here is the computer's day before."""
+    theirs = dt.date.today() - dt.timedelta(days=1)
+    monkeypatch.setattr(R.gen.person, "today", lambda now=None: theirs)
+    a = _draft()
+    R.build(a)
+    assert a["letter_date"] == R.gen._long_date(theirs)
 
 
 def test_the_letter_prints_the_kept_date(tmp_path, monkeypatch):

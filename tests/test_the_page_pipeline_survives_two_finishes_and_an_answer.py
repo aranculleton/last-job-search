@@ -84,8 +84,11 @@ def read(r, name, *args, now=NOW):
             listing += query(r, out, json.loads(line))
     # Where the app's hook is registered it keeps the versions after the read by itself and
     # `reads` asks for no step; here, with no Claude to run it, the test does what it does.
+    # The read here is a cloud chat's (ArtifactData), whose name the app's matcher names; the
+    # suite itself runs as if on a computer (tests/conftest.py), where the desktop app's
+    # names are not named yet (page_db.hook_keeps_versions).
     import page_db
-    assert page_db.hook_keeps_versions() or "app.py versions" in said, said
+    assert page_db.hook_keeps_versions(cloud=True) or "app.py versions" in said, said
     code, out_said = app_in(r, "versions", out, text="\n".join(listing))
     assert code == 0, out_said
     return out

@@ -137,6 +137,36 @@ def test_out_of_auto_the_card_is_up_at_once_and_nothing_is_started(tmp_path, mon
     assert computer.starter_mode(allow, "default", T, str(tmp_path / "a2"))["batches"] == []
 
 
+def test_a_starter_waiting_on_its_allow_looks_again_for_two_hours_at_most(tmp_path):
+    """Its looks were counted from now while it waited on its Allow, so the cap never applied:
+    asked two days before, out of Auto, with the person away, every wake started the next
+    ten-minute look, about 144 wakes a day each re-reading its whole history (the
+    maintainer's computer chat, 2026-12-09). Counted from the ask, the Allow's as the mode's."""
+    db = _with(_db(WORK))
+    old = _apply(db, computer.starter_waits(db, "allow", T - timedelta(days=2),
+                                            str(tmp_path / "a")))
+    assert computer.starter_asks(old) == "allow"
+    for mins in (0, 10, 20):
+        got = computer.starter_mode(old, "default", T + timedelta(minutes=mins),
+                                    str(tmp_path / f"o{mins}"))
+        assert got["batches"] == [] and got["next"].startswith("not auto:"), got
+        assert "run_in_background" not in got["next"], (mins, got["next"])
+    # Asked just now: it looks again by itself, as for its mode, until MODE_LOOK_FOR_S.
+    new = _apply(db, computer.starter_waits(db, "allow", T, str(tmp_path / "n")))
+    soon = computer.starter_mode(new, "default", T + timedelta(minutes=10), str(tmp_path / "s"))
+    assert "run_in_background true" in soon["next"] and \
+        f"sleep {computer.MODE_LOOK_S}" in soon["next"]
+    late = T + timedelta(seconds=computer.MODE_LOOK_FOR_S + 60)
+    assert "run_in_background" not in computer.starter_mode(new, "default", late,
+                                                            str(tmp_path / "l"))["next"]
+    # An ask with no time on record never looks without end.
+    blank = _with(_db(WORK))
+    blank["meta"]["computer_starter"]["data"].update(waits_for="mode", asks_at=None)
+    assert computer.starter_asks(blank) == "mode"
+    assert "run_in_background" not in computer.starter_mode(blank, "default", T,
+                                                            str(tmp_path / "b"))["next"]
+
+
 def test_a_starter_already_stuck_out_of_auto_is_put_right_by_its_next_wake(tmp_path, monkeypatch):
     """An install updated with its starter already waiting days on its mode (a refusal wrote
     the ask): the next wake reads the mode, and once it is Auto the work starts, with no other

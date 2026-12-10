@@ -570,11 +570,13 @@ master cannot see work sitting on another chat's branch, and builds it a second 
    the chat, a whole turn, 2026-11-11). Where it says the save before it is still at work,
    the cloud's message at the end of the turn about uncommitted or unpushed work is that
    save: answer it with nothing, no git command and no waiting. What it could not do is said
-   once by the next read (`land.github_waiting`). A chat whose next step
-   needs the landing done (a job's own chat), or a scheduled run that must see it end, runs
-   plain `python3 tools/land.py --message "<what changed>"` instead, in the foreground or
-   the background; never a `pgrep` loop to wait on it, which matches its own command line
-   and never ends (2026-11-10). It does every step on this side, each git command on its own: saves and
+   once by the next read (`land.github_waiting`). Every chat
+   lands this way, a scheduled run included. The one exception is a big job's own chat
+   (its steps carry it, `app.LAND_AND_WAIT`): it runs plain `python3 tools/land.py --message
+   "<what changed>"` in the foreground, because straight after it says whether its work
+   landed or puts itself away, and a chat put away ends a landing still running. Never a
+   `pgrep` loop to wait on it, which matches its own command line and never ends
+   (2026-11-10). It does every step on this side, each git command on its own: saves and
    commits, `git fetch origin master` and `git merge --no-edit origin/master`, runs
    `./tools/ci_local.sh --quick`, and only when that is green `git push -u origin HEAD`
    (a network failure is retried; nothing is ever forced). **When every file it changes

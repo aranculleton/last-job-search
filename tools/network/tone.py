@@ -913,6 +913,12 @@ def _placeholder(text) -> list:
             for m in _PLACEHOLDER.finditer(text)]
 
 
+def placeholders(text) -> list[str]:
+    """The gaps left unfilled in a message ("[name]", "<role>", "{company}", "TBD"), as
+    written: a message holding one is never ready to send."""
+    return [m.group(0) for m in _PLACEHOLDER.finditer(str(text or ""))]
+
+
 def _spacing(text) -> list:
     return [Violation("spacing", " ".join(m.group(0).split()))
             for m in _SPACING.finditer(text)]
