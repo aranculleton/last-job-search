@@ -100,18 +100,69 @@ def salary_band() -> tuple[int, int, int]:
     return n(floor.group(1)), n(target.group(1)), n(target.group(2))
 
 
+# The mark between a label and its answer ("Sponsorship required: No", a table's "| No |"),
+# never a space alone: "sponsorship no matter what" is no answer.
+_SPONSOR_SEP = r"[ \t*_]*[:|?\-\u2013\u2014][ \t*_:|?\-\u2013\u2014]*"
+# The ways a profile says no, read before any yes and taken out of the text before a yes is
+# looked for: "No sponsorship is required.", "No visa sponsorship required." and
+# "Sponsorship required: No" each held "sponsorship ... required", only the exact "no
+# sponsorship required" was read as no, and the sheet answered Yes to the one question most
+# likely to be filtered on (the maintainer's computer chat, 2026-12-09).
+_SPONSOR_NO = re.compile(
+    r"\bno (?:visa |work )?sponsorship (?:is |will be )?(?:required|needed)\b"
+    r"|\b(?:visa |work )?sponsorship(?: (?:is |will be )?(?:required|needed))?" + _SPONSOR_SEP
+    + r"(?:no|none|not (?:required|needed))\b"
+    r"|\bsponsorship (?:is |will )?(?:not|no longer) (?:be )?(?:required|needed)\b"
+    r"|\b(?:do|does|did|will|would|shall)\s+not\s+(?:\w+\s+){0,6}?(?:need|require)\s+"
+    r"(?:visa\s+|work\s+)?sponsorship\b"
+    r"|\b(?:don['\u2019]?t|doesn['\u2019]?t|won['\u2019]?t|never)\s+(?:\w+\s+){0,6}?"
+    r"(?:need|require)\s+(?:visa\s+|work\s+)?sponsorship\b"
+    r"|\b(?:need|needs|require|requires) no (?:visa |work )?sponsorship\b", re.I)
+# A yes written as an answer ("Sponsorship required: Yes"), then a yes said as a statement.
+_SPONSOR_YES_ANSWER = re.compile(
+    r"\b(?:visa |work )?sponsorship(?: (?:is |will be )?(?:required|needed))?" + _SPONSOR_SEP
+    + r"yes\b", re.I)
+_SPONSOR_YES = re.compile(
+    r"\bsponsorship (?:is |will be )?(?:required|needed)\b"
+    r"|\b(?:need|needs|require|requires|will need)\s+(?:visa\s+|work\s+)?sponsorship\b", re.I)
+# A question as a form asks it, or words in quotes, is nobody's position: "Is sponsorship
+# required?" beside "No sponsorship required." is one no.
+_ASKED = re.compile(r"[^.!?\n]*\?|\"[^\"\n]{0,300}\"|\u201c[^\u201d\n]{0,300}\u201d")
+
+
+def sponsorship_said(text: str) -> tuple[bool, bool]:
+    """(says no, says yes): whether `text` states that sponsorship is not required, and
+    whether, once every way of saying no is taken out, it states that it is."""
+    no = bool(_SPONSOR_NO.search(text or ""))
+    rest = _SPONSOR_NO.sub(" ", text or "")
+    yes = bool(_SPONSOR_YES_ANSWER.search(rest)) or bool(_SPONSOR_YES.search(_ASKED.sub(" ", rest)))
+    return no, yes
+
+
 def requires_sponsorship() -> bool:
     """What the profile says, in so many words, and never a default.
 
     Checked rather than assumed. If the sponsorship position ever changes, this
     answer must change the same day the profile changes, not whenever somebody
-    remembers this file exists. The profile says "no sponsorship required" or
-    "sponsorship required"; anything else raises.
+    remembers this file exists. The profile says no ("No sponsorship is required",
+    "Sponsorship required: No", "does not require sponsorship") or yes ("sponsorship
+    required"); a no stands over a yes said in passing, and saying neither, or both as
+    answers, raises rather than guess.
     """
-    text = _read(CLAUDE_MD) + _read(PROFILE)
-    if re.search(r"no sponsorship required", text, re.I):
+    text = _read(CLAUDE_MD) + "\n" + _read(PROFILE)
+    no, yes = sponsorship_said(text)
+    # A no stands over a yes said in passing ("skips roles that require sponsorship"), as it
+    # did before: refused for that, a profile that says no plainly got no answer at all (the
+    # maintainer's copy, rehearsed 2026-12-10). Only a yes written as an answer
+    # ("Sponsorship required: Yes") beside a no is two answers, and is never guessed.
+    if no and _SPONSOR_YES_ANSWER.search(_SPONSOR_NO.sub(" ", text)):
+        raise MissingFact(
+            "The profile says both that sponsorship is required and that it is not. This "
+            "answer is the one most likely to be filtered on, so it is not guessed: say it "
+            "one way in the profile.")
+    if no:
         return False
-    if re.search(r"\bsponsorship (?:is )?required\b", text, re.I):
+    if yes:
         return True
     raise MissingFact(
         "The profile no longer states whether sponsorship is required. This "
@@ -205,13 +256,42 @@ def render(company: str = "", role: str = "", posting: str = "") -> str:
     return "\n".join(lines) + "\n"
 
 
-def main() -> int:
+# One answer as the file holds it: its heading, then everything up to the next one or the
+# closing note.
+_BLOCK = re.compile(r"^###[ \t]+(.+?)[ \t]*\n(?:(?!^###[ \t]|^---[ \t]*$).*\n?)*", re.M)
+_FLAG = re.compile(r"\s*\*\*\(decide per application\)\*\*$")
+
+
+def _keep_added(body: str, old: str) -> str:
+    """`body`, the sheet as written now, with every answer the folder's earlier sheet held
+    that this one does not write: the form's own questions tools/form_answers.py added ("Why
+    us?"), kept before the closing note. The sheet was written whole, and a redraft reran it
+    (tools/record_drafts.py), so every answer added to the form was lost (the maintainer's
+    computer chat, 2026-12-09). An answer only this file writes, flagged to decide per
+    application, is never kept from the old sheet."""
+    written = {_FLAG.sub("", m.group(1)).strip() for m in _BLOCK.finditer(body)}
+    added = []
+    for m in _BLOCK.finditer(old or ""):
+        if _FLAG.search(m.group(1)):
+            continue
+        q = m.group(1).strip()
+        if q and q not in written:
+            written.add(q)
+            added.append(m.group(0).rstrip("\n") + "\n\n")
+    if not added:
+        return body
+    foot = re.search(r"^---[ \t]*$", body, re.M)
+    at = foot.start() if foot else len(body)
+    return body[:at] + "".join(added) + body[at:]
+
+
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--slug", help="application folder under documents/applications/")
     ap.add_argument("--company", default="")
     ap.add_argument("--role", default="")
     ap.add_argument("--print", dest="show", action="store_true")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     posting = ""
     if a.slug:
@@ -235,6 +315,11 @@ def main() -> int:
     folder = person.state("documents", "applications", a.slug)
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, "screening_answers.md")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            body = _keep_added(body, fh.read())
+    except OSError:
+        pass                    # the first sheet in this folder: nothing added to keep
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(body)
     print(f"screening_answers: wrote {local_path.rel(path, ROOT)}")

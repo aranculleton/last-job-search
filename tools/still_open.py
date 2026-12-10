@@ -11,11 +11,12 @@ guess from their age which were worth sending, and one could have passed a
 deadline stated in its own posting. The posting page says whether it is still
 taking applications, so this asks it.
 
-A page that cannot be fetched, or that fetches without the closure line, reads
-as `unknown` or `open`, never as closed: a false "closed" throws away a live
-application, and a false "open" costs one look. Closure is only claimed on the
-posting's own top card phrase, because the same words appear in the "similar
-jobs" rail of a live posting.
+A page that cannot be fetched, that the site refused, or that fetches without the
+closure line, reads as `unknown` or `open`, never as closed: a false "closed"
+throws away a live application, and a false "open" costs one look. Closure is
+only claimed where the site answers that the page is not found or gone (404,
+410), or on the posting's own top card phrase, because the same words appear in
+the "similar jobs" rail of a live posting.
 
 It asks the way every other fetcher in the app asks: as itself, never as a
 browser; nothing to a portal the person has switched off (tools/portals.py);
@@ -52,17 +53,33 @@ UA = "last-job-search/1.0 (personal job search; contact via GitHub)"
 APP_HOSTS = {"linkedin-search": "linkedin.com", "freehire-search": "freehire.me"}
 
 # The phrases a closed posting prints about itself. LinkedIn's is in the top
-# card ("No longer accepting applications"); ATS pages say the job is gone.
+# card ("No longer accepting applications"); ATS pages say the job is gone. "This job
+# posting is no longer available" and "...is no longer open" read as open (the maintainer's
+# computer chat, 2026-12-09): any word a board calls a posting by, then "is no longer".
 CLOSED = re.compile(
-    r"no longer accepting applications|this job is no longer available|"
+    r"no longer accepting applications|"
     r"job (?:posting )?has expired|position has been filled|"
-    r"this (?:job|position|posting) (?:is )?no longer (?:open|active|available)", re.I)
+    r"\b(?:job|position|posting|role|vacancy|opening|requisition|listing|advert)"
+    r"(?: (?:posting|listing|advert|ad))?(?: you are looking for| you're looking for)?"
+    r" (?:is )?no longer (?:open|active|available|accepting)", re.I)
 # Where the phrase has to sit to be about THIS posting and not a neighbour.
 TOP_CARD = re.compile(r"top-card|topcard|job-header|posting-header|jobs-unified-top-card", re.I)
 
 
-def verdict(html: str) -> str:
-    """open, closed, or unknown, from a fetched posting page."""
+# What the site's answer says before the page is read: a posting taken down answers "not
+# found" (404) or "gone" (410); any other refusal (403 not allowed, 429 slow down, a 5xx
+# fault) says nothing about the posting. A page over 2,000 characters read as open whatever
+# the answer was, an error page included (the maintainer's computer chat, 2026-12-09).
+GONE = frozenset({404, 410})
+
+
+def verdict(html: str, status: int | None = None) -> str:
+    """open, closed, or unknown, from a fetched posting page and the status the site answered
+    with (None where it was not had: the page alone decides)."""
+    if status in GONE:
+        return "closed"
+    if status is not None and not 200 <= status < 300:
+        return "unknown"
     if not html or len(html) < 2000:
         return "unknown"
     for m in CLOSED.finditer(html):
@@ -124,7 +141,13 @@ _ANSWER = re.compile(r"\nlast-job-search-curl (\d{3}) ?(\S*)\s*$")
 
 
 def fetch(url: str, timeout: int = 20) -> str:
-    """The page, or "" when it could not be had. The gates for `url` are the caller's
+    """The page, or "" when it could not be had (`answer`, without its status)."""
+    return answer(url, timeout)[1]
+
+
+def answer(url: str, timeout: int = 20) -> tuple:
+    """(the status the site answered with, the page): (None, "") when it could not be had,
+    and None for a status curl did not report. The gates for `url` are the caller's
     (`blocked`); a redirect is followed only where they allow the next address too."""
     for _hop in range(MAX_REDIRECTS + 1):
         pace(url)
@@ -134,20 +157,20 @@ def fetch(url: str, timeout: int = 20) -> str:
                                  capture_output=True, text=True, timeout=timeout + 10,
                                  encoding="utf-8", errors="replace")
         except (OSError, subprocess.TimeoutExpired):
-            return ""
+            return None, ""
         if out.returncode != 0:
-            return ""
+            return None, ""
         page = out.stdout or ""
         m = _ANSWER.search(page)
         if not m:
-            return page
+            return None, page
         page, code, then = page[:m.start()], m.group(1), m.group(2)
         if not (code.startswith("3") and then):
-            return page
+            return int(code), page
         if blocked(then):
-            return ""
+            return None, ""
         url = then
-    return ""
+    return None, ""
 
 
 def check(statuses: set[str], path: str = TRACKER) -> list[dict]:
@@ -162,7 +185,12 @@ def check(statuses: set[str], path: str = TRACKER) -> list[dict]:
         elif why:
             v = "unknown"
         else:
-            v = verdict(fetch(url))
+            code, page = answer(url)
+            v = verdict(page, code)
+            if code in GONE:
+                why = "the posting's page is gone"
+            elif v == "unknown" and code is not None and not 200 <= code < 300:
+                why = "the site would not show the page just now"
         out.append({"company": r.get("company"), "role": r.get("role"), "status": r.get("status"),
                     "date": r.get("date"), "deadline": r.get("deadline") or "", "verdict": v,
                     "url": url, "why": why})

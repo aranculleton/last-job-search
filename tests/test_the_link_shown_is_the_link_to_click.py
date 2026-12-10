@@ -148,6 +148,37 @@ def test_a_posting_on_a_sibling_board_is_never_called_closed():
     assert al.shown(row, now=NOW, read=_reader([]), boards=BOARD)["link_status"] == "closed"
 
 
+def test_a_posting_is_found_by_its_id_on_the_board_wherever_its_address_differs():
+    """Only the board's exact address counted as listed, so a posting linked at
+    boards.greenhouse.io and listed at job-boards.greenhouse.io, or listed at the employer's
+    own careers page with ?gh_jid=, read as closed (the maintainer's computer chat,
+    2026-12-09)."""
+    listing = [
+        {"title": "Supply Chain Analyst", "location": "Leeds", "id": "gh-123",
+         "url": "https://job-boards.greenhouse.io/oakmere/jobs/123"},
+        {"title": "Senior Data Analyst", "location": "Leeds", "id": "gh-456",
+         "url": "https://careers.oakmere.example/open-roles?gh_jid=456"},
+    ]
+    for url, listed in (("https://boards.greenhouse.io/oakmere/jobs/123", listing[0]),
+                        ("https://boards.greenhouse.io/oakmere/jobs/456", listing[1]),
+                        ("https://careers.oakmere.example/open-roles/?gh_jid=123", listing[0])):
+        row = {"company": "Oakmere Foods", "title": "Planner", "portal": "greenhouse", "url": url}
+        got = al.shown(row, now=NOW, read=_reader([], rows=listing), boards=BOARD)
+        assert (got["link_status"], got.get("apply_url")) == ("open", listed["url"]), url
+        assert got["link_check"].startswith("open on Oakmere Foods's own board, checked"), url
+
+
+def test_a_title_still_listed_is_looked_at_before_a_posting_is_called_closed():
+    """Its link no longer on the board, but a role of its title still there: that role is
+    the one to apply to, never "closed" (the maintainer's computer chat, 2026-12-09)."""
+    row = {"company": "Oakmere Foods", "title": "Senior Data Analyst", "location": "Leeds",
+           "portal": "greenhouse", "url": "https://boards.greenhouse.io/oakmere/jobs/999"}
+    got = al.shown(row, now=NOW, read=_reader([]), boards=BOARD)
+    assert got["link_status"] == "open"
+    assert got["apply_url"] == LISTING[1]["url"]
+    assert "(matched by title)" in got["link_check"]
+
+
 def test_a_listing_that_left_postings_out_never_says_closed():
     row = {"company": "Oakmere Foods", "title": "Planner", "portal": "greenhouse",
            "url": "https://boards.greenhouse.io/oakmere/jobs/999?gh_jid=999"}

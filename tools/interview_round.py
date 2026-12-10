@@ -539,6 +539,19 @@ def load_logistics(folder, stage_label) -> dict:
     return {}
 
 
+def known_logistics(held, parts) -> dict:
+    """What the person told about getting to the round, and where they told nothing, what the
+    round's own record says (`what_works.format_parts` of its Format line): the address, the
+    entrance and the floor. A round in person five days away had all three on its Format line,
+    and the page asked for each as not known yet (the maintainer's copy, 2026-12-09). Read from
+    the record is never confirmed: only the person confirms."""
+    out = dict(held or {})
+    for k in ("address", "entrance", "floor"):
+        if not str(out.get(k) or "").strip() and str((parts or {}).get(k) or "").strip():
+            out[k] = parts[k]
+    return out
+
+
 def save_logistics(folder, stage_label, today="", **fields) -> dict:
     """Records what is given for this round (a value None leaves the one held), and returns
     the round's whole record. `bring` adds to what is held; `timeline` is [{at, what}]."""
@@ -762,6 +775,7 @@ def project(etype="", profile_text=None) -> dict | None:
 # ------------------------------------------------------------------ readiness
 
 READY_WEIGHTS = {"cards": 55, "mocks": 20, "cases": 10, "logistics": 15}
+READY_NEXT = "You're ready: read your cheat sheet the morning of"   # nothing left to practise
 
 
 def readiness(card_list, marks_by_card, mocks=0, cases_done=0, cases_total=0, on_site=False,
@@ -802,7 +816,7 @@ def readiness(card_list, marks_by_card, mocks=0, cases_done=0, cases_total=0, on
     elif not total:
         nxt = "Ask Claude to build the prep for this round"
     else:
-        nxt = "You're ready: read your cheat sheet the morning of"
+        nxt = READY_NEXT
     return {"score": max(0, min(100, score)), "practised": [got, total], "cases_done": cases_done,
             "mocks_done": mocks, "logistics_confirmed": bool(confirmed), "next": nxt}
 
@@ -858,7 +872,10 @@ def build(folder, text, stage: dict, row: dict, interview: str, docs=(), now=Non
     outcome = interview_pack._read(os.path.join(folder, "outcome.md"))
     label = str(stage.get("label") or "")
     fmt = interview_pack.stage_format(outcome, label) if label else ""
-    held = load_logistics(folder, label) if label else {}
+    # The Format line as written holds who and where as well as what kind of round it is:
+    # each goes to its own place (the maintainer's copy, 2026-12-09).
+    parts = interview_pack.what_works.format_parts(fmt)
+    held = known_logistics(load_logistics(folder, label) if label else {}, parts)
     on_site = in_person(stage, fmt, held)
     etype = employer_kind(row)
     reading = reading if reading is not None else (interview_pack.reading(text, row.get("company") or "")
@@ -874,7 +891,8 @@ def build(folder, text, stage: dict, row: dict, interview: str, docs=(), now=Non
                                  for t in s.get("use_for") or [])]
         mains = [c["id"] for c in card_list if c.get("story") == s["id"]]
         s["home"] = (mains or s["questions"] or [None])[0]
-    who_list = who(stage.get("with"), interview_pack.what_works.stage_step(label), outcome)
+    who_list = who(stage.get("with") or parts["with"], interview_pack.what_works.stage_step(label),
+                   outcome)
     for c in card_list:
         c["who"] = likely_asker(c["q"], who_list)
     day = logistics(stage, held, etype, home_zone) if on_site else None
@@ -885,7 +903,7 @@ def build(folder, text, stage: dict, row: dict, interview: str, docs=(), now=Non
     fmt_names = ((reading or {}).get("glance") or {}).get("assessing")
     return {
         "who": who_list,
-        "format": fmt or fmt_names or None,
+        "format": parts["kind"] or fmt or fmt_names or None,
         "in_person": on_site,
         "cheat_sheet": cheat_sheet(reading, story_list, nums, who_list, day,
                                    [c["q"] for c in card_list if c["id"] in hard]),
@@ -963,12 +981,24 @@ def brief_line(company, stage_label, day, ready: dict) -> str:
                                                 str(ready.get("next") or "").rstrip("."))
 
 
-def brief_lines(tracker, today: dt.date, docs=None) -> list:
-    """The brief's readiness lines: one for each round booked from today on, in day order."""
+# A round this close whose prep is not done comes before anything else the brief asks for
+# (`brief._next_three`).
+NEAR_DAYS = 7
+
+
+def is_ready(ready: dict) -> bool:
+    """Is nothing left to practise before the round (`readiness`)?"""
+    return str((ready or {}).get("next") or "") == READY_NEXT
+
+
+def brief_rounds(tracker, today: dt.date, docs=None) -> list:
+    """Each round booked from today on, in day order: {company, stage, day, days (from
+    today), key, ready (`readiness`), line (`brief_line`)}."""
     import app_model
     import interview_pack
     import open_actions
     import throttle
+    from company_key import key as company_key
     docs = mirror_docs() if docs is None else docs
     now = dt.datetime.combine(today, dt.time(8), tzinfo=dt.timezone.utc)
     out = []
@@ -988,9 +1018,13 @@ def brief_lines(tracker, today: dt.date, docs=None) -> list:
             got = build(folder, text, nxt, row, interview_id("", "", rid), docs, now)
         except Exception:  # noqa: BLE001  a round that cannot be read is left out of the line
             continue
-        out.append((nxt["date"], brief_line(row.get("company") or "", nxt.get("label"),
-                                            nxt["date"], got["readiness"])))
-    return [line for _d, line in sorted(out)]
+        company = row.get("company") or ""
+        out.append({"company": company, "stage": nxt.get("label") or "", "day": nxt["date"],
+                    "days": (dt.date.fromisoformat(nxt["date"][:10]) - today).days,
+                    "key": company_key(company), "ready": got["readiness"],
+                    "line": brief_line(company, nxt.get("label"), nxt["date"],
+                                       got["readiness"])})
+    return sorted(out, key=lambda r: (r["day"], r["company"]))
 
 
 def main(argv=None) -> int:

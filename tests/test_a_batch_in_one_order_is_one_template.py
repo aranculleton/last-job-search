@@ -192,3 +192,66 @@ def test_a_batch_in_one_order_is_not_saved(book, capsys):
     assert reading.save_drafts({cid: (t, True) for cid, t in mixed.items()}) == \
         reading.EXIT["ok"], capsys.readouterr().out
     assert os.path.exists(reading.draft_path("c0"))
+
+
+# ------------------------------------------------------------ the person's own order
+#
+# Every composed note led with the common ground and said who the sender was after it, the
+# reverse of the maintainer's own recipe, and no setting could say otherwise (the
+# maintainer's computer chat, 2026-12-09). NOTE_ORDER in profile/networking.py is that
+# recipe; unset, nobody's notes change.
+
+
+def _note_order_in(tmp_path, line):
+    """compose.NOTE_ORDER and a first note's sentence order, read in a fresh process from a
+    copy of the example profile with `line` added to its networking.py."""
+    import json
+    import subprocess
+    d = tmp_path / "profile"
+    shutil.copytree(os.path.join(ROOT, "profile.example"), d)
+    if line:
+        with open(d / "networking.py", "a", encoding="utf-8") as fh:
+            fh.write("\n" + line + "\n")
+    code = ("import json, sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; import compose; "
+            "n = compose.first_note('Ana Rook', how_found=\"I found you on Larkspur's people "
+            "page\", common_ground='your post on stock cover stuck with me', variant_key='c0', "
+            "card_only=True); print(json.dumps([compose.NOTE_ORDER, "
+            "list(compose.sentence_order(n))]))")
+    env = dict(os.environ, LJS_PROFILE=str(d))
+    got = subprocess.run([sys.executable, "-c", code, str(ROOT / "tools"),
+                          str(ROOT / "tools" / "network")], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", env=env, timeout=120)
+    assert got.returncode == 0, got.stderr[-2000:]
+    return json.loads(got.stdout.strip().splitlines()[-1])
+
+
+def test_the_persons_note_order_is_read_from_their_settings(tmp_path):
+    assert _note_order_in(tmp_path / "a", 'NOTE_ORDER = "me_first"') == \
+        ["me_first", ["me", "them", "ask"]]
+    # Unset, or a word the app does not know: as before the setting.
+    assert _note_order_in(tmp_path / "b", "")[0] == "them_first"
+    assert _note_order_in(tmp_path / "c", 'NOTE_ORDER = "sideways"')[0] == "them_first"
+
+
+def test_me_first_leads_every_note_with_who_they_are_and_is_not_a_template(monkeypatch):
+    monkeypatch.setattr(compose, "NOTE_ORDER", "me_first")
+    notes = {f"c{i}": _compose(i) for i in range(12)}
+    for t in notes.values():
+        assert compose.sentence_order(t)[0] == "me", t
+    # Their own recipe, so neither its opening nor its order is a template.
+    kinds = _kinds(reading.alike(notes))
+    assert "same first sentence, your own words included" not in kinds, kinds
+    assert "same sentence order" not in kinds, kinds
+    # A note given its order keeps it, and a warm introduction still leads with who made it.
+    assert compose.sentence_order(_compose(0, order="them_first"))[0] == "them"
+    warm = compose.first_note("Ana Rook", how_found="Bo Venn suggested I get in touch",
+                              common_ground="your post on stock cover stuck with me",
+                              variant_key="w0", card_only=True)
+    assert warm.split(". ", 1)[1].startswith("Bo Venn suggested"), warm
+
+
+def test_them_first_never_leads_with_the_sender_unasked(monkeypatch):
+    monkeypatch.setattr(compose, "NOTE_ORDER", "them_first")
+    for i in range(12):
+        assert compose.first_note_order(f"c{i}", reasons=2, question=True) != "me_first"
+        assert compose.sentence_order(_compose(i))[0] != "me"

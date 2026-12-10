@@ -104,6 +104,10 @@ AREA_ALIASES = {
     "tone": "voice", "writing": "voice", "style": "voice",
     "document": "documents", "resume": "documents", "resumes": "documents",
     "cv": "documents", "letter": "documents", "letters": "documents",
+    # "brief cover" and "brief \"cover letter\"" were refused while letter, resume and cv
+    # worked (the maintainer's copy, 2026-12-09): a word is read with its spaces as "_".
+    "cover": "documents", "covers": "documents", "cover_letter": "documents",
+    "cover_letters": "documents", "coverletter": "documents", "cvs": "documents",
     "question": "questions", "person": "people", "contacts": "people",
     "target": "targets", "employers": "targets", "companies": "targets",
     "job": "jobs", "roles": "jobs", "interviews": "interview",
@@ -1943,6 +1947,19 @@ REACTION = re.compile("|".join([
     r"\b(?:make it|keep it|sound|sounds)\s+(?:a\s+)?(?:bit\s+)?(?:more\s+)?normal\b",
     r"\bnormal (?:msg|message|note|reply|text|email|tone)\b",
     r"\bstfu\b",
+    # More ways of saying a draft is wrong, missed until they were said (the page chat's audit
+    # of the maintainer's copy, 2026-12-09): "make it shorter", "not like that", "that was
+    # wrong", "this is shit", "too cheesy", "cut the first line".
+    r"\bmake (?:it|this|that|them)\s+(?:a (?:bit|little)\s+)?(?:shorter|longer|simpler|clearer"
+    r"|warmer|softer|friendlier|punchier|tighter|crisper|plainer|less|more)\b",
+    r"^\W*(?:much\s+)?(?:shorter|simpler|punchier|tighter)\b[\s,.!]*(?:pls|please|plz)?\W*$",
+    r"\bnot like (?:that|this)\b",
+    r"\b(?:that|this|it)(?:'s| is| was) (?:just\s+)?(?:wrong|bad|awful|terrible|shit|crap|rubbish"
+    r"|garbage|off|weird|cringe)\b",
+    r"\b(?:too|so|very|way too|a bit)\s+(?:cheesy|flowery|fluffy|gushy|try-?hard|keen|eager"
+    r"|over the top)\b",
+    r"\b(?:cut|drop|remove|delete|lose)\s+(?:the\s+)?(?:first|last|second|opening|closing|final"
+    r"|middle)\s+(?:line|sentence|paragraph|bit|part)\b",
 ]), re.I | re.M)
 
 
@@ -2272,11 +2289,18 @@ def resolve_pending(said: str = "") -> None:
 
 
 def skip(said: str, why: str, today: str | None = None, via: str = "",
-         output: str = "") -> dict:
+         output: str = "", not_theirs: bool = False) -> dict:
     """A reaction that sets no rule (a one-off, or not a reaction at all), with the reason:
-    the explicit alternative to recording it."""
+    the explicit alternative to recording it. `not_theirs`: it was never the person's (a
+    chat or an agent trying the hook out put it on the list), so it is cleared and nothing
+    is written to their record: skipped, three such probes went into the person's learned
+    file and were reverted by hand twice (the page chat's audit, 2026-12-09)."""
     if not str(why or "").strip():
         raise SystemExit("learned: skip needs why it sets no rule")
+    if not_theirs:
+        resolve_pending(said)
+        return {"said": str(said or "").strip(), "why": " ".join(str(why).split()),
+                "not_theirs": True}
     data = _data()
     row = {"date": today or person.today().isoformat(), "said": str(said or "").strip(),
            "why": " ".join(str(why).split())}
@@ -3124,9 +3148,12 @@ def main(argv=None) -> int:
     ab = sub.add_parser("app-bugs", help="complaints about the app kept for its maker")
     ab.add_argument("--all", action="store_true")
     ab.add_argument("--close", type=int, action="append", default=[])
-    k = sub.add_parser("skip")
+    k = sub.add_parser("skip", help="a reaction that sets no rule; a hook tried out by a chat "
+                                    "or a test runs with LJS_STATE set to a scratch folder")
     k.add_argument("--said", required=True)
     k.add_argument("--why", required=True)
+    k.add_argument("--not-theirs", dest="not_theirs", action="store_true",
+                   help="never the person's words (a probe of the hook): cleared, not recorded")
     k.add_argument("--via", default="")
     k.add_argument("--output", default="")
     nt = sub.add_parser("note", help="words typed into the page's Tweak box, held like any reaction")
@@ -3255,8 +3282,9 @@ def main(argv=None) -> int:
                   "python3 tools/learned.py ask <older> <newer> puts one question on their page "
                   "(it refuses while one waits or one was asked lately; then keep both).")
     elif a.cmd == "skip":
-        skip(a.said, a.why, via=a.via, output=a.output)
-        print(f"learned: not a rule ({a.why}); {len(pending())} reaction(s) still unrecorded")
+        skip(a.said, a.why, via=a.via, output=a.output, not_theirs=a.not_theirs)
+        print(f"learned: {'cleared, never theirs' if a.not_theirs else 'not a rule'} ({a.why}); "
+              f"{len(pending())} reaction(s) still unrecorded")
     elif a.cmd == "note":
         got = note(a.said, a.output)
         print("learned: held like any reaction: record it (learned.py record ... --via \"page "

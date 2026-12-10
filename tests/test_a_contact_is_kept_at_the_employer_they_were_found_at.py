@@ -71,6 +71,43 @@ def test_another_employer_is_still_one_they_moved_to(headline, company):
     assert not keep and why.startswith("has moved on")
 
 
+PAGE = ("Rhian Pellow\n· 2nd\n{headline}\nManchester, England, United Kingdom\nContact info\n"
+        "500+ connections\nConnect\nMessage\nExperience\n"
+        "Senior Data Scientist\n{now} · Full-time\nMar 2026 - Present · 9 mos\n"
+        "Manchester, England, United Kingdom\n"
+        "Data Scientist\n{before} · Full-time\nJan 2021 - Feb 2026 · 5 yrs 2 mos\n"
+        "Manchester, England, United Kingdom\n")
+
+
+@pytest.mark.parametrize("headline", [
+    "Senior Data Scientist at Vault | Previously Polar",
+    "Senior Data Scientist at Vault | ex-Polar",
+    "Senior Data Scientist at Vault | Formerly at Polar",
+    "Senior Data Scientist at Vault | Previously: Polar",
+    "Senior Data Scientist at Vault, formerly Polar Analytics",
+])
+def test_the_employer_in_their_headlines_past_is_not_where_they_are(headline):
+    """Their Experience is current at Vault and their headline names Polar only as their
+    past: they have moved on from Polar, and a note "at Polar" would go to someone no longer
+    there (the maintainer's computer chat, 2026-12-09)."""
+    got = reading.parse(PAGE.format(headline=headline, now="Vault", before="Polar"),
+                        name="Rhian Pellow", company="Polar")
+    assert got["current"] == "Vault"
+    keep, why = reading.verdict(got, "Polar")
+    assert not keep and why.startswith("has moved on"), why
+
+
+@pytest.mark.parametrize("headline", [
+    "Senior Data Scientist at Polar | Previously Vault",
+    "Senior Data Scientist at Polar | ex-Vault",
+])
+def test_someone_still_there_with_a_past_elsewhere_is_kept(headline):
+    got = reading.parse(PAGE.format(headline=headline, now="Polar", before="Vault"),
+                        name="Rhian Pellow", company="Polar")
+    keep, why = reading.verdict(got, "Polar")
+    assert keep and "moved on" not in why, why
+
+
 def test_a_short_form_joins_nothing_else():
     """The short form is for the moved-on question alone: a join of two employers'
     records (same_employer) stays strict."""

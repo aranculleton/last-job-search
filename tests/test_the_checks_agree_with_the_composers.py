@@ -118,6 +118,27 @@ def test_a_connected_note_is_checked_against_its_own_length():
     assert compose.note_chars("shared") == compose.schema.LIMITS["connection_note_chars"]
 
 
+def test_a_note_is_counted_as_linkedins_counter_counts_it():
+    """LinkedIn counts an emoji as two characters: a 300-character note with one emoji in it
+    was 301 there, and passed here (the maintainer's computer chat, 2026-12-09)."""
+    limit = compose.schema.LIMITS["connection_note_chars"]
+    words = (GREET + " I plan stock for fresh food in Manchester, and your post on cold-chain "
+             "forecasts was the clearest I have read on it this year. How does the team split "
+             "the week between the daily replan and the longer models, and who owns each? "
+             "Would you have 15 minutes for a few questions sometime soon")
+    assert len(words) > limit
+    fits = words[:limit - 1].rstrip() + "?"
+    fits = fits + "." * (limit - len(fits))
+    smile = fits[:-1] + "\U0001F642"
+    assert len(fits) == len(smile) == limit
+    assert compose.sent_chars(fits) == limit and compose.sent_chars(smile) == limit + 1
+    assert compose.sent_chars("Renée") == 5               # an accent is one, as before
+    assert not compose.length_findings(fits)
+    assert [v.text for v in compose.length_findings(smile)] == \
+        [f"{limit + 1} characters, limit {limit}"]
+    assert "too_long" in rules(compose.validate(smile, "connection", name="Wren Halloway"))
+
+
 # ------------------------------------------------------------ 4. praise is to them
 
 @pytest.mark.parametrize("about_me", [

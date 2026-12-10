@@ -1203,9 +1203,15 @@ def _round_key(label) -> str:
 # live Python coding exercise`. Every prep built for that round reads it there; given when a
 # process was registered and kept nowhere, the live prep was built for the wrong kind of
 # interview and said nothing was guessed (the review, 2026-11-10). Indented and with no box,
-# no reader of the stages takes it for a stage.
-_FORMAT_LINE = re.compile(r"^[ \t]+[-*][ \t]+Format:[ \t]*(.*?)[ \t]*$", re.I)
-_SUB_LINES = re.compile(r"(?:\n[ \t]+[-*][ \t]+[^\n]*)*")
+# no reader of the stages takes it for a stage. Written by hand it has no indent or no
+# bullet ("Format: in person, ..."), and is read and replaced as that too (the maintainer's
+# copy, 2026-12-09).
+_FORMAT_LINE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:[*_]{1,2})?Format(?:[*_]{1,2})?"
+                          r"(?:[ \t]*:|[ \t]+[-\u2013\u2014][ \t])(?:[*_]{1,2})?[ \t]*(.*?)[ \t]*$",
+                          re.I)
+_SUB_LINES = re.compile(r"(?:\r?\n(?:[ \t]+[-*][ \t]+[^\n]*|[ \t]*(?:[-*+][ \t]+)?(?:[*_]{1,2})?"
+                        r"Format(?:[*_]{1,2})?(?:[ \t]*:|[ \t]+[-\u2013\u2014][ \t])[^\n]*))*",
+                        re.I)
 
 
 def _end_with_subs(text, end) -> int:
@@ -1229,15 +1235,24 @@ def _stage_at(text, stage):
 
 
 def stage_format(outcome, stage) -> str:
-    """The format kept on a round's record (the `Format:` line under its stage), or ""."""
+    """The format kept on a round's record (the `Format:` line under its stage, or wherever
+    else outcome.md keeps it: `what_works.outcome_stages`), or ""."""
     text = str(outcome or "")
     m = _stage_at(text, stage) if _text(stage) else None
-    if not m:
+    if m:
+        for ln in text[m.end():_end_with_subs(text, m.end())].splitlines():
+            f = _FORMAT_LINE.match(ln)
+            if f and _text(f.group(1)):
+                return _text(f.group(1))
+    if not _text(stage):
         return ""
-    for ln in text[m.end():_end_with_subs(text, m.end())].splitlines():
-        f = _FORMAT_LINE.match(ln)
-        if f:
-            return _text(f.group(1))
+    stages = what_works.outcome_stages(text)
+    for same in (lambda s: _text(s["label"]).lower() == _text(stage).lower(),
+                 lambda s: _same_round(s["label"], stage),
+                 lambda s: _round_key(stage) and _round_key(s["label"]) == _round_key(stage)):
+        hit = next((s for s in stages if same(s)), None)
+        if hit:
+            return _text(hit.get("format"))
     return ""
 
 
@@ -3772,7 +3787,9 @@ def _interviewers(ctx) -> list:
     of Data"), a title alone where no name is known. An "&" or "and" inside a title ("Data &
     Analytics Manager") stays in it; between two names it separates them."""
     out = []
-    for part in re.split(r"\s*[,;]\s*", _text(ctx["with"])):
+    # "Ana Rook (Partner) and Kit Marden (Manager)": two people, each with a title, read as
+    # one with the title "Partner) and Kit Marden (Manager" (the maintainer's copy, 2026-12-09).
+    for part in re.split(r"\s*[,;]\s*|(?<=\))\s+(?:and|&)\s+", _text(ctx["with"])):
         part = part.strip()
         if not part:
             continue
@@ -4954,16 +4971,28 @@ _TOLD_LINE = re.compile(r"You told (.+?) you are in (.+?) \(source: profile/pers
 
 
 def hand_written(folder, text=None) -> bool:
-    """Was the living document in `folder` written by hand rather than built by this tool: no
-    record of a build and none of the tool's marks, or a record it no longer resembles
-    (`rewritten_by_hand`)? Such a prep is never rebuilt over, so the record-against-prep
-    checks (`record_checks`) are what keep it honest (issue 369)."""
+    """Was the living document in `folder` written by hand rather than built by this tool
+    (`hand_built`, against the record of its last build)? Such a prep is never rebuilt over,
+    so the record-against-prep checks (`record_checks`) are what keep it honest (issue 369)."""
     text = _read(os.path.join(folder, LIVING)) if text is None else str(text or "")
+    record = built_record(folder)
+    return hand_built(text, record["generated"] if record else None)
+
+
+def hand_built(text, base=None) -> bool:
+    """Is `text`, a living document, one this tool did not build, given `base`, what its last
+    build wrote (None: no record)? With a record, one it no longer resembles
+    (`rewritten_by_hand`); with none, one without the tool's title as its first line or
+    without its stages mark. The one question the page (`hand_written`) and every rebuild
+    (`_rebuild`, `merge_living`) ask: the rebuild asked only for the title, so a prep written
+    by hand under the tool's title was rebuilt over, its sections laid out again and its own
+    lines folded into Notes, while the page called it written by hand (the page chat's audit
+    of the maintainer's copy, 2026-12-09)."""
+    text = str(text or "")
     if not text.strip():
         return False
-    record = built_record(folder)
-    if record is not None:
-        return rewritten_by_hand(text, record["generated"])
+    if base is not None:
+        return rewritten_by_hand(text, base)
     first = next((ln for ln in text.splitlines() if ln.strip()), "")
     return not _TITLE.match(first) or not _STAGES_MARK.search(text)
 
@@ -5515,7 +5544,9 @@ def on_the_day(ctx) -> list | None:
     import interview_round
     stage = next((s for s in ctx.get("stages") or [] if _same_round(s["label"], ctx["stage"])
                   or s["label"].lower() == _text(ctx["stage"]).lower()), {"label": ctx["stage"]})
-    held = interview_round.load_logistics(ctx["folder"], ctx["stage"])
+    held = interview_round.known_logistics(
+        interview_round.load_logistics(ctx["folder"], ctx["stage"]),
+        what_works.format_parts(ctx.get("format")))
     if not interview_round.in_person(stage, ctx.get("format") or "", held):
         return None
     etype = interview_round.employer_kind(ctx.get("row") or {"company": ctx["company"]})
@@ -5653,6 +5684,13 @@ _TOOL_LINE = re.compile(r"^(?:Last updated \S+\. Next: |<!-- stages: .* -->$|%s|
 class WouldLose(ValueError):
     """A rebuild that would drop what the person wrote, or replace a document they wrote by
     hand: nothing is written, and the message says why in plain words."""
+
+
+HAND_BUILT_SAID = ("the interview prep there was written by hand, not built by this tool, so a "
+                   "rebuild would replace it: it is kept as it is and nothing was written. Only "
+                   "if the person wants the tool's document as well: rename that file (to "
+                   "prep_notes.md, say) and build again, and the new document lists it as notes "
+                   "of theirs to fold in")
 
 
 def built_path(folder) -> str:
@@ -5871,13 +5909,8 @@ def merge_living(old, new, base=None) -> tuple:
     if not str(old or "").strip():
         return new, []
     o_lines, n_lines = old.splitlines(), new.splitlines()
-    first = next((ln for ln in o_lines if ln.strip()), "")
-    if (base is None and not _TITLE.match(first)) or rewritten_by_hand(old, base):
-        raise WouldLose("the interview prep there was written by hand, not built by this tool, "
-                        "so a rebuild would replace it: it is kept as it is and nothing was "
-                        "written. Only if the person wants the tool's document as well: rename "
-                        "that file (to prep_notes.md, say) and build again, and the new "
-                        "document lists it as notes of theirs to fold in")
+    if hand_built(old, base):
+        raise WouldLose(HAND_BUILT_SAID)
     O, N = _doc_sections(o_lines), _doc_sections(n_lines)
     B = _doc_sections(base.splitlines()) if base is not None else None
     ko, kb = _known(O), (_known(B) if B is not None else {})
@@ -6017,13 +6050,17 @@ def _rebuild(ctx, never_say=None) -> tuple:
     the earlier round asked are left out (`retired`), and listed in ctx["retired"]."""
     path = living_path(ctx)
     old = _read(path)
+    record = built_record(ctx["folder"])
+    # A prep written by hand is never rebuilt over: asked first, of the document as it is on
+    # disk, before anything is built or moved (`hand_built`).
+    if hand_built(old, record["generated"] if record else None):
+        raise WouldLose("%s: %s" % (_rel(path), HAND_BUILT_SAID))
     trimmed, moved, was = retired(ctx)
     ctx["retired"] = (was, moved)
     if moved:
         ctx = dict(ctx, living=trimmed)
         old = trimmed
     new = pack_markdown(ctx, never_say)
-    record = built_record(ctx["folder"])
     try:
         text, leftovers = merge_living(old, new, record["generated"] if record else None)
     except WouldLose as exc:

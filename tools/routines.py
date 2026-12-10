@@ -990,6 +990,32 @@ def default(zone: str = "", days=BRIEF_DAYS, hour: int = 8, page: bool | None = 
             "when": f"{named} at {h}:{m:02d}", "say": say, "asked": asked}
 
 
+def own_setting(path: str | None = None) -> dict | None:
+    """The person's own brief as their registry holds it, in default()'s shape with `own`
+    true, or None where none is recorded. `routines.py default` says this first: it said the
+    app's first-made time in the profile's home zone, "Every day at 7:38, Toronto time", to a
+    person whose brief comes at 8:00 London time (the maintainer's copy, 2026-12-09)."""
+    try:
+        import person
+        where = _path(path)
+        if person.in_example(where):
+            return None                  # the app's example person's, never anyone's own
+        reg = load(where)
+    except Exception:  # noqa: BLE001  no profile or no registry: none recorded
+        return None
+    r = _brief(reg)
+    got = read_cron((r or {}).get("cron") or "")
+    if not got:
+        return None
+    named = day_words(got["days"]) if got["days"] else ""
+    at = (f"{in_sentence(named)} at " if named else "at ") + \
+        f"{_say_time(got['time'])}, {city_of(got['zone'])} time"
+    off = bool((r or {}).get("off"))
+    say = f"Your brief is off; when it is on, it comes {at}." if off else f"Your brief comes {at}."
+    return {"zone": got["zone"], "cron": r["cron"], "when": got["when"], "say": say,
+            "asked": str((r or {}).get("asked") or got["time"]), "own": True, "off": off}
+
+
 def _page_chat() -> str:
     """The chat that answers the page, as this checkout last saw it, or ""."""
     try:
@@ -2377,7 +2403,7 @@ def main(argv: list[str]) -> int:
                   "--triggers: a brief under another name must never be made twice")
         return 0
     if argv[0] == "default":
-        got = default()
+        got = own_setting() or default()
         print(json.dumps(got, ensure_ascii=False, indent=2))
         return 0 if got["zone"] else 1
     if argv[0] == "record":

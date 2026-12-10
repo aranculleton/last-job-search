@@ -14,6 +14,21 @@ import still_open as so  # noqa: E402
 PAD = "<p>" + "Job description text. " * 200 + "</p>"
 
 
+def _tracker_check(case, url):
+    """still_open.check over a one-row tracker whose drafted row links to `url`."""
+    import csv
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="",
+                                     encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, ["date", "company", "role", "status", "source"])
+        w.writeheader()
+        w.writerow({"date": "2026-10-01", "company": "Kestrel Mutual",
+                    "role": "Data Analyst", "status": "drafted", "source": url})
+    case.addCleanup(Path(fh.name).unlink)
+    (row,) = so.check({"drafted"}, fh.name)
+    return row
+
+
 class Verdicts(unittest.TestCase):
     def test_the_top_card_saying_closed_is_closed(self):
         html = ('<div class="top-card-layout__entity-info">Data Analyst</div>'
@@ -27,6 +42,57 @@ class Verdicts(unittest.TestCase):
 
     def test_nothing_fetched_is_unknown_never_closed(self):
         self.assertEqual(so.verdict(""), "unknown")
+
+    def test_the_ways_a_board_says_a_posting_is_gone_are_closed(self):
+        """These read as open (the maintainer's computer chat, 2026-12-09)."""
+        for said in ("This job posting is no longer available.",
+                     "The position is no longer open.",
+                     "The job you are looking for is no longer open."):
+            html = "<html><h1>Data Analyst</h1><p>" + said + "</p>" + PAD + "</html>"
+            self.assertEqual(so.verdict(html), "closed", said)
+
+
+class TheSitesAnswerIsRead(unittest.TestCase):
+    """An error page over 2,000 characters read as open, whatever the site answered (the
+    maintainer's computer chat, 2026-12-09). Not found and gone are closed; any other
+    refusal says nothing about the posting."""
+
+    PAGE = "<html><h1>Sorry</h1>" + PAD + "</html>"
+
+    def test_not_found_and_gone_are_closed(self):
+        for code in (404, 410):
+            self.assertEqual(so.verdict(self.PAGE, code), "closed", code)
+            self.assertEqual(so.verdict("", code), "closed", code)
+
+    def test_any_other_refusal_is_unknown(self):
+        for code in (403, 429, 500, 503):
+            self.assertEqual(so.verdict(self.PAGE, code), "unknown", code)
+
+    def test_a_page_the_site_served_is_read_as_before(self):
+        self.assertEqual(so.verdict(self.PAGE, 200), "open")
+
+    def test_the_tracker_check_hears_the_answer(self):
+        answers = {"https://careers.example.com/jobs/12": 404,
+                   "https://careers.example.com/jobs/13": 429}
+        real = (so.subprocess.run, so.robots_check.gate, so.portals.is_enabled)
+
+        def curl(cmd, **kw):
+            code = answers[cmd[-1]]
+            trailer = (cmd[cmd.index("-w") + 1].replace("%{http_code}", str(code))
+                       .replace("%{redirect_url}", ""))
+            return so.subprocess.CompletedProcess(cmd, 0, self.PAGE + trailer, "")
+        so.subprocess.run = curl
+        so.robots_check.gate = lambda url: (0, "ALLOWED")
+        so.portals.is_enabled = lambda name: True
+        so._LAST.clear()
+        try:
+            got = {url: _tracker_check(self, url) for url in answers}
+        finally:
+            so.subprocess.run, so.robots_check.gate, so.portals.is_enabled = real
+        gone, slow = got.values()
+        self.assertEqual((gone["verdict"], gone["why"]), ("closed", "the posting's page is gone"))
+        self.assertEqual(slow["verdict"], "unknown")
+        self.assertIn("would not show the page", slow["why"])
 
 
 class AsksTheWayTheAppAsks(unittest.TestCase):
@@ -50,17 +116,7 @@ class AsksTheWayTheAppAsks(unittest.TestCase):
         so.subprocess.run, so.robots_check.gate, so.portals.is_enabled = self._real
 
     def _check(self, url):
-        import csv
-        import tempfile
-        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="",
-                                         encoding="utf-8") as fh:
-            w = csv.DictWriter(fh, ["date", "company", "role", "status", "source"])
-            w.writeheader()
-            w.writerow({"date": "2026-10-01", "company": "Kestrel Mutual",
-                        "role": "Data Analyst", "status": "drafted", "source": url})
-        self.addCleanup(Path(fh.name).unlink)
-        (row,) = so.check({"drafted"}, fh.name)
-        return row
+        return _tracker_check(self, url)
 
     def test_a_portal_switched_off_is_sent_nothing(self):
         so.portals.is_enabled = lambda name: name != "linkedin-search"

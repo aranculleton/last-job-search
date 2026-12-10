@@ -14,9 +14,9 @@ once a turn, after its answer is out, and makes only the GitHub calls it prints:
     python3 tools/land.py --waiting
     python3 tools/land.py --keep [--message "<what changed>"]
 
---keep (a finished job chat asked by the chat that answers the page, tidy.py close): the work
-saved and pushed to this chat's own branch in seconds, with no check, no merge and no pull
-request, so the next landing anywhere brings it in.
+--keep: the work saved and pushed to this chat's own branch in seconds, with no check, no
+merge and no pull request, so the next landing anywhere brings it in. No chat asks another to
+run it: a message between chats asks the person's approval every time (tidy.SAVE_ASK).
 
 --detach (the chat that answers the page, once per batch of its work): the same landing in a
 process of its own, started from an ordinary foreground call that returns in seconds, so its
@@ -1159,6 +1159,54 @@ def _left_behind(root: str, ref: str, own: tuple[list[str], int]) -> tuple[int, 
     return int((max(newest[f] for f in late) - mine) // 86400), late
 
 
+def _shallow_floor(root: str) -> int | None:
+    """When the oldest commit this copy's history stops at was made (seconds), in a shallow
+    clone (a cloud chat's holds only master's last few dozen commits); None in a whole one.
+    A plain clone's own folder is looked in directly, with no git call: a start reads every
+    branch, and each call is counted (tests/test_the_start_reads_waiting_work_quickly.py)."""
+    if os.path.isdir(os.path.join(root, ".git")):
+        path = os.path.join(root, ".git", "shallow")
+        if not os.path.isfile(path):
+            return None
+    else:
+        path = _git(root, "rev-parse", "--git-path", "shallow").stdout.strip()
+    if not path:
+        return None
+    try:
+        with open(path if os.path.isabs(path) else os.path.join(root, path),
+                  encoding="utf-8") as fh:
+            ends = [x.strip() for x in fh if x.strip()]
+    except OSError:
+        return None
+    times = [int(t) for t in (_git(root, "log", "-1", "--format=%ct", e).stdout.strip()
+                              for e in ends) if t.isdigit()]
+    return min(times) if times else None
+
+
+def _master_holds(root: str, tip: str) -> bool:
+    """Does master already hold commit `tip`, a chat's branch with nothing master lacks? In a
+    shallow clone git cannot see past where its history stops, so a month-old branch long
+    since on master read as work never saved: "left origin/claude/... as it is: its own work
+    is 31 days older than master's later changes" (the brief's chat in the maintainer's copy,
+    2026-12-09, of a branch master held whole). There master's history is fetched back to the
+    branch's day first, once, and asked again."""
+    # Listed by `--no-merged origin/master`, so in a whole history master does not hold it;
+    # only a shallow one cannot tell, and only there is anything more asked.
+    floor = _shallow_floor(root)
+    if floor is None:
+        return False
+    if _git(root, "merge-base", "--is-ancestor", tip, "origin/master").returncode == 0:
+        return True
+    when = _git(root, "log", "-1", "--format=%ct", tip).stdout.strip()
+    if not when.isdigit() or int(when) >= floor:
+        return False                     # the history reaches it: master does not hold it
+    since = time.strftime("%Y-%m-%d", time.gmtime(int(when) - 86400))
+    if _git(root, "fetch", "-q", "--shallow-since=" + since, "origin",
+            "+refs/heads/master:refs/remotes/origin/master").returncode != 0:
+        return False
+    return _git(root, "merge-base", "--is-ancestor", tip, "origin/master").returncode == 0
+
+
 # What each chat's branch was found to hold, by what it was read from: {(root, ref, its
 # commit, master's, the app's): (own, left behind)}. A start looked at every branch twice, and
 # the page's model a third time, with nothing moved between (H-2, 2026-11-10).
@@ -1185,6 +1233,9 @@ def _chat_branches(root: str) -> tuple[list[str], dict[str, tuple[int, list[str]
         if ref in ("origin/" + here, "origin/" + _remote_name(here)):
             continue
         key = (os.path.abspath(root), ref, tip, master, tips.get("refs/remotes/app/master", ""))
+        if key not in _BRANCH_READS and _master_holds(root, tip):
+            # Nothing on it master lacks: neither waiting nor left behind.
+            _BRANCH_READS[key] = (None, (0, []))
         if key not in _BRANCH_READS:
             got = _own(root, ref, app_known)
             mine = bool(got and got[0] and all(personal_paths.is_personal(p) for p in got[0]))

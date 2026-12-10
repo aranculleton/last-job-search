@@ -370,6 +370,22 @@ ROLE_NAMED = re.compile(
     r"\b(?:the|this|that|our)\s+(?:[\w/&+-]+\s+){0,3}(?:role|position|opening|vacancy|"
     r"req|requisition|posting)s?\b", re.I)
 
+# An invitation to the next step of a hiring process: "invite you to a second round
+# interview", "move you forward to round 2", "the final stage", "book in your assessment".
+INTERVIEW_INVITE = re.compile(
+    r"\b(?:invit\w*|mov(?:e|ing)\s+(?:you\s+)?(?:forward|on|ahead)|progress\w*|tak(?:e|ing)\s+"
+    r"you\s+(?:forward|through)|book\w*|schedul\w*|arrang\w*|set(?:ting)?\s+up|line\s+up)\b"
+    r"[^.!?\n]{0,60}\b(?:interviews?|rounds?|stages?|assessments?|panels?|next\s+steps?)\b"
+    r"|\b(?:second|2nd|third|3rd|fourth|final|next|first|1st|technical|panel)[- ]"
+    r"(?:round|stage|interview)s?\b|\bround\s+(?:two|three|[2-9])\b", re.I)
+
+
+def invites_to_interview(text) -> bool:
+    """Do their words invite the person to an interview, a round or a stage of a hiring
+    process?"""
+    return bool(INTERVIEW_INVITE.search(str(text or "")))
+
+
 # The commonest referral form in this market is not an introduction at all: it
 # is being told to name the person on the application. Most realistic
 # phrasings missed. A message such as "Put <their address> in the referral
@@ -715,8 +731,9 @@ def asks_for_resume(text) -> bool:
     text = _without_thanks(str(text or ""))
     # The one cue first: most messages name no resume, and the checks that can only turn an
     # ask down (a no, a dead end, a referral field) were most of the time a page build spent
-    # finding the resumes owed (2026-11-03).
-    if not _DOC_NAMED.search(text):
+    # finding the resumes owed (2026-11-03). "No need to send your CV" names it and asks
+    # for nothing.
+    if not any(not said_with_a_no(text, m.start()) for m in _DOC_NAMED.finditer(text)):
         return False
     return not (_ALREADY_DONE.search(text) or _hits(text, REJECTION) or _hits(text, MISMATCH)
                 or REFERRAL_FIELD.search(text))
@@ -743,8 +760,17 @@ def _match_send_resume(text, ctx):
     asked = _without_thanks(text)
     if _ALREADY_DONE.search(asked) or blocked:
         return []
-    hits = _hits(asked, RESUME_ASK)
-    if not hits and ROLE_NAMED.search(asked) and (ctx["email"] or _hits(asked, EMAIL_ASK)):
+    hits = _unsaid_hits(asked, RESUME_ASK)
+    if invites_to_interview(asked):
+        # An invitation to the next round names the role and is signed with an address, and
+        # may say "I'll send through some background on the panel": none of it asks for the
+        # resume. Only their words asking for it do (the maintainer's copy, 2026-12-09: a
+        # round 2 invitation was logged as a resume asked for, and a resume sat owed in the
+        # brief).
+        hits = _unsaid_hits(asked, RESUME_ASK, also=_they_send)
+        if not hits:
+            return []
+    elif not hits and ROLE_NAMED.search(asked) and (ctx["email"] or _hits(asked, EMAIL_ASK)):
         hits = [(0.9, "a role is being discussed, and they gave the way to email them")]
     # An address on its own is an email to write (send_email, below), never a resume ask:
     # read as one, a resume nobody asked for went with an email setting up a call (#241).
@@ -768,7 +794,7 @@ def _match_send_email(text, ctx):
 
 
 def _match_referral(text, ctx):
-    return _hits(text, REFERRAL)
+    return _unsaid_hits(text, REFERRAL)
 
 
 # "I'm not available to chat", "I won't be free to talk", "not keen to talk about roles":
@@ -776,6 +802,44 @@ def _match_referral(text, ctx):
 # "Not sure I'm free to talk this week" is a hedge, not a no.
 _NOT_BEFORE = re.compile(r"(?:\bnot|n['’]t|\bnever|\bno longer)\s+(?:[\w'’]+\s+){0,2}$", re.I)
 _HEDGE = re.compile(r"not\s+(?:sure|certain)\b", re.I)
+# The same no in front of an offer to refer or a request for the resume, and "no need to":
+# "I won't be able to refer you, but good luck!", "I'm not able to refer external
+# candidates" and "I wouldn't be able to put you forward" read as referral offers at 0.92,
+# and "No need to send your resume, just apply online" as a resume asked for, so the
+# guidance said to accept, and to send a resume to someone who had said no (the
+# maintainer's copy, 2026-12-09).
+_SAID_NO_BEFORE = re.compile(r"(?:\bnot|n['’]t|\bnever|\bno longer|\bno need)\s+"
+                             r"(?:[\w'’]+\s+){0,2}$", re.I)
+
+
+def said_with_a_no(text, start) -> bool:
+    """Is the cue at `start` in `text` said with a no in front of it, within a couple of
+    words ("won't be able to refer", "no need to send your CV")? A hedge ("not sure I can
+    refer you") is not a no."""
+    no = _SAID_NO_BEFORE.search(str(text or "")[max(0, start - 40):start])
+    return bool(no) and not _HEDGE.match(no.group(0))
+
+
+def _unsaid_hits(text, patterns, also=None):
+    """`_hits`, reading each cue's first match that has no no in front of it, nor what
+    `also(text, start)` turns down."""
+    found = []
+    for weight, label, rx in patterns:
+        m = next((m for m in rx.finditer(text) if not said_with_a_no(text, m.start())
+                  and not (also and also(text, m.start()))), None)
+        if m:
+            found.append((weight, "%s: %s" % (label, _quote(m.group(0)))))
+    return found
+
+
+# The sender saying what they will send, within a couple of words: "I'll send through some
+# background on the panel" is theirs to send, not a request for the person's.
+_THEY_SEND_BEFORE = re.compile(r"\b(?:i|we)\s*(?:['’]ll|['’]d|\s+will|\s+would|\s+can|"
+                               r"\s+could|\s+shall)\s+(?:\w+\s+){0,2}$", re.I)
+
+
+def _they_send(text, start) -> bool:
+    return bool(_THEY_SEND_BEFORE.search(str(text or "")[max(0, start - 40):start]))
 
 
 def offered_chat(text):
@@ -2235,8 +2299,9 @@ def resume_to_make(c, threads, draft, tracker=None) -> str:
     rows = [r for r in state.threads_for(threads, cid) if _direction(r)]
     theirs = [i for i, r in enumerate(rows) if _direction(r) == "in" and _inbound(r)]
     last = rows[theirs[-1]] if theirs else None
-    asked = bool(last) and (str(last.get("scenario") or "").strip() == "send_resume"
-                            or state.asks_for_resume(last))
+    # state.asks_for_resume reads a logged send_resume too, and turns down the invitation to
+    # a round an older reading logged as one.
+    asked = bool(last) and state.asks_for_resume(last)
     said = state.says_resume_went({"direction": "out", "channel": "message", "summary": "",
                                    "full_text": str(draft or "")})
     if not (asked or said):

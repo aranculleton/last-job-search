@@ -74,6 +74,11 @@ SIGN_OFF = {"senior": "Kind regards,\nMorgan Ellis", "peer": "Thanks,\nMorgan"}
 OPENER = "hope you're well"
 ABOUT_ME = "I work in supply-chain analytics in Manchester and I'm looking for my next role"
 ASK = "Would you have 15 minutes for a few questions sometime"
+# Where ABOUT_ME goes in a first note (tools/network/compose.py first_note_order): unset or
+# "them_first", the reason for writing comes first and the order varies across a batch;
+# "me_first" opens every note on who they are. A warm introduction always leads with the
+# person who made it.
+# NOTE_ORDER = "them_first"
 # Their own phrases, allowed back into a first note.
 # How the person sounds, and what each kind of reader is told (tools/network/compose.py).
 # Each is shown here at the app's default; a person's /setup writes theirs.

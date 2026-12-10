@@ -7,7 +7,6 @@ is the single copy, drawn from 01-candidate-profile.md and never escalated. A
 second copy in this file once kept a Claude Code clause that had already been
 moved out of the library.
 """
-import datetime as _dt
 import os
 import sys
 
@@ -346,8 +345,11 @@ def resume(a):
 def _long_date(d=None):
     """The letter date in the documents' language and the person's order: `March 4, 2026`
     or `4 March 2026` in English (documents.date_format), `4. März 2026` in German
-    (locale_rules.long_date, which the follow-ups share)."""
-    return locale_rules.long_date(d or _dt.date.today(), _DOC)
+    (locale_rules.long_date, which the follow-ups share). Undated, it is the person's own day
+    (person.today()), never the computer's: a cloud chat runs on UTC, so a letter drafted in
+    the person's evening was dated tomorrow and kept that date in its draft.json (the
+    maintainer's computer chat, 2026-12-09)."""
+    return locale_rules.long_date(d or person.today(), _DOC)
 
 
 def letter(a):

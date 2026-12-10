@@ -38,11 +38,35 @@ make sense to somebody whose repo just received it.
 - **The brief tells you, once a week, when Claude has not been able to start on your computer.** Only Claude was told before.
 - **The brief's news is more often there.** A search result that names this month now counts, a calendar entry no longer does, and an empty answer no longer costs a second try or ends up as an item.
 - **The daily tidy-up of old chats works on an account with many chats.** It needs only the app's own chats now, so it is given today's list in full.
+- **Your interview page shows the round's address, entrance, floor and who it is with** however the record writes its Format line, and a prep you wrote by hand is never rebuilt over.
+- **A round within a week that is not ready comes first in your brief's Next three**, before older replies.
+- **A draft the conversation has moved past is never shown as ready.** A reply written before their newer message, or before the next round was booked, now asks to be rewritten.
+- **An interview invitation is never read as a request for your resume, and "I can't refer you" never as an offer.**
+- **A message still saying "Hi [name]" is never counted as ready to send**, and every line on your owed list says what to do.
+- **A follow-up that points at times from weeks ago, or at times it never names, is refused**, and a hold written on a contact holds their follow-up too.
+- **The visa sponsorship answer reads every way of saying no.** "No sponsorship is required" was answered Yes.
+- **A live posting is no longer marked closed** because its board's address changed, and a page the site will not show is "unknown", never "closed".
+- **Answers you add to an application form are kept** when its answers are written again.
+- **Pay is never matched to an unrelated employer** that only shares a word like "Bank", and a letter is dated on your own day.
+- **"No more messages to them" holds**, even after a message to them is logged later; only you reopening them lifts it. A reply to someone you set aside is owed again.
+- **A LinkedIn download no longer brings back someone you closed as a second row**, and the old duplicates are joined.
+- **One count of connection requests to withdraw**, everywhere, said truly ("they have waited 3 to 27 weeks"), and never shown as months overdue.
+- **Someone who moved on is not kept at their old employer** because their headline mentions it, and notes count characters the way LinkedIn does.
+- **Your own opening line and curly apostrophes are read right by the voice check**, and you can choose whether a first note leads with who you are (NOTE_ORDER).
+- **Your page keeps every screen current**: a read that came back in parts is read to the end before the page is drawn, a screen no longer used is taken off, and old finished work and old chat records are cleared a little at a time, so the page stays quick on a phone.
+- **A To do card never sends you to a chat that is gone**, and the Jobs summary agrees with its rows.
+- **The "report a problem" link is checked for anything of yours** (a contact, an employer, an email or a phone number) before it is ever shown, and phone numbers written without a "+" are caught too.
+- **A job's chat never messages another chat to save its work**: work not saved after half an hour is said on its card with Try again.
+- **Scheduled runs save in the background without waking themselves**, and "cover letter" is understood everywhere a letter is.
+- **Your brief's time is said as you set it**, everyday upkeep no longer shows up as daily "improvements", and a branch already saved is never called unsaved.
+- **The chats on your computer cost far less.** The one that starts them no longer wakes every ten minutes while it waits for your Allow, the computer's own chat and the starter are replaced once they grow long, and a wake reads only the work meant for the computer.
+- **Your page knows your computer is on while a chat there is in use**, and says so plainly when the computer is not answering, rather than counting a ring as delivered.
 - **Practice is helped with in full.** A past or practice test, and a mock interview you booked, are prep; only a live interview is never helped with while it runs.
-- Smaller fixes: a page read that comes back in parts is read to the end; the count of records in a page update note is right; `--reason` works for "not now"; a note about old unsaved work no longer claims you were told; an interviewer named with their role in brackets keeps the closing bracket; a finished item's summary is asked for at 15 words, the length it is held to; your own failing checks are named once, by the name that runs them; the brief stops listening to the page only after publishing it; finding people no longer stops on a missing module when started another way.
+- Smaller fixes: a page read that comes back in parts is read to the end; the count of records in a page update note is right; `--reason` works for "not now"; a note about old unsaved work no longer claims you were told; an interviewer named with their role in brackets keeps the closing bracket; a finished item's summary is asked for at 15 words, the length it is held to; your own failing checks are named once, by the name that runs them; the brief stops listening to the page only after publishing it; finding people no longer stops on a missing module when started another way; more ways of saying a draft is wrong are caught; a general resume's checks are kept beside it; every page read follows its cursor; the app watch no longer runs out of time on a big history; a changed quiet period is read at once; one background run of your own checks at a time.
 
 ### Changed
 
+- **`interview_round.brief_lines` is retired.** The brief now reads each round with its readiness from `interview_round.brief_rounds`, whose `line` is the same words, so a near round not ready can lead Next three.
 - **Your morning brief costs about a third of what it did.** Its chat now starts fresh every two days, as the brief's first step, so each morning no longer pays to re-read weeks of history; and it runs at medium effort, which is all a brief needs. One brief chat had grown to about $2.60 a morning.
 - **A shorter README.** "The chats you'll see" is now a few lines and a four-row table instead of a wall of text.
 - **The app maintainer's builder is one chat, named like the app's other chats**: "Last Job Search · Builder". Its weekly release and its daily check for reported bugs both run there, and the daily tidy-up never puts it away.
@@ -55,7 +79,7 @@ make sense to somebody whose repo just received it.
 
 ### Fixed
 
-- **A page updated many times can be updated again.** Each update left the page's old code files on it, so a page republished about 90 times reached the most files a page may hold and every update after that was refused. Claude now keeps count, checks the page's own list of files before it fills up, and takes the old ones off first; a page that is already full is cleared the next time it updates, with nothing for you to do (issue 379).
+- **Your page keeps taking updates, however many it has had.** Each update left the page's old code files on it, so a page republished about 90 times reached the most files a page may hold and every update after that was refused. Claude now keeps count, checks the page's own list of files before it fills up, and takes the old ones off first; a page that is already full is cleared the next time it updates, with nothing for you to do (issue 379).
 
 ## [4.19.0] - 2026-12-03
 

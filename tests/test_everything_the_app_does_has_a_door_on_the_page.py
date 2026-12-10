@@ -162,7 +162,10 @@ def test_requests_nobody_accepted_are_one_row_to_withdraw_never_a_nudge(search):
     assert {k: who[k] for k in ("contact", "first_name", "employer")} == {
         "contact": WREN, "first_name": "Wren", "employer": "Fernhill Freight"}
     assert who["said"].startswith("Withdraw your request to Wren: it has waited "), who
-    assert row["title"] == who["said"] and row["due"] == who["on"], row
+    # Due today as a chore, never late by the request's own day, which `who` keeps (the
+    # maintainer's copy, 2026-12-09; tests/test_one_count_of_requests_to_withdraw.py).
+    assert row["title"] == who["said"] and row["overdue_days"] == 0, row
+    assert who["on"] and row["due"] >= who["on"], row
     assert row["done"] == {"action": "requests.withdrawn", "label": "I withdrew it"}
     assert not any(d["kind"] == "nudge" and d.get("item") == WREN for d in m["due"])
     claude_surfaces.entry(row["steps"])                       # its steps are in the registry

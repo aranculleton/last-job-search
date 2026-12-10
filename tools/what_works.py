@@ -659,7 +659,8 @@ def _heading_stages(text: str, today: str) -> list[dict]:
         held = date < today
         out.append({"label": label, "step": stage_step(label), "done": held, "date": date,
                     "scheduled": not held, "with": "", "time": "", "zone": "", "kind": "",
-                    "minutes": 0, "offered": [], "reply_by": "", "place": ""})
+                    "minutes": 0, "offered": [], "reply_by": "", "place": "",
+                    "tentative": False, "format": ""})
     return out
 
 
@@ -672,22 +673,34 @@ def outcome_stages(text: str, today: str = "") -> list[dict]:
     written by hand, with a dated heading per round and no checklist, is read from its
     headings: one such file gave the interview pack no stages at all.
     """
-    body = str(text or "")
-    whole = body
-    m = re.search(r"^##\s*Interview stages reached\s*$", body, re.M | re.I)
-    if m:
-        rest = body[m.end():]
-        nxt = re.search(r"^##\s", rest, re.M)
-        body = rest[:nxt.start()] if nxt else rest
-    out = []
-    for line in body.splitlines():
+    whole = str(text or "")
+    lines = whole.splitlines()
+    lo, hi = 0, len(lines)
+    for i, ln in enumerate(lines):
+        if _STAGES_HEAD.match(ln):
+            lo = i + 1
+            hi = next((j for j in range(lo, len(lines)) if re.match(r"##\s", lines[j])),
+                      len(lines))
+            break
+    out, used, under = [], set(), None
+    for i in range(lo, hi):
+        line = lines[i]
         hit = _STAGE_LINE.match(line)
         if not hit:
             # The round's format, kept under its line ("  - Format: in person, in Chicago"):
             # where it names another city, a time with no zone is that city's (issue 369).
-            sub = _FORMAT_SUB.match(line)
-            if sub and out:
-                out[-1]["format"] = " ".join(sub.group(1).split())
+            # Read as people write it, with no indent or no bullet too: only "  - Format:"
+            # was read, and a round in person five days away showed no format, no one to
+            # meet and no address (the maintainer's copy, 2026-12-09). A heading ends the
+            # lines under a stage.
+            if _HEADING.match(line):
+                under = None
+                continue
+            got = format_line(line)
+            if got and under is not None and not under["format"] \
+                    and not _for_another_round(got[1], under["label"]):
+                under["format"] = got[0]
+                used.add(i)
             continue
         text_ = hit.group(2)
         when = _STAGE_WHEN.search(text_)
@@ -707,6 +720,7 @@ def outcome_stages(text: str, today: str = "") -> list[dict]:
                         "zone": "", "place": "", "tentative": False, "format": "",
                         "offered": re.findall(r"\d{4}-\d{2}-\d{2}", offer.group("days")),
                         "reply_by": offer.group("reply") or ""})
+            under = out[-1]
             continue
         label = (text_[:when.start()] if when else re.sub(r"\(.*?\)", "", text_)).strip()
         out.append({"label": label, "step": stage_step(label), "offered": [], "reply_by": "",
@@ -722,10 +736,217 @@ def outcome_stages(text: str, today: str = "") -> list[dict]:
                     "place": " ".join((when.group("place") or "").split()) if when else "",
                     # Asked for, and not confirmed by them yet (2026-11-05): "not confirmed yet".
                     "tentative": bool(when and when.group("tentative")), "format": ""})
-    return _one_line_a_round(out) or _heading_stages(whole, today or dt.date.today().isoformat())
+        under = out[-1]
+    stages = _one_line_a_round(out) or _heading_stages(whole, today or dt.date.today().isoformat())
+    _formats_elsewhere(lines, used, stages)
+    for s in stages:
+        _from_format(s)
+    return stages
 
 
-_FORMAT_SUB = re.compile(r"^\s+[-*]\s*Format:\s*(.+?)\s*$", re.I)
+_STAGES_HEAD = re.compile(r"^##\s*Interview stages reached\s*$", re.I)
+_HEADING = re.compile(r"^[ \t]*#{1,6}[ \t]+(.*?)[ \t#]*$")
+_ISO_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+# A round's Format line as people write it: "  - Format: ..." as `interview_pack.py book`
+# writes it, and "- Format: ...", "Format: ...", "**Format:** ...", "Format - ...", or one
+# that names its round ("Second round format: ..."). One that names something else ("CV
+# format: PDF") is no round's.
+FORMAT_LINE = re.compile(
+    r"^[ \t]*(?:[-*+][ \t]+)?(?:[*_]{1,2})?(?P<named>[^\s:*_#\[][^:*_\n]{0,48}?[ \t]+)?"
+    r"format(?:[*_]{1,2})?(?:[ \t]*:|[ \t]+[-\u2013\u2014][ \t])(?:[*_]{1,2})?[ \t]*"
+    r"(?P<text>\S.*?)[ \t]*$", re.I)
+# "Format:" after a sentence of the same line: "- 2026-12-02: Second round booked. Format: in
+# person, ...".
+_FORMAT_INLINE = re.compile(r"(?:[.;:]|\s[-\u2013\u2014])[ \t]+(?:\*\*|__)?Format(?:\*\*|__)?:"
+                            r"(?:\*\*|__)?[ \t]*(?P<text>\S.*?)[ \t]*$")
+
+
+def format_line(line) -> tuple | None:
+    """(what a Format line of an outcome.md says the round is, the words before it that may
+    name its round, else ""), or None for a line that is no round's Format line."""
+    line = str(line or "")
+    if _STAGE_LINE.match(line):
+        return None
+    m = FORMAT_LINE.match(line)
+    if m:
+        named = " ".join((m.group("named") or "").split())
+        if named and not _ROUND_WORD.search(named):
+            return None
+        return " ".join(m.group("text").split()), named
+    m = _FORMAT_INLINE.search(line)
+    if m:
+        return " ".join(m.group("text").split()), " ".join(line[:m.start()].split())
+    return None
+
+
+def names_round(text, label) -> bool:
+    """Do these words name this round: by its name ("Second round logistics" names "Second
+    round"), or the same round under another ("Round 2")?"""
+    t, l_ = norm(text), norm(label)
+    if not t or not l_:
+        return False
+    if (" %s " % l_) in (" %s " % t):
+        return True
+    key = _round_of(label)
+    return bool(key) and _round_of(text) == key
+
+
+def _for_another_round(named, label) -> bool:
+    """Do the words before a Format line name a round other than this one?"""
+    key = _round_of(named)
+    return bool(key) and not names_round(named, label)
+
+
+def _formats_elsewhere(lines, used, stages) -> None:
+    """A round's Format line kept anywhere else in its outcome.md, for a round whose own line
+    has none under it: a line that names the round ("Second round format: ..."), then one under
+    a heading that names it ("## Second round"), then one under no round at all, for the one
+    round not held yet, where it was written after the last round held (the day of the note it
+    sits in). One that could be an earlier round's is never taken for the next."""
+    if not stages:
+        return
+    found, heading, day = [], "", ""
+    for i, line in enumerate(lines):
+        h = _HEADING.match(line)
+        if h:
+            heading = h.group(1)
+            day = (_ISO_DAY.findall(heading) or [""])[-1]
+            continue
+        here = _ISO_DAY.findall(line)
+        day = here[-1] if here else day
+        got = None if i in used else format_line(line)
+        if got:
+            found.append({"text": got[0], "named": got[1], "heading": heading, "day": day})
+    if not found:
+        return
+    for s in stages:
+        if s.get("format"):
+            continue
+        rec = next((r for r in found if r["named"] and _round_of(r["named"])
+                    and names_round(r["named"], s["label"])), None) or \
+            next((r for r in found if not _round_of(r["named"]) and r["heading"]
+                  and names_round(r["heading"], s["label"])), None)
+        if rec:
+            s["format"] = rec["text"]
+            found.remove(rec)
+    loose = [r for r in found if not _round_of(r["named"]) and not _round_of(r["heading"])
+             and not any(names_round(r["heading"], s["label"]) for s in stages)]
+    ahead = [s for s in stages if not s["done"] and s["step"] != "offer"]
+    if len(ahead) != 1 or ahead[0].get("format") or not loose:
+        return
+    held = [s["date"] for s in stages if s["done"]]
+    if not all(held):
+        return                  # a round held on no day: the line may be its
+    fits = [r for r in loose if not held or (r["day"] and r["day"] >= max(held))]
+    if fits:
+        ahead[0]["format"] = fits[-1]["text"]
+
+
+def _from_format(stage) -> None:
+    """Who the round is with, where and how long, from its Format line where its own line
+    says none: "with Ana Rook and Kit Example, 14 Example Quay" was the only place the
+    record named them, and the page showed nobody to meet (the maintainer's copy, 2026-12-09)."""
+    parts = format_parts(stage.get("format"))
+    if not str(stage.get("with") or "").strip() and parts["with"]:
+        stage["with"] = parts["with"]
+    if not str(stage.get("place") or "").strip() and parts["address"]:
+        stage["place"] = parts["address"]
+    if not stage.get("minutes") and parts["minutes"]:
+        stage["minutes"] = parts["minutes"]
+
+
+def _segments(text) -> list:
+    """A Format line's parts, at each comma or semicolon outside brackets."""
+    out, depth, cur = [], 0, ""
+    for ch in str(text or ""):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(depth - 1, 0)
+        if ch in ",;|\u00b7" and not depth:
+            out.append(cur)
+            cur = ""
+            continue
+        cur += ch
+    out.append(cur)
+    return [x.strip(" .") for x in out if x.strip(" .")]
+
+
+_WITH_PART = re.compile(r"^(?:(?:meeting|interview(?:ing)?|panel)\s+)?with\s+(?P<who>.+)$|"
+                        r"^(?:interviewers?|panel)\s*:\s*(?P<who2>.+)$", re.I)
+_ENTRANCE_PART = re.compile(r"\b(?:entrance|door|reception|front desk|lobby|gate|ask for|"
+                            r"sign in|check in)\b", re.I)
+_FLOOR_PART = re.compile(r"\b(?:(?:ground|first|second|third|fourth|fifth|sixth|top|"
+                         r"\d+(?:st|nd|rd|th)?)\s+floor|floor\s+[\w-]+|(?:level|unit|room|"
+                         r"suite)\s+[\w-]+|meeting room)\b", re.I)
+_STREET = (r"(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Square|Sq|Place|Pl|Way|Quay|Boulevard|"
+           r"Blvd|Drive|Dr|Court|Ct|Terrace|Row|Crescent|Parade|Wharf|Plaza|Gardens|Hill|Walk|"
+           r"Close|Yard|House|Tower|Building|Centre|Center|Campus|Exchange|Park)")
+_ADDRESS_PART = re.compile(
+    r"^\d+[A-Za-z]?(?:[-\u2013/]\d+[A-Za-z]?)?,?\s+(?!(?:min|mins|minutes?|hours?|hrs?|h|"
+    r"people|persons?|interviewers?|questions?|rounds?|parts?|stages?|cases?|case studies)\b)"
+    r"[^\W\d_]"
+    r"|^(?-i:(?:[A-Z0-9][\w'.&-]*\s+)+" + _STREET + r")\.?(?:\s+\d+\w*)?$"
+    r"|^[A-Z][^\W\d_]*(?:stra(?:ss|\u00df)e|gasse|weg|platz|laan|straat|gade|gatan|vej)\s+\d"
+    r"|(?-i:\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b)", re.I)
+# What a part says about the round itself, which ends a list of who it is with.
+_KIND_PART = re.compile(r"\b(?:in[- ]person|on-?site|video|virtual|remote|zoom|teams|phone|"
+                        r"behaviou?ral|case|interview\w*|presentation|coding|test|"
+                        r"assessment|exercise|\d+\s*min\w*|hours?)\b", re.I)
+
+
+def _minutes_in(text) -> int:
+    t = str(text or "").lower()
+    m = re.search(r"\b(\d{1,3})\s*[-\u2013]?\s*min", t)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\b(\d)(?:\.(5))?\s*(?:hours?|hrs?)\b", t)
+    if m:
+        return int(m.group(1)) * 60 + (30 if m.group(2) else 0)
+    if re.search(r"\bhalf an hour\b", t):
+        return 30
+    return 60 if re.search(r"\ban hour\b", t) else 0
+
+
+def format_parts(text) -> dict:
+    """A round's Format line in its parts, read as people write it: "in person, case study and
+    behavioural, 60 min, with Ana Rook and Kit Example, 14 Example Quay, Leeds, North entrance,
+    3rd floor, unit 5" is {kind: "in person, case study and behavioural, 60 min", with: "Ana
+    Rook and Kit Example", address: "14 Example Quay, Leeds", entrance: "North entrance",
+    floor: "3rd floor, unit 5", minutes: 60}. Each is "" (0) where the line does not say it."""
+    kind, who, addr, door, floor = [], [], [], [], []
+    minutes, mode = 0, ""
+    for seg in _segments(text):
+        at = re.match(r"^(?P<what>.*?)\s*\bat\s+(?P<where>\d.*)$", seg, re.I)
+        if at and _ADDRESS_PART.search(at.group("where")):
+            if at.group("what"):
+                kind.append(at.group("what"))
+            addr.append(at.group("where"))
+            mode = "address"
+            continue
+        m = _WITH_PART.match(seg)
+        if m:
+            who.append(m.group("who") or m.group("who2"))
+            mode = "with"
+        elif _ENTRANCE_PART.search(seg):
+            door.append(seg)
+            mode = ""
+        elif _FLOOR_PART.search(seg):
+            floor.append(seg)
+            mode = ""
+        elif _ADDRESS_PART.search(seg):
+            addr.append(seg)
+            mode = "address"
+        elif _KIND_PART.search(seg) or mode not in ("with", "address"):
+            minutes = minutes or _minutes_in(seg)
+            kind.append(seg)
+            mode = ""
+        elif mode == "with":
+            who.append(seg)              # their title, or the next person
+        else:
+            addr.append(seg)             # the town, the postcode
+    return {"kind": ", ".join(kind), "with": ", ".join(who), "address": ", ".join(addr),
+            "entrance": ", ".join(door), "floor": ", ".join(floor), "minutes": minutes}
 
 
 def away_zone(words, home=None) -> str:

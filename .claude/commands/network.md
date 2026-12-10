@@ -500,7 +500,7 @@ chat's, as below.
    (`compose.unspoken()`: a sentence with its subject dropped, "Love to hear what's coming
    up", or nouns stacked where speech puts a verb, "pricing models with Airflow
    underneath") and save none of it until the read-aloud pass has rewritten it. The
-   rules are in "Composition" in `networking/SKILL.md`; the short version:
+   rules are in "Composition" in `.claude/skills/networking/SKILL.md`; the short version:
 
    - The note asks for a conversation. Asking about openings, "are you hiring", "is it on
      your team" are a recruiter's alone; the role wanted goes to a recruiter and a

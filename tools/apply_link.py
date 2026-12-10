@@ -20,9 +20,10 @@ lists other sites' jobs, and never checked as still open. `shown()` is what a ca
 - what kind of page it is (`link_kind`): LinkedIn, a sign-in wall, a site that lists
   other sites' jobs, an employer's hiring system, or the employer's own site;
 - where the employer's board is on file (profile/boards.py, read through
-  tools/ats_boards.py and openroles), the posting found on it by its own link or by
-  title, stored as `apply_url` with "checked <date> <time>"; a posting from that board
-  that is no longer listed is "closed". Each board is read once however many cards ask.
+  tools/ats_boards.py and openroles), the posting found on it by its own link, its id on
+  the board or its title, stored as `apply_url` with "checked <date> <time>"; a posting
+  from that board that is no longer listed by any of them is "closed". Each board is read
+  once however many cards ask.
 
 LinkedIn is never fetched: a LinkedIn link is kept as it is and says "not checked". A
 check that cannot be made says why, and never says "closed": a false "closed" throws a
@@ -193,6 +194,16 @@ def _board_named(url) -> tuple | None:
     return (board.ats, str(board.token).lower()) if board else None
 
 
+def _posting_id(url) -> str:
+    """The id openroles gives the posting at `url` when it reads its board ("gh-4012345"),
+    read from the address alone, or "" where the address does not carry one."""
+    try:
+        from openroles.ids import job_id
+        return job_id(str(url or "")) or ""
+    except Exception:                                          # noqa: BLE001
+        return ""
+
+
 class Checker:
     """Checks links against the employers' boards, each board read once."""
 
@@ -256,27 +267,38 @@ class Checker:
             out["link_check"] = f"not checked: {employer}'s own board did not answer ({err}){tail}"
             return out
         key = norm(url) if isinstance(url, str) else None
+        # The posting's own id on its board, read from either address: one posting is
+        # boards.greenhouse.io/<t>/jobs/<id> in a link and job-boards.greenhouse.io/... or the
+        # employer's own page with ?gh_jid=<id> on the board, and only the exact address was
+        # looked for, so a live posting read as closed (the maintainer's computer chat,
+        # 2026-12-09). openroles.ids knows each system's ids (Greenhouse, Lever, Ashby,
+        # Rippling, Workable, Personio, Workday).
+        pid = _posting_id(url)
         own = [r for r in listing if key and norm(r.get("url")) == key]
+        own = own or [r for r in listing if pid and pid in (str(r.get("id") or ""),
+                                                            _posting_id(r.get("url")))]
         if own:
             out.update(apply_url=clean(own[0].get("url")), link_status="open",
                        link_check=f"open on {employer}'s own board, checked {stamp}")
             return out
         from throttle import same_title
-        # Closed only where the posting was this board's own (its link names the board, or
-        # a round read it from a board of this kind and the link names none) and the whole
-        # listing no longer has it. The token was looked for anywhere in the link, so a
-        # posting on a sibling board ("acmeuk" beside "acme") read as closed.
-        named = _board_named(url)
-        if whole and (named == (board_kind, str(token).lower()) if named
-                      else row.get("portal") == board_kind):
-            out.update(link_status="closed",
-                       link_check=f"closed: no longer on {employer}'s own board, checked {stamp}")
-            return out
         matches = [r for r in listing if same_title(r.get("title"), title)]
         if len(matches) > 1:
             here = [r for r in matches if str(r.get("location") or "").lower()
                     == str(row.get("location") or "").lower()]
             matches = here if len(here) == 1 else matches
+        # Closed only where the posting was this board's own (its link names the board, or
+        # a round read it from a board of this kind and the link names none), the whole
+        # listing no longer has it, and no role of its title is there either: a title still
+        # listed is looked at before a posting is ever called closed. The token was looked
+        # for anywhere in the link, so a posting on a sibling board ("acmeuk" beside "acme")
+        # read as closed.
+        named = _board_named(url)
+        if not matches and whole and (named == (board_kind, str(token).lower()) if named
+                                      else row.get("portal") == board_kind):
+            out.update(link_status="closed",
+                       link_check=f"closed: no longer on {employer}'s own board, checked {stamp}")
+            return out
         if len(matches) == 1:
             out.update(apply_url=clean(matches[0].get("url")), link_status="open",
                        link_check=f"open on {employer}'s own board (matched by title), "

@@ -240,15 +240,53 @@ VERSIONS_STEP = ("then keep the page's own version of each record: python3 tools
                  "`<collection>/<doc id> V` a line")
 
 
-def hook_keeps_versions() -> bool:
-    """Does this copy's Claude Code settings run the app's hook after a read of the page
-    (PostToolUse on ArtifactData), so each read keeps its versions by itself?"""
+# The page's database tool, by where the chat runs. A cloud chat has it as ArtifactData, and
+# the hook fires there (checked in a cloud chat, 2026-12-09). A chat in the Claude desktop app
+# has it as a server's four tools, which a matcher of "ArtifactData" never names, so on a
+# computer no read kept its versions while hook_keeps_versions said they were kept, and the
+# step that keeps them by hand was never asked for (the maintainer's computer chat,
+# 2026-12-09). The reads (get, list, query) are what keep versions; db_write is the send.
+CLOUD_DB_READS = ("ArtifactData",)
+DESKTOP_DB_SERVER = "claude-artifacts"
+DESKTOP_DB = {"db_get": "get", "db_list": "list", "db_query": "query", "db_write": "batch"}
+DESKTOP_DB_READS = tuple(f"mcp__{DESKTOP_DB_SERVER}__{t}" for t, a in DESKTOP_DB.items()
+                         if a != "batch")
+
+
+def _matcher_covers(matcher: str, name: str) -> bool:
+    """Does a hook's `matcher` fire for the tool `name`, as Claude Code reads it
+    (code.claude.com/docs/en/hooks, "Matcher patterns"): "*", "" or none, every tool; only
+    letters, digits, "_", "-", spaces, "," and "|", exact names split on "|" or ","; anything
+    else, a regular expression tested anywhere in the name."""
+    m = str(matcher if matcher is not None else "").strip()
+    if m in ("", "*"):
+        return True
+    if re.fullmatch(r"[A-Za-z0-9_\- ,|]+", m):
+        return name in {x.strip() for x in re.split(r"[|,]", m)}
+    try:
+        return re.search(m, name) is not None
+    except re.error:
+        return False
+
+
+def hook_keeps_versions(cloud: bool | None = None) -> bool:
+    """Does this copy's Claude Code settings run the app's hook after a read of the page, under
+    the name the page's database tool has where the chat runs (`cloud`; else where this chat
+    runs, place.in_cloud): ArtifactData in a cloud chat, the desktop app's db_get, db_list and
+    db_query on a computer. False there until the settings' matcher names those too, so a
+    chat on a computer is asked for the step that keeps them by hand (versions_step)."""
+    if cloud is None:
+        try:
+            import place
+            cloud = place.in_cloud()
+        except Exception:  # noqa: BLE001  where it runs cannot be told: the step is asked for
+            cloud = False
+    names = CLOUD_DB_READS if cloud else DESKTOP_DB_READS
     path = os.path.join(os.path.dirname(_HERE), ".claude", "settings.json")
     got = _read_json(path)
     entries = ((got or {}).get("hooks") or {}).get("PostToolUse") if isinstance(got, dict) else None
     for e in entries if isinstance(entries, list) else ():
-        matcher = str(e.get("matcher") or "*") if isinstance(e, dict) else ""
-        if not matcher or (matcher != "*" and "ArtifactData" not in matcher):
+        if not isinstance(e, dict) or not all(_matcher_covers(e.get("matcher"), n) for n in names):
             continue
         if any("learned.py hook" in str((h or {}).get("command") or "")
                for h in e.get("hooks") or [] if isinstance(h, dict)):
@@ -273,11 +311,12 @@ def kept_by_hook(dump_dir: str) -> bool:
     return isinstance(got, dict) and bool(got.get("hook"))
 
 
-def after_read(dump: str, fresh_chat: bool = False) -> str:
+def after_read(dump: str, fresh_chat: bool = False, cloud: bool | None = None) -> str:
     """The versions step for a read into `dump` that this chat makes next: "" where the hook
     keeps them (it kept this folder's first read, or, for a chat that starts now, `fresh_chat`,
-    its settings register it), else the step."""
-    if kept_by_hook(dump) or (fresh_chat and hook_keeps_versions()):
+    its settings register it for the tool it reads with: `cloud`, where that chat runs, else
+    where this one does), else the step."""
+    if kept_by_hook(dump) or (fresh_chat and hook_keeps_versions(cloud)):
         return ""
     return versions_step(dump)
 
@@ -411,20 +450,42 @@ def is_page_db_tool(name) -> bool:
     and a longer name where the host serves it as a server's tool (mcp__<server>__ArtifactData).
     Matched exactly, the hook never ran after a read in a cloud chat, so every chat was told
     its reads kept their versions and pinned its writes to stale numbers (the maintainer's
-    copy, 2026-12-09: meta/tidy stamped 14 where the page held 28)."""
+    copy, 2026-12-09: meta/tidy stamped 14 where the page held 28). The desktop app's own
+    four (mcp__claude-artifacts__db_get, db_list, db_query, db_write) are it too, so the hook
+    keeps their reads once the settings' matcher names them (DESKTOP_DB)."""
     n = str(name or "")
-    return n == "ArtifactData" or n.endswith("__ArtifactData")
+    return n == "ArtifactData" or n.endswith("__ArtifactData") or bool(_desktop_action(n))
+
+
+def _desktop_action(name: str) -> str:
+    """"get", "list", "query" or "batch" for one of the desktop app's page database tools
+    (mcp__<a server with "artifact" in its name>__db_get and the rest), else ""."""
+    parts = str(name or "").split("__")
+    if len(parts) != 3 or parts[0] != "mcp" or "artifact" not in parts[1].lower():
+        return ""
+    return DESKTOP_DB.get(parts[2], "")
+
+
+def db_action(event: dict) -> str:
+    """What a call of the page's database tool did ("get", "list", "query", "batch"), from
+    its input's `action` (ArtifactData) or its own name (the desktop app's); "" for any
+    other tool."""
+    name = str(event.get("tool_name") or "")
+    if not is_page_db_tool(name):
+        return ""
+    given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    return _desktop_action(name) or str(given.get("action") or "")
 
 
 def keep_listed_event(event: dict) -> int:
     """The hook's half, for a copy whose settings run `learned.py hook` on PostToolUse after an
     ArtifactData read with `out_dir` (hook_keeps_versions): the versions its
     result lists, kept in the files it saved. Any other call: nothing."""
-    if not isinstance(event, dict) or not is_page_db_tool(event.get("tool_name")):
+    if not isinstance(event, dict) or db_action(event) not in ("get", "list", "query"):
         return 0
     given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    out = str(given.get("out_dir") or "")
-    if not out or str(given.get("action") or "") not in ("get", "list", "query"):
+    out = str(given.get("out_dir") or given.get("outDir") or "")
+    if not out:
         return 0
     if not os.path.isabs(out):
         out = os.path.join(str(event.get("cwd") or os.getcwd()), out)
@@ -437,19 +498,29 @@ def keep_listed_event(event: dict) -> int:
     return keep_listed("\n".join(said), out, hook=True)
 
 
-def _saved_files(obj) -> list[tuple[str, int]]:
-    """(path, version) for each file a read's result says it saved, at any depth."""
+def _saved_files(obj, depth: int = 0) -> list[tuple[str, int]]:
+    """(path, version) for each file a read's result says it saved, at any depth, the result
+    given as data or, as a server's tool gives it, as JSON in a text part (read defensively:
+    a text that is not JSON is skipped, never a failure)."""
     out: list = []
+    if isinstance(obj, str):
+        t = obj.strip()
+        if depth < 3 and t[:1] in ("{", "[") and len(t) < 20_000_000:
+            try:
+                out += _saved_files(json.loads(t), depth + 1)
+            except ValueError:
+                pass
+        return out
     if isinstance(obj, dict):
         p, v = obj.get("path"), obj.get("version")
         if isinstance(p, str) and p.endswith(".json") and isinstance(v, int) \
                 and not isinstance(v, bool):
             out.append((p, v))
         for x in obj.values():
-            out += _saved_files(x)
+            out += _saved_files(x, depth)
     elif isinstance(obj, (list, tuple)):
         for x in obj:
-            out += _saved_files(x)
+            out += _saved_files(x, depth)
     return out
 
 
@@ -2207,17 +2278,16 @@ def keep_sent_event(event: dict) -> int:
     """The hook's half for a send: an ArtifactData `batch` the store took, its writes kept as
     landed in every dump folder that kept a batch holding them (keep_landed). A refusal, or
     any other call: nothing. Returns how many writes were kept as seen."""
-    if not isinstance(event, dict) or not is_page_db_tool(event.get("tool_name")):
+    if not isinstance(event, dict) or db_action(event) != "batch":
         return 0
     given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    if str(given.get("action") or "") != "batch":
-        return 0
     resp = event.get("tool_response")
     # Only the response's own error flag counts as a refusal: a word search over the reply
     # read a record holding "failed" or "refused" as a refusal, and a batch that landed would
     # have been put back and sent again. A refusal missed here is what happened before issue
     # 358 was fixed: the batch kept as landed, put right by note_version on the refusal.
-    if isinstance(resp, dict) and (resp.get("is_error") or resp.get("error")):
+    if isinstance(resp, dict) and (resp.get("is_error") or resp.get("isError")
+                                   or resp.get("error")):
         return 0
     writes: list = []
     _writes_in(given, writes)
@@ -3874,3 +3944,141 @@ def prune(db: dict, now: dt.datetime, out_dir: str, keep_days: int = KEEP_DAYS,
             w.add("delete", "work", wid, if_version=doc.get("version"))
             n += 1
     return w.save("prune") if n else []
+
+
+# What a page update takes off the page's store (`app.py view`, page_upkeep): finished work
+# past what the page lists and older than WORK_KEEP_DAYS, heartbeats of chats gone quiet
+# BEATS_KEEP_DAYS, at most WORK_PRUNE_CAP deletes an update; and the doorbell kept in line.
+WORK_SHOWN = 60          # the page's own work list: its newest 60 by when asked (app.js)
+WORK_KEEP_DAYS = 30      # every finished item this long: work_times reads 30 days of them
+WORK_PRUNE_CAP = 40      # deletes one page update sends at most, in a batch of its own
+BEATS_KEEP_DAYS = 14     # a chat's heartbeat this long after it was last seen
+
+
+def _add_old_work(db: dict, now: dt.datetime, w: "Writes", keep_days: int, shown: int,
+                  cap: int) -> int:
+    """The deletes of old finished work (prune_work), added to `w`; how many."""
+    work = db.get("work") or {}
+
+    def fields(wid):
+        doc = work.get(wid)
+        return (doc.get("data") or {}) if isinstance(doc, dict) else {}
+
+    def asked(wid):
+        return str(fields(wid).get("asked_at") or "")
+    listed = set(sorted(work, key=asked, reverse=True)[:shown])
+    cutoff = (now - dt.timedelta(days=keep_days)).strftime("%Y-%m-%dT%H:%M:%S")
+    n = 0
+    for wid in sorted(work, key=lambda i: (asked(i), i)):
+        if n >= cap:
+            break
+        d = fields(wid)
+        version = (work.get(wid) or {}).get("version")
+        if wid in listed or str(d.get("status") or "") not in FINISHED or version is None:
+            continue
+        at = str(d.get("finished_at") or d.get("asked_at") or "")
+        args = d.get("args") if isinstance(d.get("args"), dict) else {}
+        if not at or at[:19] >= cutoff or str(d.get("kind") or "") == "tweak" \
+                or args.get("auto") or wid.startswith("prep~"):
+            continue
+        whole = fields(safe_id(str(d.get("part_of") or ""))) if d.get("part_of") else {}
+        if whole and str(whole.get("status") or "queued") not in FINISHED:
+            continue
+        w.add("delete", "work", wid, if_version=version)
+        n += 1
+    return n
+
+
+def prune_work(db: dict, now: dt.datetime, out_dir: str, keep_days: int = WORK_KEEP_DAYS,
+               shown: int = WORK_SHOWN, cap: int = WORK_PRUNE_CAP) -> list[str]:
+    """Batches deleting old finished work, oldest first, at most `cap`: done, failed or
+    stopped, finished more than `keep_days` ago, and not among the `shown` newest the page
+    lists. Never anything still going, nor work whose record says something is asked once
+    and must stay asked: a change Claude made to a message (`tweak`, which holds it and counts
+    its fixes), work the engine queued by itself (`args.auto`) and an interview's prep (one
+    stopped stays stopped), nor a piece of work whose whole is still going (`part_of`). The
+    store held 318 work records, 307 of them finished, read again by every whole read (the
+    maintainer's copy, 2026-12-09); only a listener's wake took any off (prune), and only past
+    60 days."""
+    w = Writes(out_dir)
+    n = _add_old_work(db, now, w, keep_days, shown, cap)
+    return w.save("old-work") if n else []
+
+
+def _add_old_beats(db: dict, now: dt.datetime, w: "Writes", keep, days: int, cap: int) -> int:
+    """The deletes of heartbeats last seen more than `days` ago (page_upkeep), added to `w`."""
+    beats = db.get("chats") or {}
+    work = db.get("work") or {}
+    # A chat that holds work still going keeps its heartbeat whatever its age: the claim is
+    # judged by it, and work no chat will take up is ended by its own rule (fail_stranded).
+    holding = {safe_id(str((d.get("data") or {}).get("claimed_by") or "")) for d in work.values()
+               if isinstance(d, dict) and str((d.get("data") or {}).get("status") or "")
+               not in FINISHED}
+    # The computer's newest heartbeat is what the page says of the computer, however old.
+    newest = max(((str((d.get("data") or {}).get("seen_at") or ""), cid)
+                  for cid, d in beats.items() if isinstance(d, dict)
+                  and (d.get("data") or {}).get("kind") == "computer"), default=("", ""))[1]
+    cutoff = (now - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
+    kept = {safe_id(str(k)) for k in keep or () if k} | holding | {newest}
+    n = 0
+    for cid, doc in sorted(beats.items()):
+        if n >= cap:
+            break
+        if not isinstance(doc, dict):
+            continue
+        d = doc.get("data") if isinstance(doc.get("data"), dict) else {}
+        seen = str(d.get("seen_at") or "")
+        if cid in kept or not seen or seen[:19] >= cutoff or doc.get("version") is None:
+            continue
+        w.add("delete", "chats", cid, if_version=doc.get("version"))
+        n += 1
+    return n
+
+
+def doorbell_in_line(db: dict) -> dict:
+    """The fields that put the page's last ring (meta/doorbell) in line with the page as it
+    is, or {}: the chat it names as answering the page (`listener`) is the one that does
+    (meta/listen), with no thread, as the page's own next ring starts one once another chat
+    answers; and the work it names (`ids`, `rung`) is only work not ended. The maintainer's
+    copy, 2026-12-09: the doorbell named a helper retired weeks before while meta/listen named
+    the live one, and its ids held a piece of work stopped since November."""
+    import app_listen
+    bell = ((db.get("meta") or {}).get("doorbell") or {})
+    data = bell.get("data") if isinstance(bell, dict) else None
+    if not isinstance(data, dict) or bell.get("version") is None:
+        return {}
+    work = db.get("work") or {}
+
+    def ended(wid) -> bool:
+        doc = work.get(safe_id(str(wid)))
+        return isinstance(doc, dict) and str((doc.get("data") or {}).get("status") or "") \
+            in FINISHED
+    out: dict = {}
+    live = str(app_listen.record(db)[0].get("chat") or "")
+    if live and data.get("listener") and str(data["listener"]) != live:
+        out.update(listener=live, thread=None)
+    ids = data.get("ids") if isinstance(data.get("ids"), list) else []
+    if any(ended(i) for i in ids):
+        out["ids"] = [i for i in ids if not ended(i)]
+    rung = data.get("rung") if isinstance(data.get("rung"), dict) else {}
+    if any(ended(k) for k in rung):
+        out["rung"] = {k: v for k, v in rung.items() if not ended(k)}
+    return out
+
+
+def page_upkeep(db: dict, now: dt.datetime, out_dir: str, keep_beats=(),
+                cap: int = WORK_PRUNE_CAP) -> list[str]:
+    """One batch keeping the page's store small and true, for `app.py view` to send last, in
+    a batch of its own so a refusal holds back nothing: old finished work (prune_work), the
+    heartbeats of chats gone quiet BEATS_KEEP_DAYS (never `keep_beats`, the live helper's, the
+    brief's and the computer's, nor a chat's that holds work still going), and the doorbell
+    in line (doorbell_in_line). The maintainer's copy, 2026-12-09: 307 of 318 work records
+    finished, 45 of 46 heartbeats older than 14 days, from helpers of October and November."""
+    w = Writes(out_dir)
+    n = _add_old_work(db, now, w, WORK_KEEP_DAYS, WORK_SHOWN, cap)
+    _add_old_beats(db, now, w, keep_beats, BEATS_KEEP_DAYS, max(0, cap - n))
+    bell = doorbell_in_line(db)
+    if bell:
+        w.add("update", "meta", "doorbell", bell,
+              if_version=((db.get("meta") or {}).get("doorbell") or {}).get("version"))
+    return w.save("upkeep") if w.entries else []

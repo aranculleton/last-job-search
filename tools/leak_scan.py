@@ -62,11 +62,25 @@ SAFE_EMAIL_DOMAINS = (
 )
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
 
-# An international number: "+" then 10 to 15 digits, spaces, dots or hyphens.
+# An international number: "+" then 10 to 15 digits, spaces, dots or hyphens. And a
+# number written the way its own country writes it, with no "+": a UK mobile written from
+# its 0 and a US number with its area code in brackets both passed the scan that guards
+# public issues, pull requests and commits (the maintainer's computer chat, 2026-12-09).
+# Only the national shapes a person writes are read, never any run of digits: a UK number,
+# 0 then ten digits grouped 5+6, 4+3+4, 3+4+4 or 5+3+3; a North American one, (xxx)
+# xxx-xxxx or xxx-xxx-xxxx, whose area code and exchange start 2 to 9. A digit, a letter,
+# a colon, a slash or a hyphen either side, or a dot joined to more, is a version, a time,
+# an address or an id, never a phone; a full stop that ends the sentence is not.
 # Fiction ranges are allowed: Ofcom's 07700 900000-900999 drama range and the
 # NANP 555-0100 to 555-0199 block.
-PHONE = re.compile(r"\+\d[\d .()-]{8,20}\d")
-FICTION_PHONE = re.compile(r"^\+?44\s*\(?0?\)?\s*7700\s*900\s*\d{3}$|555[ .-]?01\d\d$|"
+_EDGE_L, _EDGE_R = r"(?<![\w+.:/-])", r"(?![\w:/-]|\.\w)"
+PHONE = re.compile(
+    r"\+\d[\d .()-]{8,20}\d"
+    + "|" + _EDGE_L + r"0[1-9](?:\d{3}[ -]?\d{6}|\d{2}[ -]?\d{3}[ -]?\d{4}|\d[ -]?\d{4}[ -]?\d{4}"
+    r"|\d{3} \d{3} \d{3})" + _EDGE_R
+    + "|" + r"(?<![\w+.:/(-])\([2-9]\d{2}\) ?[2-9]\d{2}[-. ]\d{4}" + _EDGE_R
+    + "|" + _EDGE_L + r"[2-9]\d{2}-[2-9]\d{2}-\d{4}" + _EDGE_R)
+FICTION_PHONE = re.compile(r"^(?:\+?44\s*\(?0?\)?\s*|0)7700\s*900\s*\d{3}$|555[ .-]?01\d\d$|"
                            r"12345678")
 
 LINKEDIN = re.compile(r"linkedin\.com/in/([A-Za-z0-9_%-]+)", re.I)

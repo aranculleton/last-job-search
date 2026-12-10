@@ -1150,14 +1150,25 @@ def _stop_lines_dated() -> str:
             if n else "")
 
 
+# The days these two upgrades came: what each still finds is judged as on that day, so the
+# backlog it was made for is all it ever finds. What comes due after is everyday upkeep, which
+# the follow-ups and each search do themselves.
+GONE_COLD_DAY = "2026-11-10"
+SEEN_COMPACT_DAY = "2026-11-17"
+
+
 def _gone_cold() -> str:
     """Conversations still read as waiting on a reply with no answer in months: imported
     threads from years back and notes sent a season ago were counted against their employer
     and shown as owed a follow-up (2026-11-10). Closing them as gone cold is instant, and a
     reply from them opens one again."""
-    found = _probe("import person, state; c = state.load_contacts(); print(len("
+    # Judged as on the day the upgrade came, never today: a conversation that went quiet since
+    # is closed by the follow-ups' own upkeep (state.write_follow_ups), and judged by today the
+    # upgrade found one more nearly every morning and ran, a commit each, for weeks (the
+    # maintainer's copy, 2026-12-09: 12-05, 12-06 twice, 12-08 and 12-09).
+    found = _probe("import datetime, person, state; c = state.load_contacts(); print(len("
                    "state.close_gone_cold([dict(r) for r in c], state.load_threads(), "
-                   "person.today())))")
+                   "min(person.today(), datetime.date.fromisoformat(%r)))))" % GONE_COLD_DAY)
     n = int(found) if found.isdigit() else 0
     return ("%d conversation(s) with no answer in months still read as waiting on a reply" % n
             if n else "")
@@ -1224,7 +1235,12 @@ def _seen_compacted() -> str:
         if os.path.getsize(path) < SEEN_COMPACT_FROM:
             return ""
         import throttle
-        n = throttle.compact_file(path, person.today().isoformat(), dry=True)
+        # As on the upgrade's day (SEEN_COMPACT_DAY): each search keeps what it writes short
+        # (throttle.write_back), and judged by today a record or two aged past its window
+        # every morning, so the upgrade ran again daily and rewrote the whole file each time
+        # (the maintainer's copy, 2026-12-09: about 13,000 lines in one commit).
+        day = min(person.today().isoformat(), SEEN_COMPACT_DAY)
+        n = throttle.compact_file(path, day, dry=True)
     except Exception:  # noqa: BLE001  a file that cannot be read is the search's to report
         return ""
     return (f"your record of jobs already seen keeps {n} job(s) in full that a search reads "
@@ -1450,11 +1466,18 @@ def _twin_folders() -> str:
     """One application in two folders: until 2026-10-26 verify_batch.py named the folder
     without the abbreviation outreach.py named it with, so its verify.json sat apart from
     the rest and the page never showed the checks that ran."""
-    found = _probe("import docpaths as d; print(len(d.twin_folders()))")
-    n = int(found) if found.isdigit() else 0
-    return ("%d application(s) kept in two folders: the checks that ran sit apart from the "
-            "note and documents, and the folder check in your own CI fails until each is "
-            "one" % n) if n else ""
+    found = _probe("import docpaths as d; print(len(d.twin_folders()), "
+                   "len(d.general_strays()))").split()
+    n, g = (int(x) if x.isdigit() else 0 for x in (found + ["0", "0"])[:2])
+    why = ["%d application(s) kept in two folders: the checks that ran sit apart from the "
+           "note and documents, and the folder check in your own CI fails until each is "
+           "one" % n] if n else []
+    if g:
+        # The checks of a resume for no posting, filed as if it were an application
+        # (verify_batch.py, until 2026-12-09): the same folder check failed on it.
+        why.append("%d folder(s) under applications hold only your general resume's checks"
+                   % g)
+    return "; ".join(why)
 
 
 def _own_tests() -> str:
@@ -2852,6 +2875,10 @@ SAFE_DEFAULTS: dict[str, str] = {
     "networking.EMPLOYERS_FIRST": "\"warn\": a late employer is a warning with the reordering, "
                                   "never a refusal, as the message that drew a reply had it",
     "networking.SENIOR_NOTE_CHARS": "220, the brief note's length before it was a setting",
+    # The person's own order for a first note (tools/network/compose.py, 2026-12-09).
+    "networking.NOTE_ORDER": "unset, \"them_first\": a first note leads with the reason for "
+                             "writing and varies its order across a batch, as before it was "
+                             "a setting",
     "networking.FOLLOW_UP_DAYS": "unset, a follow-up is due after six business days of "
                                  "silence, as before it was a setting",
     "networking.MAX_UNANSWERED": "unset, two messages in a row with no reply (the first and one "

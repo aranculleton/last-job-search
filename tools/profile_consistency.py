@@ -275,16 +275,22 @@ def _all_findings(unread: list | None = None) -> list[dict]:
     try:
         sponsor = sheet.requires_sponsorship()
     except sheet.MissingFact as exc:
-        if unread is not None:
+        # Said both ways, the answer sheet refuses to guess; here the candidate profile, the
+        # source of truth, gives the position and the other way of saying it is named.
+        try:
+            with open(sheet.PROFILE, encoding="utf-8") as fh:
+                no, yes = sheet.sponsorship_said(fh.read())
+        except OSError:
+            no = yes = False
+        sponsor = yes if no != yes else None
+        if sponsor is None and unread is not None:
             unread.append("sponsorship: %s" % exc)
-        sponsor = None
     notice_m = _months(notice) if notice else None
     # The file that says it, of the two requires_sponsorship() reads.
     sponsor_src = next((_rel(f) for f in (sheet.CLAUDE_MD, sheet.PROFILE)
-                        if os.path.exists(f) and re.search(
-                            r"no sponsorship required" if sponsor is False
-                            else r"\bsponsorship (?:is )?required\b",
-                            open(f, encoding="utf-8").read(), re.I)), _rel(sheet.CLAUDE_MD))
+                        if os.path.exists(f) and sheet.sponsorship_said(
+                            open(f, encoding="utf-8").read())[0 if sponsor is False else 1]),
+                       _rel(sheet.CLAUDE_MD))
     texts = {}
     for path in _files():
         try:
@@ -358,15 +364,18 @@ def _all_findings(unread: list | None = None) -> list[dict]:
                 own = masked[start:start + len(sent)]
                 if own.rstrip(" *_\"'").endswith("?"):
                     continue
-                need = _NEEDS.search(_NO_SPONSOR.sub("", own))
+                # Every way of saying no the answer sheet reads ("Sponsorship required: No")
+                # is a no here too, never a "sponsorship required".
+                need = _NEEDS.search(_NO_SPONSOR.sub("", sheet._SPONSOR_NO.sub(" ", own)))
+                said_no = _NO_SPONSOR.search(own) or sheet._SPONSOR_NO.search(own)
                 if sponsor is False and need:
                     out.append({"file": _rel(path), "line": i, "fact": "sponsorship",
                                 "said": need.group(0),
                                 "source": "no sponsorship required, in %s" % sponsor_src,
                                 "sentence": whole})
-                elif sponsor is True and _NO_SPONSOR.search(own):
+                elif sponsor is True and said_no:
                     out.append({"file": _rel(path), "line": i, "fact": "sponsorship",
-                                "said": _NO_SPONSOR.search(own).group(0),
+                                "said": said_no.group(0),
                                 "source": "sponsorship required, in %s" % sponsor_src,
                                 "sentence": whole})
     return out

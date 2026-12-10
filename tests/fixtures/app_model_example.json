@@ -1,7 +1,7 @@
 {
  "model": 1,
  "made_at": "2026-10-25T18:00:00Z",
- "rev": "54c1627e9c58",
+ "rev": "52e9070df38b",
  "app": {
   "version": "4.19.0",
   "url": null,
@@ -1080,20 +1080,10 @@
    "practice": {
     "questions": [
      {
-      "question": "Tell me about a forecast you built",
-      "why": "screen",
-      "answer": null,
-      "draft": false,
-      "follow": [],
-      "added": false
+      "question": "Tell me about a forecast you built"
      },
      {
-      "question": "How do you check your data",
-      "why": "screen",
-      "answer": null,
-      "draft": false,
-      "follow": [],
-      "added": false
+      "question": "How do you check your data"
      }
     ],
     "reworked": [],

@@ -52,3 +52,95 @@ def test_the_listing_as_text_is_still_read(tmp_path):
              "tool_response": f'- "tidy"  107 bytes  version 28  "{out}/meta/tidy.json"'}
     assert page_db.keep_listed_event(event) == 1
     assert page_db.load(str(out))["meta"]["tidy"]["version"] == 28
+
+
+# ------------------------------------------------------------------ the desktop app's names
+#
+# In the Claude desktop app a chat has the page's database as a server's four tools
+# (mcp__claude-artifacts__db_get, db_list, db_query, db_write), which the settings' matcher,
+# the exact name "ArtifactData", never names: on a computer no read kept its versions, and
+# hook_keeps_versions still said they were kept, so the step that keeps them by hand was never
+# asked for (the maintainer's computer chat, 2026-12-09). These names' results are not known
+# for certain, so they are read defensively.
+
+DESKTOP = "mcp__claude-artifacts__db_"
+
+
+def _settings(tmp_path, monkeypatch, matcher):
+    root = tmp_path / "copy"
+    (root / ".claude").mkdir(parents=True)
+    (root / "tools").mkdir()
+    (root / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [{
+        "matcher": matcher, "hooks": [{"type": "command", "command":
+                                       "sh tools/py.sh tools/learned.py hook"}]}]}}),
+        encoding="utf-8")
+    monkeypatch.setattr(page_db, "_HERE", str(root / "tools"))
+
+
+def test_on_a_computer_the_step_is_asked_for_until_the_matcher_names_the_desktop_tools(
+        tmp_path, monkeypatch):
+    import place
+    _settings(tmp_path, monkeypatch, "ArtifactData")            # as the app ships it
+    assert page_db.hook_keeps_versions(cloud=True) is True
+    assert page_db.hook_keeps_versions(cloud=False) is False
+    monkeypatch.setattr(place, "in_cloud", lambda env=None: False)
+    assert page_db.hook_keeps_versions() is False
+    assert "app.py versions" in page_db.after_read("$D", fresh_chat=True)
+    assert page_db.after_read("$D", fresh_chat=True, cloud=True) == ""
+    monkeypatch.setattr(place, "in_cloud", lambda env=None: True)
+    assert page_db.hook_keeps_versions() is True
+    # A matcher that names both, as Claude Code reads it: exact names split on "|", or a
+    # regular expression.
+    both = ("ArtifactData|mcp__claude-artifacts__db_query|mcp__claude-artifacts__db_write|"
+            "mcp__claude-artifacts__db_get|mcp__claude-artifacts__db_list")
+    for n, matcher in enumerate((both, "ArtifactData|mcp__claude-artifacts__.*", "*")):
+        _settings(tmp_path / f"m{n}", monkeypatch, matcher)
+        assert page_db.hook_keeps_versions(cloud=False) is True, matcher
+        assert page_db.hook_keeps_versions(cloud=True) is True, matcher
+    # The desktop names alone: a cloud chat's ArtifactData is not covered.
+    _settings(tmp_path / "desk", monkeypatch, "mcp__claude-artifacts__.*")
+    assert page_db.hook_keeps_versions(cloud=True) is False
+    assert page_db.hook_keeps_versions(cloud=False) is True
+    # A name that only looks like it: "mcp__claude-artifacts" is an exact name, no tool's.
+    _settings(tmp_path / "bare", monkeypatch, "mcp__claude-artifacts")
+    assert page_db.hook_keeps_versions(cloud=False) is False
+
+
+def test_the_desktop_tools_are_the_page_database_and_their_reads_are_kept(tmp_path):
+    for t, a in (("get", "get"), ("list", "list"), ("query", "query"), ("write", "batch")):
+        assert page_db.is_page_db_tool(DESKTOP + t)
+        assert page_db.db_action({"tool_name": DESKTOP + t, "tool_input": {}}) == a
+    for other in ("mcp__github__db_get", "mcp__claude-artifacts__publish", "db_query", ""):
+        assert not page_db.is_page_db_tool(other), other
+    out = tmp_path / "read"
+    (out / "meta").mkdir(parents=True)
+    (out / "meta" / "tidy.json").write_text(json.dumps({"_v": 14}), encoding="utf-8")
+    saved = {"saved": {"files": [{"id": "tidy", "path": f"{out}/meta/tidy.json",
+                                  "version": 28}]}}
+    # As data, or as a server's tool gives it, JSON in a text part.
+    for response in (saved, {"content": [{"type": "text", "text": json.dumps(saved)}]},
+                     [{"type": "text", "text": json.dumps(saved)}]):
+        (out / page_db.LISTED_MARK).unlink(missing_ok=True)
+        event = {"tool_name": DESKTOP + "get", "tool_response": response,
+                 "tool_input": {"collection": "meta", "doc_id": "tidy", "out_dir": str(out)}}
+        assert page_db.keep_listed_event(event) == 1, response
+        assert page_db.load(str(out))["meta"]["tidy"]["version"] == 28
+    # Anything else it may say is read as nothing, never as a failure.
+    for response in ("not json {", {"content": [{"type": "text", "text": "[1, 2"}]}, None, 7,
+                     {"content": [{"type": "text", "text": "{\"saved\": 3}"}]}):
+        event = {"tool_name": DESKTOP + "query", "tool_response": response,
+                 "tool_input": {"out_dir": str(out)}}
+        assert page_db.keep_listed_event(event) == 0, response
+    # A write is never taken for a read, nor a read without a folder.
+    assert page_db.keep_listed_event({"tool_name": DESKTOP + "write", "tool_response": saved,
+                                      "tool_input": {"out_dir": str(out)}}) == 0
+    assert page_db.keep_listed_event({"tool_name": DESKTOP + "get", "tool_response": saved,
+                                      "tool_input": {}}) == 0
+
+
+def test_a_desktop_write_refused_is_never_kept_as_sent(tmp_path):
+    refused = {"tool_name": DESKTOP + "write", "tool_input": {"writes": [{
+        "op": "update", "collection": "meta", "doc_id": "tidy",
+        "file_path": str(tmp_path / "x")}]},
+        "tool_response": {"isError": True, "content": [{"type": "text", "text": "refused"}]}}
+    assert page_db.keep_sent_event(refused) == 0

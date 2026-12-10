@@ -398,7 +398,7 @@ def test_work_saved_on_the_computer_is_never_said_lost():
                         saves={job: {"work": "network~read~1",
                                      "asked": "2026-11-06T09:00:00Z"}},
                         job_items=items)
-        assert not got["lost"] and not got["save"], got
+        assert not got["lost"] and not got.get("save"), got
         assert any(k["id"] == job and "person's computer" in k["why"] for k in got["keep"])
     # Reported back the same way: kept, never asked to save, never said lost.
     db = {"work": {"network~read~1": {"data": {"kind": "network", "status": "done",

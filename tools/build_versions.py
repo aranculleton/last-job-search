@@ -437,8 +437,9 @@ METHODS: dict[str, dict] = {
             (121, "2026-11-25", False, "RUNBOOK says a request bigger than a one-line question is read whole by the request-interpreter agent first and the reply checked by the result-checker agent before it is sent (issue 370); nothing made changes"),
             (122, "2026-12-03", False, "a thank-you after an interview is checked as one (kind thank_you) and held to two or three lines, and a withdrawal email (kind withdrawal) to one short apology with no self-criticism; withdrawing is confirm.py withdraw, never a hand edit (issue 371)"),
             (123, "2026-12-03", False, "RUNBOOK says a question is answered and nothing more is done, the next step offered in one line and done only when asked; the request-interpreter reads a question that way and the result-checker fails a reply that acted on one (issue 371); nothing made changes"),
+            (124, "2026-12-10", True, "a sponsorship answer reads every way of saying no (one said Yes); a text holding a placeholder is never ready; answers added to a form are kept; a letter is dated on the person's own day; the job's own chat states its one landing exception"),
         ),
-        "fingerprint": "67d5ab8896b11a39",
+        "fingerprint": "29dbc0f923ed78c4",
     },
     "interview": {
         # Only a process with a round still to come is prepared again: a prep for a round
@@ -523,8 +524,9 @@ METHODS: dict[str, dict] = {
             (67, "2026-12-03", False, "every interview chat works to the interview standard unasked (facts from the record, tailored to the round and its interviewers, every realistic question with three follow-ups, one parallel expert pass, on the page, gaps as FILL IN questions, cheap and fast); a coach for one booked round can be asked for on the page and is put away the day after the round; a round's Your part is filled from your profile (issue 371, issue 367); nothing made before needs making again"),
             (68, "2026-12-03", True, "a pack a chat rewrote by hand over a build is kept whole, never merged into; an in-person case study is prepared as a case, not a take-home; a career-moves answer is never paired with a question about what was left out; the pay in a live prep is the range the employer stated or your own band; a prep written by hand is read against its record; a time with no zone for a round in another city is asked; the record is read in date order and settled notes retire; every method on the resume gets a follow-up; a debrief after every round; one command from an edited prep to the page"),
             (69, "2026-12-09", False, "a past or practice test, and a mock interview the person booked, are prep, helped with in full; an interviewer named with their role in brackets keeps the closing bracket"),
+            (70, "2026-12-10", True, "a round's Format line is read however it is written, with its address, entrance, floor and who it is with; a near round not ready leads the brief; a prep written by hand is never rebuilt over"),
         ),
-        "fingerprint": "4d2f16731d6161a1",
+        "fingerprint": "f0c3fbba29656dff",
     },
     "research": {
         "by": "upgrade", "priority": 3, "applies": "live_applications", "time": "~5 min each",
@@ -734,8 +736,9 @@ METHODS: dict[str, dict] = {
             (141, "2026-11-17", False, "each networking module (state, surface, schema, compose, tone and the rest) is one module whether a tool imports it by its own name or from network, where a page build kept five of them twice with two sets of caches and settings (issue 339); nothing a run makes changes"),
             (142, "2026-12-03", False, "a thank-you (the page's Draft the thank-you) is held to two or three lines, and a message pulling out of a process to one short apology with no self-criticism or detail, unless the person's own length or rule says otherwise; withdrawing is confirm.py withdraw (issue 371)"),
             (143, "2026-12-09", False, "a message the person approved is shown as an example only while it says nothing they have since banned; the length a message must keep to is said before drafting; a reply the person asked for is never held by an employer they turned down; short corrections of a draft are recorded as reactions"),
+            (144, "2026-12-10", False, "a stop holds every follow-up; an invitation or a no is never a resume or referral ask; a draft the conversation passed is never ready; a follow-up pointing at old times is refused; a moved-on headline never keeps someone; notes are counted as LinkedIn counts"),
         ),
-        "fingerprint": "797822659b566d39",
+        "fingerprint": "20e31b4676dfa774",
     },
     "network-notes": {
         "by": "network", "priority": 2, "applies": "queued_notes", "time": "~10 min",
@@ -821,8 +824,9 @@ METHODS: dict[str, dict] = {
             (68, "2026-11-17", False, "the contact book and the message log a note is checked against are read where the state is at each read, never where it was when the code first loaded (issue 340); notes are written as before"),
             (69, "2026-11-17", False, "each networking module is one module whether it is imported by its own name or from network (issue 339); notes are written as before"),
             (70, "2026-12-09", False, "an approved note that says what the person has since banned is no recipe for new notes; discovery finds its sibling modules however it is imported"),
+            (71, "2026-12-10", False, "the voice check reads curly apostrophes and the person's own opener; NOTE_ORDER chooses what a first note leads with"),
         ),
-        "fingerprint": "37731f08e9d2852d",
+        "fingerprint": "fa772998179e3834",
     },
     "screening": {
         "by": "round", "priority": 2,
@@ -1023,8 +1027,9 @@ METHODS: dict[str, dict] = {
             (105, "2026-12-09", False, "a brief still running is never reported as one that did not come (the day was read as its noon)"),
             (106, "2026-12-09", False, "a new brief chat's first message says the app's start and update check wait for the brief's own run"),
             (107, "2026-12-09", False, "a brief east of UTC is judged on the person's own day; the move to a fresh chat keeps room below how deep chats go; the chats it left are archived only where no task, the page or computer access still uses them"),
+            (108, "2026-12-10", False, "the brief's own time is said as set; no chat messages another to save; a job chat's lost work is said on its card"),
         ),
-        "fingerprint": "8a130ef2db4e6319",
+        "fingerprint": "2f4eb0d98950da75",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",

@@ -13,6 +13,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools" / "network")]
 
@@ -81,3 +83,43 @@ def test_with_no_networking_profile_nothing_is_lifted(tmp_path, monkeypatch, cap
     monkeypatch.setattr(sys, "argv", ["voice_check.py", str(note)])
     assert voice_check.main() == 1
     assert "HARD house-style" in capsys.readouterr().out
+
+
+# The maintainer's computer chat, 2026-12-09: text with the apostrophe a phone or a word
+# processor types passed every hard rule, and a person's own opener "I hope you are well"
+# was refused in every first note the composer wrote with it.
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("I’m reaching out to ask how the planning team works.", "opener-reaching-out"),
+    ("It’s not about the model. It’s about the stock.", "ai-shape-itsabout"),
+    ("In today’s fast-paced world, stock cover matters.", "ai-diction"),
+    ("Iʼm reaching out to ask how the planning team works.", "opener-reaching-out"),
+])
+def test_a_curly_apostrophe_is_read_as_the_straight_one(text, rule):
+    assert rule in {f["rule"] for f in voice_check.hard(text)}
+    assert {f["rule"] for f in voice_check.check(text)} == \
+        {f["rule"] for f in voice_check.check(text.replace("’", "'")
+                                                   .replace("ʼ", "'"))}
+
+
+def _first_note(**kw):
+    return compose.first_note("Ana Rook", how_found="I found you on Larkspur's people page",
+                              common_ground="your post on stock cover stuck with me",
+                              variant_key="c0", card_only=True, **kw)
+
+
+def test_their_own_i_hope_you_are_well_opens_their_first_note(monkeypatch):
+    _no_settings(monkeypatch)
+    monkeypatch.setattr(learned, "approved", lambda include_retired=False: [])
+    monkeypatch.setattr(compose, "OPENER", "I hope you are well")
+    monkeypatch.setattr(compose, "ABOUT_ME", "I work in supply-chain analytics in Manchester")
+    monkeypatch.setattr(compose, "ASK", "Would you have 15 minutes for a few questions")
+    note = _first_note()
+    assert note.startswith("Hi Ana, I hope you are well. "), note
+    # Not theirs, it is still the app's to refuse: in a first note, and as the check runs
+    # on its own.
+    with pytest.raises(compose.ReadsAsGenerated, match="finds you well"):
+        _first_note(opener="I hope this message finds you well")
+    assert "opener-hope" in {f["rule"] for f in voice_check.hard(
+        "Hi Ana, I hope you are well. Your post on stock cover stuck with me.")}

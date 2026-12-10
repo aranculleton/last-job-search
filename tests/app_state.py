@@ -274,7 +274,7 @@ def large(state: str, tracker_rows: int = 500, contacts: int = 2000,
                       "email": f"{first.lower()}.{last.lower()}{i}@example.com",
                       "tier": "3", "route": rnd.choice(("cold", "alumni_school", "referral")),
                       "status": cstat[i % len(cstat)],
-                      "next_action": f"Reply to {first} {last}, phone 0161 496 {i % 10000:04d}",
+                      "next_action": f"Reply to {first} {last}, phone 07700 900{i % 1000:03d}",
                       "next_action_due": f"2026-10-{rnd.randint(1, 28):02d}",
                       "notes": f"mail {first.lower()}@example.com"})
     columns = list(_csv_rows(os.path.join(EXAMPLE, "state", "network_contacts.csv"))[0].keys())
@@ -288,7 +288,7 @@ def large(state: str, tracker_rows: int = 500, contacts: int = 2000,
                       "direction": "outbound" if out else "inbound", "channel": "linkedin",
                       "scenario": "first_note" if out else "detailed_generous",
                       "summary": "a message",
-                      "full_text": "Hello, write to me at someone@example.com or 0161 496 0000"})
+                      "full_text": "Hello, write to me at someone@example.com or 07700 900000"})
     _save_csv(os.path.join(state, "network_threads.csv"), trows,
               ["contact_id", "date", "direction", "channel", "scenario", "summary", "full_text"])
     return state

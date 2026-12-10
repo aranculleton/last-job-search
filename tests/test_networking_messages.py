@@ -273,6 +273,26 @@ def test_a_note_longer_than_a_request_gets_a_version_that_fits(tmp_path, monkeyp
     assert short and len(short) <= 200
 
 
+def test_the_short_note_fits_once_the_readers_name_is_in_it():
+    """Measured with the six characters of "[name]", a 296-character note went out at 301
+    to a Christopher (the maintainer's computer chat, 2026-12-09)."""
+    whole = outreach.short_note(LETTER, 10_000)        # the opening, the hook and the ask
+    assert "[name]" in whole
+    exact = len(whole)
+    named = dict(LETTER, contact_person="Christopher Haldane (Head of Planning, Wrenfield)")
+    short = outreach.short_note(named, exact)
+    assert short and short != whole
+    assert len(short.replace("[name]", "Christopher")) <= exact
+    assert outreach.short_note(named, exact + len("Christopher") - len("[name]")) == whole
+    # A short name the posting gives leaves the note whole.
+    assert outreach.short_note(dict(LETTER, contact_person="Bo Venn"), exact) == whole
+    # Nobody named: room is kept for a long first name.
+    assert outreach.short_note(LETTER, exact) != whole
+    assert outreach.short_note(LETTER, exact + outreach.LONG_FIRST_NAME - len("[name]")) == whole
+    # Counted as LinkedIn counts: an emoji is two.
+    assert outreach.sent_length("Hi [name] \U0001F642", {"contact_person": "Bo Venn"}) == 8
+
+
 def test_someone_who_has_not_replied_is_never_asked_for_the_referral(tmp_path, monkeypatch):
     monkeypatch.setattr(outreach.person, "state", lambda *parts: str(tmp_path.joinpath(*parts)))
     monkeypatch.setattr(outreach, "_known_contacts", lambda company: [

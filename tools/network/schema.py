@@ -212,7 +212,8 @@ def limits_now() -> dict:
     ran on kept the old plan's limits after the person changed theirs on the page (the
     audit, 2026-11-10). Returns LIMITS; compose brings its copies (KIND_LIMITS) in line from
     it at every check."""
-    global FOLLOW_UP_DAYS, MAX_UNANSWERED, CONTACT_NUDGES, MAX_NUDGES, GONE_COLD_DAYS
+    global FOLLOW_UP_DAYS, MAX_UNANSWERED, CONTACT_NUDGES, MAX_NUDGES, GONE_COLD_DAYS, \
+        QUIET_AFTER_SEND_DAYS
     # Looked at once a page build (tools/remembered.py), where every limit counted for every
     # contact looked at the file again (issue 336); every time outside one.
     import remembered
@@ -243,6 +244,9 @@ def limits_now() -> dict:
     CONTACT_NUDGES = max(MAX_UNANSWERED - 1, 0)
     MAX_NUDGES = CONTACT_NUDGES
     GONE_COLD_DAYS = days("GONE_COLD_DAYS") or 90
+    # Read again with the rest: set once at import, a chat open for days kept the quiet
+    # period from before the person changed it (the page chat's audit, 2026-12-09).
+    QUIET_AFTER_SEND_DAYS = days("QUIET_AFTER_SEND_DAYS")
     new = {**_FIXED, **PLANS[plan(fresh=True)],
            **{k: v for k, v in theirs.items() if k not in IGNORED_LIMITS}}
     new["nudge_chars"] = min(new["nudge_chars"], new["connection_note_chars"] - 20)

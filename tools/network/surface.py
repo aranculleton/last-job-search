@@ -531,13 +531,14 @@ HELD_WORDS = {
     "withdraw_undated": "Withdraw your request to {first}: the day it went is not recorded",
     "told": "Their record says no more messages: leave it unless they write back",
     "recent": "Written to on {last}: nothing more until {until}",
+    "stopped": "You said no more messages to them on {day}",
 }
 
 
 def held(contact, msgs, status, replying=False, memo=None, today=None,
          asked=False) -> dict | None:
     """Why nothing may be offered to send to someone already in the contact book, or None:
-    {"why": limit|employer|place|request|closed, "said": plain words}.
+    {"why": limit|employer|place|request|closed|stopped|recent, "said": plain words}.
 
     The person's own surface rules, read from their profile, never from a list of names:
     a thread closed, set aside or gone quiet; their limit of unanswered messages in a row
@@ -549,7 +550,9 @@ def held(contact, msgs, status, replying=False, memo=None, today=None,
     an answer to someone who wrote, the rest do. `asked`: the person asked for this message
     in their own words, so their bar on its employer, which only stops the app offering it,
     does not hold it (a recruiter at an employer they had turned down asked for a call, and
-    the reply they asked for to put it off was refused, 2026-11-23).
+    the reply they asked for to put it off was refused, 2026-11-23). The person's own "no
+    more messages to them" (`state.stop_said`) holds everything but that answer, whatever is
+    logged after it, until they open them again on purpose.
 
     One answer for every screen and the brief: the page showed people its To do had hidden
     (2026-11-03: a third and a fourth message drafted against a limit of two, follow-ups at
@@ -569,6 +572,11 @@ def held(contact, msgs, status, replying=False, memo=None, today=None,
         return {"why": "employer", "said": HELD_WORDS["employer"].format(company=company)}
     if replying or status in state.schema.OWED_BY_US:
         return None
+    # Their own word, before any rule the app counts: a send logged after it set the row back
+    # to waiting, and the nudge was offered (the maintainer's copy, 2026-12-09).
+    stop = state.stop_said(c)
+    if stop is not None:
+        return {"why": "stopped", "said": HELD_WORDS["stopped"].format(day=state._day_said(stop))}
     loc = where_they_live(c)
     if ("place", loc) not in memo:
         memo[("place", loc)] = outside_market(loc)
@@ -629,7 +637,9 @@ def written_lately(msgs, today=None) -> dict | None:
     """Held, or None: our last message to them went fewer than the person's quiet days ago
     (networking.py QUIET_AFTER_SEND_DAYS; unset, nobody is held by it). Their own rule
     ("nobody written to in the last 10 days") lived in a script of theirs that bypassed this
-    check, so it is read here, where every list and the brief already ask (NW-16)."""
+    check, so it is read here, where every list and the brief already ask (NW-16). Read as
+    their settings say now (schema.limits_now)."""
+    state.schema.limits_now()
     days = state.schema.QUIET_AFTER_SEND_DAYS
     if not days:
         return None

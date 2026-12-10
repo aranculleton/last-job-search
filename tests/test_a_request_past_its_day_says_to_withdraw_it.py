@@ -131,7 +131,10 @@ def test_to_do_has_one_line_each_dated_by_the_withdraw_day(model):
     # its row carried: the two sent on 27 September say one day.
     assert who["larchway_pym"]["on"] == who["larchway_lowe"]["on"] == "2026-10-18", who
     assert who["quillmere_soto"]["on"] == "2026-10-22", who
-    assert row["due"] == "2026-10-18" and row["overdue_days"] == 7, row
+    # The card itself is a chore due today, never late by its oldest request's day: dated by
+    # it, it read 171 days late and came first (the maintainer's copy, 2026-12-09;
+    # tests/test_one_count_of_requests_to_withdraw.py).
+    assert row["due"] == TODAY.isoformat() and row["overdue_days"] == 0, row
     # Said as what to do, by name, never as a count alone.
     assert row["title"].startswith("Withdraw your requests to "), row["title"]
     assert "Cato" in row["title"], row["title"]

@@ -1827,14 +1827,17 @@ def closed_on(contact) -> datetime.date | None:
     return max(dates) if dates else None
 
 
-# The one closed status a message from them undoes by itself: gone_cold says nobody
-# answered, and an answer makes it untrue. A late reply to a thread gone cold was never owed:
-# the status was terminal whatever the log said, so the due list read "0 replies owed" while
-# they waited for an answer (networking audit, 2026-10-25). `received` reopened it; a reply
-# the LinkedIn download brought, or a row logged by hand, did not. closed, dropped and
+# The closed statuses a message from them undoes by itself. gone_cold says nobody answered,
+# and an answer makes it untrue: a late reply to a thread gone cold was never owed, the status
+# terminal whatever the log said, so the due list read "0 replies owed" while they waited for
+# an answer (networking audit, 2026-10-25). dropped says nothing went either way (a note set
+# aside before it was sent, `nothing_said`), and a word of theirs on the log makes that untrue
+# too, whenever it is dated: the history a download brought after the drop was never seen
+# when the note was set aside. 22 dropped rows held messages, 20 with a reply and one offering
+# a time for a call, and none was on any list (the maintainer's copy, 2026-12-09). closed and
 # converted_to_application are the person's decisions, and a late message there is reported
 # by reconcile ("reopened") for them to judge.
-REOPENED_BY_A_REPLY = frozenset({"gone_cold"})
+REOPENED_BY_A_REPLY = frozenset({"gone_cold", "dropped"})
 
 
 def _booked_by_their_last(contact, rows) -> bool:
@@ -1874,7 +1877,9 @@ def is_reaction(row) -> bool:
 def reopened(contact, rows, derived=None) -> bool:
     """Have they written since this thread was closed? Their message is the last word, the
     close was not marked on purpose, and it is not dated on or after their last message.
-    A reaction alone (`is_reaction`) is not their writing."""
+    A reaction alone (`is_reaction`) is not their writing. A row `dropped` (set aside before
+    anything went) is reopened by their word whatever day it came: a drop was never a
+    decision about an answer to them (REOPENED_BY_A_REPLY)."""
     if derived is None:
         derived = derive_status(rows)
     words = [r for r in rows if said_something(r)]
@@ -1883,7 +1888,8 @@ def reopened(contact, rows, derived=None) -> bool:
     return (derived == "replied_needs_response"
             and not CLOSED_ON_PURPOSE.search(" ".join(
                 str(contact.get(k) or "") for k in ("next_action", "notes")))
-            and not _closed_after_last_reply(contact, rows))
+            and (str(contact.get("status") or "").strip() == "dropped"
+                 or not _closed_after_last_reply(contact, rows)))
 
 
 def _closed_after_last_reply(contact, rows) -> bool:
@@ -2103,6 +2109,8 @@ def reconcile(contacts, threads, tracker=None) -> list[dict]:
 
     # Dropped, a note set aside before anything went, with words in the thread: dropped is on
     # no list, so a reply offering a time for a call was owed by nobody (the audit, 2026-11-10).
+    # One their word reopened (REOPENED_BY_A_REPLY) is owed on the lists now, and its row is
+    # still named here, so the stored status is put where the log stands.
     for contact in contacts:
         cid = str(contact.get("contact_id") or "").strip()
         if str(contact.get("status") or "").strip() != "dropped":
@@ -2322,6 +2330,36 @@ TOLD_NO_MORE = re.compile(
     r"(?![^.;]*\b(?:until|till|before)\b)"
     r"|\bno (?:more|further) (?:messages?|contact|outreach)\b"
     r"|\b(?:don'?t|do not|never) (?:check in|follow up|chase|nudge)\b", re.I)
+
+
+# The person's own "no more messages to them" (the page's bin beside a person, person.stop),
+# kept in their row's notes in the page's words. It holds every follow-up the app offers,
+# whatever is logged after it: a send, a chat setting the row back to waiting, a reply that
+# answered them. A reply they are owed is still theirs to send (surface.held). Only the person
+# opening them again on purpose lifts it: the page's own change of status (person.status, the
+# undo of the stop among them), or `state.py set <id> --reopen` on their word, which writes
+# STOP_LIFTED. A reply sent after a stop set the row back to waiting, and the brief and the
+# follow-up pack drafted a nudge to the person the stop was for (the maintainer's copy,
+# 2026-12-09).
+STOP_NOTE = "no more messages, said on the page"
+STOP_LIFTED = "writing to them again, said by the person"
+STOP_WORDS = re.compile(r"\b(?:no more messages|not the right person), said on the page\b"
+                        r"|^not interested in .+ any more$", re.I)
+_LIFT_WORDS = re.compile(r"\bwriting to them again, said by the person\b", re.I)
+_DATED_NOTE = re.compile(r"(?:^|[;|])\s*(\d{4}-\d{2}-\d{2}): ([^;|]*)")
+
+
+def stop_said(contact) -> datetime.date | None:
+    """The day the person said no more messages to them (STOP_WORDS in a dated note on their
+    row), or None: none was said, or a later note lifts it (STOP_LIFTED)."""
+    on = None
+    for m in _DATED_NOTE.finditer(str((contact or {}).get("notes") or "")):
+        text = m.group(2).strip()
+        if _LIFT_WORDS.search(text):
+            on = None
+        elif STOP_WORDS.search(text):
+            on = as_date(m.group(1))
+    return on
 
 
 def told_no_more(contact, msgs=None) -> str:
@@ -2618,6 +2656,11 @@ def owed(contacts, threads, today, index=None, live=None) -> list[dict]:
         if today < due_on:
             _action_row()
             continue
+        if action_hold(action, today, contact.get("next_action_due")):
+            # Their row says to hold ("Hold until 2026-12-11"): no follow-up goes while it
+            # stands, as the due list reads it (open_actions.due_items). A referrer was listed
+            # for a nudge two days before her hold lifted (the maintainer's copy, 2026-12-09).
+            continue
         items.append(dict(base,
                           kind="nudge",
                           channel=channel_of(last_out) if last_out else channel_of(contact),
@@ -2779,6 +2822,7 @@ UNDATED_WORDS = {
     "closed": "no date: the conversation is closed, and a reply from them opens it again",
     "limit": "no date: they have not answered your limit of messages, so leave it unless "
              "they write back",
+    "stopped": "no date: you said no more messages to them, so no follow-up is set",
 }
 
 
@@ -2806,7 +2850,8 @@ def _at_limit(msgs, contact, status) -> bool:
 
 def why_undated(contact, msgs) -> str:
     """Why no date may go on this contact's row, or "": "closed" for a thread closed, set
-    aside or gone cold, "limit" for one at the person's limit of unanswered messages
+    aside or gone cold, "stopped" for a follow-up to someone the person said no more messages
+    to (`stop_said`), "limit" for one at the person's limit of unanswered messages
     (`at_limit`). A date on either made them owed again: people the person had closed on
     the page came back as To do cards once a follow-up run dated every contact (the
     maintainer, 2026-11-04)."""
@@ -2814,6 +2859,10 @@ def why_undated(contact, msgs) -> str:
     status = effective_status(contact or {}, msgs)
     if status in CLOSED:
         return "closed"
+    # A follow-up's day on someone the person said no more messages to (`stop_said`): a send
+    # logged after the stop dated one, and the nudge came back.
+    if status in _LIMIT_STATUSES and stop_said(contact) is not None:
+        return "stopped"
     return "limit" if at_limit(contact, msgs, status) else ""
 
 
@@ -3804,7 +3853,8 @@ def received(contacts, threads, contact_id, today, text="", date=None, channel="
     threads.append(row)
     said = ""
     stored = str(contact.get("status") or "").strip()
-    if stored in DERIVABLE or stored in ("", "connected_no_reply", "gone_cold"):
+    if stored in DERIVABLE or stored in ("", "connected_no_reply") or (
+            stored in REOPENED_BY_A_REPLY and reopened(contact, threads_for(threads, cid))):
         contact["status"] = derive_status(threads_for(threads, cid))
     elif not machine:
         said = (f"{name} is at {stored}, which the log does not decide: if this message "
@@ -4391,19 +4441,25 @@ def reopen(contacts, threads, contact_id, today, reason) -> dict:
 
     Only someone never messaged. A dropped draft, or one closed before anything went,
     is a person still worth writing to; anyone who has had a message is not reopened
-    here, because "never surface someone already contacted" holds."""
+    here, because "never surface someone already contacted" holds. Except a row `dropped`
+    with messages on the log (a download brought their history after the drop): dropped
+    was never true of it, and it is reopened where the log stands (`derive_status`). It
+    refused them all, so the 22 such rows in one book could not be put right (the
+    maintainer's copy, 2026-12-09)."""
     today = _need_date(today, "today")
     contact = already_contacted(contacts, contact_id=str(contact_id or "").strip())
     if contact is None:
         raise ValueError(f"no contact {contact_id!r} in the contact book")
-    if not never_messaged(contact, threads):
+    was = contact.get("status") or "not_contacted"
+    logged = [r for r in threads_for(threads, contact.get("contact_id")) if _direction(r)]
+    dropped_with_log = str(was).strip() == "dropped" and not nothing_said(contact, threads)
+    if not never_messaged(contact, threads) and not dropped_with_log:
         raise ValueError(f"{contact.get('name') or contact_id} has been written to, so is "
                          "never surfaced again: reopen is for people nothing went to")
     why = " ".join(str(reason or "").split())
     if not why:
         raise ValueError("reopen needs --reason: why they are worth writing to again")
-    was = contact.get("status") or "not_contacted"
-    contact["status"] = "not_contacted"
+    contact["status"] = derive_status(logged) if dropped_with_log else "not_contacted"
     _note(contact, "notes", f"reopened {today.isoformat()} from {was}: {why}")
     return contact
 
@@ -5091,7 +5147,8 @@ def _cli_reopen_or_drop(argv, verb) -> int:
             continue
         done += 1
         print(f"  {cid} ({c.get('name')}, {c.get('company')}): "
-              + ("not_contacted again" if verb == "reopen" else "dropped, reversible with reopen"))
+              + (f"{c.get('status')} again" if verb == "reopen"
+                 else "dropped, reversible with reopen"))
     if done and not a.dry_run:
         save_contacts(contacts, a.contacts)
     print(f"{verb}: {done} {'would change' if a.dry_run else 'changed'}"
@@ -5100,10 +5157,15 @@ def _cli_reopen_or_drop(argv, verb) -> int:
 
 
 def set_contact(contacts, threads, who, status=None, next_action=None, due=None, note="",
-                today="") -> tuple[dict, list[str]]:
+                today="", reopen=False) -> tuple[dict, list[str]]:
     """Change one contact's status, next action, its date, or add a dated note; returns the
     row and a line for each change. The book was edited by hand for want of this, and a note
-    with line breaks in it broke the file (2026-10-21). A note stays on one line."""
+    with line breaks in it broke the file (2026-10-21). A note stays on one line.
+
+    `reopen`: the person wants to write to them again, so their "no more messages"
+    (`stop_said`) is lifted, in a note of its own (STOP_LIFTED). Without it a stop stands
+    whatever status is set, and the line says so: a chat set a stopped row back to waiting
+    "for this reply", and the nudge after it was offered (the maintainer's copy, 2026-12-09)."""
     row = already_contacted(contacts, contact_id=who)
     if row is None:
         # A name two rows share names neither: the first one was changed, and it was the
@@ -5118,6 +5180,14 @@ def set_contact(contacts, threads, who, status=None, next_action=None, due=None,
     if not row:
         raise ValueError(f"no contact matching {who!r}")
     said = []
+    stop = stop_said(row)
+    if reopen and stop is not None:
+        # Written first, so a date set in the same command is not refused for the stop.
+        _note(row, "notes", f"{today or person.today().isoformat()}: {STOP_LIFTED}")
+        said.append(f"no longer stopped: you can write to them again (stopped since "
+                    f"{stop.isoformat()})")
+    elif reopen:
+        said.append("nothing to lift: no \"no more messages\" stands on them")
     if status is None and due is not None and call_is_past(row, today or person.today()):
         # A date set on a contact whose call has happened is not the call's: it moves on.
         status = "in_conversation"
@@ -5142,6 +5212,10 @@ def set_contact(contacts, threads, who, status=None, next_action=None, due=None,
         said.append(f"status {status}" + ("" if shown == status else
                                           f" (the message log still shows {shown}: a reply "
                                           "owed, or a later message, outranks it)"))
+        if stop is not None and not reopen and status not in schema.TERMINAL:
+            said.append(f"still no follow-ups: you said no more messages to them on "
+                        f"{stop.isoformat()}, and a reply they are owed is all that is offered "
+                        "(--reopen if the person wants to write to them again)")
     if next_action is not None:
         row["next_action"] = " ".join(next_action.split())
         said.append(f"next action: {row['next_action'] or '(none)'}")
@@ -5156,7 +5230,8 @@ def set_contact(contacts, threads, who, status=None, next_action=None, due=None,
         _note(row, "notes", line)
         said.append(f"note added: {line}")
     if not said:
-        raise ValueError("say what to change: --status, --next-action, --due or --note")
+        raise ValueError("say what to change: --status, --next-action, --due, --note or "
+                         "--reopen")
     return row, said
 
 
@@ -5236,6 +5311,9 @@ def _cli_set(argv) -> int:
     ap.add_argument("--next-action", dest="next_action")
     ap.add_argument("--due", help="YYYY-MM-DD, or \"\" to clear it")
     ap.add_argument("--note", default="", help="added to their notes with today's date")
+    ap.add_argument("--reopen", action="store_true",
+                    help="the person wants to write to them again: lifts their \"no more "
+                         "messages\"")
     ap.add_argument("--contacts", default=contacts_csv())
     ap.add_argument("--threads", default=threads_csv())
     ap.add_argument("--today", default=person.today().isoformat())
@@ -5246,7 +5324,7 @@ def _cli_set(argv) -> int:
               for c in contacts}
     try:
         row, said = set_contact(contacts, threads, a.contact, a.status, a.next_action, a.due,
-                                a.note, a.today)
+                                a.note, a.today, reopen=a.reopen)
     except ValueError as e:
         print(f"set: {e}")
         return 1
@@ -5495,13 +5573,20 @@ def asks_for_resume(row) -> bool:
     address in a signature)? The reply classifier's own cue, `reply.asks_for_resume`."""
     if not said_something(row):
         return False
-    if _scenario(row) == "send_resume":
-        return True
     try:
         import reply
     except Exception:  # noqa: BLE001  the scenario alone, without the classifier
-        return False
-    return reply.asks_for_resume(str(row.get("full_text") or row.get("summary") or ""))
+        return _scenario(row) == "send_resume"
+    text = str(row.get("full_text") or row.get("summary") or "")
+    if _scenario(row) == "send_resume":
+        # Logged as a resume asked for by an older reading, which took an invitation to the
+        # next round (the role named, an address in the signature) for one: the classifier
+        # reads its words again, so the first run after the update owes nothing for it (the
+        # maintainer's copy, 2026-12-09: a round 2 invitation kept a resume owed in the brief).
+        if text.strip() and reply.invites_to_interview(text):
+            return reply.classify(text)["scenario"] == "send_resume"
+        return True
+    return reply.asks_for_resume(text)
 
 
 # The person saying a resume will not go: "CV not sent: applied through the portal".

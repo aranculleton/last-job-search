@@ -1736,8 +1736,7 @@ def _main(argv: list[str]) -> int:
             print(risk)
         return 1 if failures else 0
     if a.own_tests_record:
-        own_tests(ROOT)
-        return 0
+        return own_tests_record_once(ROOT)
     if a.own_test_risks:
         risk = own_test_risks_report(own_test_risks())
         if risk:
@@ -2301,6 +2300,39 @@ def own_tests_later(root: str | None = None) -> bool:
     return True
 
 
+# One background run of the person's own tests at a time: two started three seconds apart
+# at a container's start each ran the whole suite on a four-core machine (the maintainer's
+# copy, 2026-12-09).
+OWN_TESTS_LOCK = "ljs-own-tests-running"
+OWN_TESTS_LOCK_S = 900          # a lock older than this is a run that died
+
+
+def own_tests_record_once(root: str | None = None) -> int:
+    """`--own-tests-record`: own_tests, unless another run holds the lock (it covers this)."""
+    root = root or ROOT
+    dirs = _git_dirs(root)
+    lock = os.path.join(dirs[0], OWN_TESTS_LOCK) if dirs else ""
+    if lock:
+        try:
+            if time.time() - os.path.getmtime(lock) > OWN_TESTS_LOCK_S:
+                os.remove(lock)
+        except OSError:
+            pass
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except OSError:
+            return 0                    # another run is at it
+    try:
+        own_tests(root)
+    finally:
+        if lock:
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
+    return 0
+
+
 def _spawn(cmd: list[str], **kw):
     """A process of its own, not waited for (tests stand in for it)."""
     return subprocess.Popen(cmd, **kw)
@@ -2515,6 +2547,12 @@ def run_app_watch() -> int:
             said, rc = (r.stdout or "").rstrip(), r.returncode
         except (OSError, subprocess.TimeoutExpired):
             said, rc = "App watch: did not finish in five minutes; the next sync tries again.", 2
+            # Tried again by the next sync, not an hour on: the start mark held every look
+            # after a stopped one back for an hour (the page chat's audit, 2026-12-09).
+            try:
+                os.remove(_watch_file(WATCH_STARTED))
+            except (OSError, TypeError):
+                pass
         if said:
             path = _watch_file(WATCH_SAID)
             tmp = f"{path}.{os.getpid()}.tmp"
@@ -2630,8 +2668,12 @@ def upgrades(mode: str, landed: bool = False) -> None:
     if landed:
         env[LANDED] = "1"
     try:
+        # A look alone is quick; only applying them after a sync may take long. Up to ten
+        # minutes for a look held the start back, and then said only "TimeoutExpired" (the
+        # page chat's audit, 2026-12-09).
         r = subprocess.run([sys.executable, script] + ([] if mode == "--list" else [mode]),
-                           cwd=ROOT, text=True, capture_output=True, timeout=600,
+                           cwd=ROOT, text=True, capture_output=True,
+                           timeout=600 if mode == "--after-sync" else 120,
                            encoding="utf-8", errors="replace", env=env)
         out = (r.stdout or "").rstrip()
         if out:
@@ -2639,7 +2681,11 @@ def upgrades(mode: str, landed: bool = False) -> None:
         if r.returncode:
             print(f"profile upgrades: the check exited {r.returncode}: "
                   + ((r.stderr or "").strip().splitlines() or ["no error text"])[-1])
-    except (OSError, subprocess.TimeoutExpired) as e:
+    except subprocess.TimeoutExpired:
+        print("profile upgrades: the check took too long and was stopped; nothing was changed. "
+              "Go on with the work: python3 tools/profile_upgrades.py --list says where they "
+              "stand when there is time.")
+    except OSError as e:
         print(f"profile upgrades: could not be checked ({type(e).__name__})")
 
 

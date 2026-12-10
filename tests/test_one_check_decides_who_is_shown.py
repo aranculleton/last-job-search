@@ -109,3 +109,19 @@ def test_the_page_says_why_someone_written_to_lately_is_not_shown():
     import app_model
     row = app_model._hidden_row({"recent": 2}, 0)
     assert "2 people written to in the last few days not shown" in row["title"]
+
+
+def test_the_quiet_days_are_read_again_when_the_person_changes_them(profile, monkeypatch):
+    """Set once at import, a chat open for days kept the quiet period from before the person
+    changed it (the page chat's audit of the maintainer's copy, 2026-12-09)."""
+    import remembered
+    monkeypatch.setattr(remembered, "active", lambda: False, raising=False)
+    net = profile / "networking.py"
+    base = net.read_text(encoding="utf-8")
+    net.write_text(base + "\nQUIET_AFTER_SEND_DAYS = 10\n", encoding="utf-8")
+    schema.limits_now()
+    assert schema.QUIET_AFTER_SEND_DAYS == 10
+    net.write_text(base + "\nQUIET_AFTER_SEND_DAYS = 3   # changed on the page\n", encoding="utf-8")
+    schema.limits_now()
+    assert schema.QUIET_AFTER_SEND_DAYS == 3
+    assert surface.held(dict(ROW), _sent(5), "awaiting_reply", today=TODAY) is None

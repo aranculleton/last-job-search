@@ -152,7 +152,7 @@ def test_app_done_and_next_refused_print_the_met_line_beneath(copy, capsys, monk
     assert "app_bug" not in capsys.readouterr().err
 
 
-# Runs reply.py itself, the maintainer's copy alone faked: its check is git's, not the test's.
+# Runs reply.py itself, whose copy it is faked: its check is git's, not the test's.
 AS_THE_MAINTAINER = ("import runpy, sys; sys.path.insert(0, 'tools'); import sync_app; "
                      "sync_app.maintainers = lambda: True; sys.argv = sys.argv[1:]; "
                      "runpy.run_path(sys.argv[0], run_name='__main__')")
@@ -167,8 +167,11 @@ def test_a_reply_refused_by_its_check_prints_the_met_line(search):
     args = _command(line)
     assert args[args.index("--tool") + 1] == "tools/network/reply.py:finish"
     assert "draft check refused the draft: em_dash" in args[args.index("--what") + 1]
-    code, out = run(search, "tools/network/reply.py", "finish", LARKSPUR, "--draft-file", bad)
-    assert code == 1 and "app_bug" not in out                  # the app itself: as it was
+    # Anyone else's copy, faked as well: run in the maintainer's own copy, git said it was
+    # theirs and the line printed (the maintainer's copy, 2026-12-09).
+    code, out = run(search, "-c", AS_THE_MAINTAINER.replace("lambda: True", "lambda: False"),
+                    "tools/network/reply.py", "finish", LARKSPUR, "--draft-file", bad)
+    assert code == 1 and "app_bug" not in out                  # anyone else's: as it was
 
 
 # ------------------------------------------------------------------ the skill says so

@@ -857,6 +857,15 @@ def record_auto_refused(chat: str, at: str) -> str:
     return save_said(AUTO_REFUSED, f"{at} {chat}".strip())
 
 
+def _put_away() -> set:
+    """The chats the tidy-up recorded as put away, or none where there is no record."""
+    try:
+        import tidy
+        return set(tidy.put_away())
+    except Exception:  # noqa: BLE001  no record of the tidy-up here: none put away
+        return set()
+
+
 def auto_refused() -> dict:
     """{"at", "chat"} of the newest Auto refusal not yet answered on the page, or {}."""
     got = str(said_once().get(AUTO_REFUSED) or "").split()
@@ -966,11 +975,12 @@ def outside_item(key: str, owner: str = "", name: str = "", system: str = "") ->
     return item
 
 
-def outside_items(targets: dict, kind: dict | None = None) -> list:
+def outside_items(targets: dict, kind: dict | None = None, gone=()) -> list:
     """The cards for this copy now: its privacy and the job sites, each only while it is
     still to do. LinkedIn is the page's own reading card, never one of these: the card here
     showed for ever to anyone with a computer chat, keyed on a file the reads no longer
-    write (2026-10-29)."""
+    write (2026-10-29). `gone`: chats known to be no more (the page's records, beside the ones
+    the tidy-up put away), which no card offers to open."""
     out = []
     owner, name = (kind or {}).get("owner", ""), (kind or {}).get("name", "")
     k = (kind or {}).get("kind", "")
@@ -995,6 +1005,12 @@ def outside_items(targets: dict, kind: dict | None = None) -> list:
                         "checked": claude_surfaces.entry("cloud-setup-script").get("verified_on", "")}
         out.append(item)
     refused = auto_refused() if k not in ("app", "public", "fork", "none") else {}
+    if refused and refused["chat"] and refused["chat"] in set(gone) | _put_away():
+        # Refused by a chat that is no more (the computer's starter, made again since): its
+        # refusal went with it, and its card offered "Open that chat" for a chat that was gone
+        # (the maintainer's copy, 2026-12-09: marked gone on the page on 2026-11-12). A new
+        # one that is refused says so again, with its own link.
+        refused = {}
     if refused:
         # Refused a chat because the one starting it is not in Auto: the page says so and
         # links that chat, whichever chat draws the page; its Done is their word.

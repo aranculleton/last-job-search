@@ -559,8 +559,10 @@ def is_count(text: str) -> bool:
     return bool(_COUNT.match(" ".join(str(text or "").split())))
 
 
-# A headline's past, never where they work: "ex-<Employer>", "formerly <Employer>".
-_PAST_PART = re.compile(r"(?:\bex[-\s]|\bformer(?:ly)?\s+(?:at\s+)?|\bpreviously\s+(?:at\s+)?|"
+# A headline's past, never where they work: "ex-<Employer>", "formerly <Employer>",
+# "Previously: <Employer>", "Prev. <Employer>".
+_PAST_PART = re.compile(r"(?:\bex[-\s]|\bformer(?:ly)?:?\s+(?:at\s+)?|"
+                        r"\bprev(?:ious(?:ly)?:?\s+|\.\s*:?\s*)(?:at\s+)?|"
                         r"\bpast:\s*)[^|\u00b7\u2022,;]*", re.I)
 _HEAD_SPLIT = re.compile(r"\s+[|\u00b7\u2022]\s+|\s+-\s+|\s*\|\s*")
 # "<role> at <Employer>" or "<role> @ <Employer>": the employer is the run of
@@ -1834,9 +1836,14 @@ def verdict(reading: dict, company: str = "") -> tuple[bool, str]:
     # <Parent>") or written short ("<Name>" for "<Name> Asset Management") is where they
     # were found, not somewhere they moved to.
     unsure = ""
+    # Their headline's past is never where they work: "<role> at <New> | Previously
+    # <Employer>", "ex-<Employer>" or "Formerly at <Employer>" named the employer they were
+    # found at, the moved-on test was skipped for it, and a note went to someone no longer
+    # there with "at <Employer>" as common ground (the maintainer's computer chat, 2026-12-09).
+    head_now = _PAST_PART.sub(" ", headline)
     if company and current and not discovery.same_employer(current, company) \
             and not discovery.written_short(current, company) \
-            and not _has(company, headline) and not _has(company, current):
+            and not _has(company, head_now) and not _has(company, current):
         if _still_there(reading, company):
             pass              # a current role at the employer, whichever entry was read first
         elif looks_like_title(current):
@@ -4748,6 +4755,12 @@ def alike(notes: dict, ask: str | None = None, about_me: str | None = None,
     # is the one list, and the lines a caller passed are theirs too.
     openers = [opener] + [v for rt in compose.READER_TYPES for v in compose.options("opener", rt)]
     taught = recipe(approved, openers)
+    # The person's NOTE_ORDER "me_first" is their recipe as much as notes they approved: every
+    # note opens on their line about them, so that opening and an order led by it are theirs
+    # (the maintainer's computer chat, 2026-12-09).
+    me_first = compose.NOTE_ORDER == "me_first"
+    if me_first and about_me:
+        taught["lines"] = list(taught["lines"]) + [about_me]
     own = [x for x in (ask, opener) + (() if vary else (about_me,)) if x] + bank \
         + compose._own_lines(about_me=not vary) + taught["lines"]
     per = {cid: _sentences(t) for cid, t in notes.items()}
@@ -4833,7 +4846,8 @@ def alike(notes: dict, ask: str | None = None, about_me: str | None = None,
                 orders.setdefault(o, []).append(cid)
         share = ORDER_SHARE if len(notes) >= ORDER_SHARE_FROM else 1.0
         for o, ids in orders.items():
-            if len(ids) >= share * len(notes) and o not in taught["orders"]:
+            if len(ids) >= share * len(notes) and o not in taught["orders"] \
+                    and not (me_first and o[:1] == ("me",)):
                 out.append(("same sentence order", " / ".join(o), sorted(ids)))
     # Built the same way: "identical in structure" was the person's word for a batch whose
     # sentences differed and whose shape did not.
