@@ -1,15 +1,15 @@
 # Notes for the next builder
 
-Written at the release of 4.19.1 (2026-12-04) by the builder. This is background, never a
+Written at the release of 4.20.0 (2026-12-10) by the builder. This is background, never a
 list of work: a builder starts only from the maintainer's notes (MAINTAINING.md, "Builder").
 
-## Since the last release
-- A page republished many times filled to the 511-file limit and every republish was refused
-  (issue 379). profile/app.json now keeps `left` (files the page holds and no longer loads);
-  past PAGE_FILES_SAFE, or with no `left` (every older record), the page's list is read first.
+Most of 4.20.0 came from the app's own chats: their histories, and audits of the maintainer's copy.
 
 ## Not tested at this release
-- The removal publishes (up to GONE_MAX nulls each) were checked against the plan only; no
-  real page has yet been cleared with them, and whether nulls count toward a publish's 255.
-- The maintainer's copy holds 3 own tests out of line with 4.19.0 (writing, networking); its
-  own-tests improvement brings them in line by itself.
+- No real stranger's cloud copy was set up: the classifier refused creating a repository.
+  rehearse_sync --fresh passed from v4.19.1 and v4.10.1; v4.0.0 and v3.13.0 cannot be
+  rehearsed by it (no `app.py page --out-dir` or `start` then), not a known update failure.
+- The desktop app's page tools (mcp__claude-artifacts__db_*) are recognised but no hook covers
+  them: .claude/settings.json's PostToolUse matcher is the maintainer's to widen.
+- Maintainer's copy: one own test (a missing sponsorship statement raises) is out of line with
+  the wider "no" reading; the own-tests improvement brings it in line by itself.
