@@ -20,6 +20,10 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Your own checks no longer run twice at once when they take a long time: the second run waited only 15 minutes before taking the first as stopped.
+
 ## [4.20.0] - 2026-12-10
 
 ### Changed

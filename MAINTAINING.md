@@ -567,6 +567,12 @@ checks show as skipped and cost nothing. Every check in that file is a script in
 ./tools/ci_local.sh --full     # the app's own suites too, when only your own files changed
 ```
 
+In a cloud chat a plain or `--full` run takes longer than one background call may run (about
+25 minutes for the app's suite and up to 10 for the leak scan on four cores, the maintainer's
+copy, 2026-12-10), so there it is started in the background, where the chat is woken when it
+ends, never held in a foreground call; a chat that cannot wait uses `--quick`, which is what
+every person's chat runs before saving.
+
 When every change since master is the person's own (`tools/personal_paths.py`), the app's own
 suites are skipped, saying so: they test the app, which did not change. Their own tests, every
 state and profile file read the way the tools read them, the guards and the leak scan still run.

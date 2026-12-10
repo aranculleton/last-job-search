@@ -228,3 +228,23 @@ def test_one_background_run_of_their_tests_at_a_time(tmp_path, monkeypatch):
     os.remove(lock)
     assert sync_app.own_tests_record_once(root) == 0 and ran == [root]
     assert not os.path.exists(lock)                 # let go once done
+
+
+def test_a_long_run_keeps_its_lock_fresh(tmp_path, monkeypatch):
+    """A suite of 25 minutes outlived a lock dated only at its start, so a run started later
+    took the lock as dead and ran the suite beside it (the maintainer's copy, 2026-12-10): a
+    live run touches its lock while it lasts."""
+    import time
+    root = _repo(tmp_path)
+    lock = os.path.join(sync_app._git_dirs(root)[0], sync_app.OWN_TESTS_LOCK)
+    monkeypatch.setattr(sync_app, "OWN_TESTS_TOUCH_S", 0.05)
+    seen = []
+
+    def slow(r=None):
+        os.utime(lock, (1, 1))                       # as if dated long ago
+        time.sleep(0.4)
+        seen.append(os.path.getmtime(lock))
+    monkeypatch.setattr(sync_app, "own_tests", slow)
+    assert sync_app.own_tests_record_once(root) == 0
+    assert seen and time.time() - seen[0] < 5, "touched while the run lasted"
+    assert not os.path.exists(lock)
