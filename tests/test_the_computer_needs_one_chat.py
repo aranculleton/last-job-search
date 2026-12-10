@@ -275,3 +275,19 @@ def test_an_install_of_4_20_ends_up_right_after_one_update(where, tmp_path, monk
     assert f"rename this chat to “{computer.LISTENER_TITLE}”" in woke["next"]
     stay = computer.listener_become(db, LISTENER["chat"], str(tmp_path / "s.html"), T)
     assert BELL not in stay
+
+
+def test_a_line_shown_from_the_computer_says_the_computer_is_on(tmp_path, monkeypatch, capsys):
+    """`app.py busy` from a chat on the computer: its line, and the computer's heartbeat made
+    or refreshed, so the page never says the computer is not seen while a chat works there."""
+    import app
+    import place
+    _as(monkeypatch, "computer", tmp_path)
+    monkeypatch.setattr(place, "place_record", lambda: {"works_on": "computer"})
+    dump = _dump(_with(_db(), LISTENER), tmp_path / "d")
+    a = types.SimpleNamespace(dump=dump, line="Reading three profiles", done=False,
+                              chat="local-macEXAMPLE", kind="computer", out="", now=NOW)
+    assert app.cmd_busy(a) == 0
+    got = json.loads(capsys.readouterr().out)
+    names = [os.path.basename(p) for p in got["batches"]]
+    assert any("alive" in n for n in names), names
