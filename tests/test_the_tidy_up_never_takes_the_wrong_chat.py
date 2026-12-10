@@ -194,7 +194,11 @@ def test_the_computers_own_chat_is_never_renamed_from_the_cloud():
                          computer_chat="session_EXAMPLECOMPUTER") == ""
 
 
-def test_the_computers_own_chat_renames_itself_there_once(tmp_path, monkeypatch):
+def test_the_computers_own_chat_renames_itself_until_it_took(tmp_path, monkeypatch):
+    """Asked once and marked named whatever came of it, a computer's own chat made before #289
+    kept "Job search: on your computer" for good (the maintainer, 2026-12-10). Now it is asked
+    at most once a day until it says it carries the name (listener-named), and given up on
+    after NAME_TRIES asks, recorded."""
     sys.path.insert(0, os.path.join(ROOT, "tests"))
     from datetime import timedelta
 
@@ -202,20 +206,60 @@ def test_the_computers_own_chat_renames_itself_there_once(tmp_path, monkeypatch)
     from test_the_computers_own_chat_takes_work_with_no_tap import LISTENER, _db, _with
     _as(monkeypatch, "computer", tmp_path)
     me = LISTENER["chat"]
+    day = timedelta(days=1, minutes=1)
     # Made before its name was set (no title on record), or under the name before #289.
     for title in ("", "Job search: on your computer"):
         db = _with(_db(), LISTENER, title=title, kept_at=app_model_stamp(T))
         got = computer.listener_woke(db, me, T, str(tmp_path / ("a" + title[:3])))
         assert got["next"].startswith("rest:"), got["next"]
         assert f"rename this chat to “{computer.LISTENER_TITLE}”" in got["next"], got["next"]
-        assert "never the person" in got["next"]
-        # Once: the next wake does not ask again.
+        assert "never the person" in got["next"] and "listener-named" in got["next"]
+        # Not again the same day.
         woke = _apply(db, got["batches"])
         again = computer.listener_woke(woke, me, T + timedelta(minutes=1), str(tmp_path / "b"))
         assert "rename this chat" not in again["next"], again["next"]
+        # Not renamed (it said its old name): asked again the next day, up to NAME_TRIES asks.
+        woke = _apply(woke, computer.listener_named(woke, title or "Open my job search", T,
+                                                    str(tmp_path / "n")))
+        assert not computer.listener(woke).get("named_ok")
+        at = T
+        for n in range(2, computer.NAME_TRIES + 1):
+            at = at + day
+            got = computer.listener_woke(woke, me, at, str(tmp_path / f"t{n}"))
+            assert "rename this chat" in got["next"], (n, got["next"])
+            woke = _apply(woke, got["batches"])
+            assert computer.listener(woke)["name_tries"] == n
+        assert computer.listener(woke)["name_gave_up"]           # given up on, recorded
+        assert "rename this chat" not in computer.listener_woke(
+            woke, me, at + day, str(tmp_path / "z"))["next"]
+    # Renamed: it says so, and is never asked again.
+    db = _with(_db(), LISTENER, title="Job search: on your computer", kept_at=app_model_stamp(T))
+    woke = _apply(db, computer.listener_woke(db, me, T, str(tmp_path / "r1"))["batches"])
+    woke = _apply(woke, computer.listener_named(woke, computer.LISTENER_TITLE, T,
+                                                str(tmp_path / "r2")))
+    rec = computer.listener(woke)
+    assert rec["named_ok"] and rec["title"] == computer.LISTENER_TITLE
+    assert "rename this chat" not in computer.listener_woke(woke, me, T + day * 2,
+                                                            str(tmp_path / "r3"))["next"]
     # Under its name already: never asked.
     db = _with(_db(), LISTENER, title=computer.LISTENER_TITLE, kept_at=app_model_stamp(T))
     assert "rename this chat" not in computer.listener_woke(db, me, T, str(tmp_path / "c"))["next"]
+
+
+def test_a_rename_asked_once_by_4_20_is_asked_again(tmp_path, monkeypatch):
+    """A record of 4.20.0: asked once (`named_at`), nothing confirmed. The next wake a day on
+    asks again, counting the earlier ask as the first."""
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from datetime import timedelta
+
+    from test_a_computer_chat_is_seen_to_its_end import T, _apply, _as
+    from test_the_computers_own_chat_takes_work_with_no_tap import LISTENER, _db, _with
+    _as(monkeypatch, "computer", tmp_path)
+    old = _with(_db(), LISTENER, title="Job search: on your computer",
+                named_at=app_model_stamp(T - timedelta(days=9)), kept_at=app_model_stamp(T))
+    got = computer.listener_woke(old, LISTENER["chat"], T, str(tmp_path / "a"))
+    assert "rename this chat" in got["next"]
+    assert computer.listener(_apply(old, got["batches"]))["name_tries"] == 2
 
 
 def app_model_stamp(t):

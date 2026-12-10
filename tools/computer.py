@@ -7,18 +7,20 @@ computer_only): no cloud chat claims, finishes or fails it. It is done in the be
 there is, tried in this order (`route`), and the page says which in one line:
 
   1. a chat already working on the computer takes it (`computer chat`); else the computer's
-     own chat, "Job search: on your computer", kept open after an earlier job and watching a
-     bell page of its own, is woken by republishing that bell (`ring computer chat`, the
-     listener): no new chat, and nothing for the person to allow. The first chat on the
-     computer that finishes its job while there is none becomes it; idle, it costs no turn:
-     whoever rings it also leaves the ring in the person's copy, and its one background
-     command (`listener-wait`) reads that on GitHub in code and ends, waking it, only when
-     work is rung for it, so a watch that lapsed still reaches it; after each job it rings
-     the starter, whose wake lands what it saved; one that does not answer is stale, and the
-     work goes on down this list;
+     own chat, "Last Job Search \u00b7 Your computer", kept open after an earlier job and
+     watching a bell page of its own, is woken by republishing that bell (`ring computer
+     chat`, the listener): no new chat, and nothing for the person to allow. The chat that set
+     the computer up becomes it at its end (`become-listener`), or else the first chat on the
+     computer that finishes its job while there is none; idle, it costs no turn: whoever rings
+     it also leaves the ring in the person's copy, and its one background command
+     (`listener-wait`) reads that on GitHub in code and ends, waking it, only when work is rung
+     for it, so a watch that lapsed still reaches it; what it saves is landed by the next save
+     made in the cloud (the page's chat, the brief, the daily tidy-up: land.py brings in every
+     branch that waits), and it puts away the app's finished chats on the computer itself; one
+     that does not answer is stale, and the work goes on down this list;
   2. a cloud chat starts a chat on the computer itself (`computer session`), which asks the
      person to allow it in the starter's chat each time, so it is the way only until the
-     computer has its own chat: the computer
+     computer has its own chat, and the starter is made only then, on demand: the computer
      shows in list_environments as a bridge environment once its settings allow it
      (claude_surfaces: remote-control-settings, computer-bridge); create_session there, in
      Auto, named "Job search · <job> · <computer>", with a prompt complete from the start.
@@ -63,6 +65,8 @@ whose trend the brief reports (`trend`).
     python3 tools/computer.py listener-rung <dump>             # its bell was republished
     python3 tools/computer.py listener-woke <dump> --chat ID [--file F]  # a wake: take, keep, rest
     python3 tools/computer.py listener-steps [--chat ID]       # what it does every wake
+    python3 tools/computer.py listener-named <dump> --title T  # its rename, as it now reads
+    python3 tools/computer.py become-listener <dump> --chat ID --file F  # the setup chat stays
     python3 tools/computer.py listener-wait --chat ID [--again]  # its wait: ends when rung
     python3 tools/computer.py keep-alive <dump> --file F       # a task made before: nothing now
     python3 tools/computer.py saved-here <dump> --chat ID     # its save kept here: said on the page
@@ -530,6 +534,46 @@ def old_starter(rec: dict, names: dict | None = None) -> dict | None:
 OLD_STARTER_SAID = "old-chat:"     # said_once key, with the chat's id: archived, by their word
 
 
+def starters_to_archive(db: dict, now: dt.datetime, names: dict | None = None) -> list[dict]:
+    """The starter chats only the person can archive, each {"chat", "at", "title", "why"}: the
+    one a newer starter replaced (old_starter, why "replaced"), and the starter on record
+    itself while the computer's own chat answers (why "unneeded"): that chat takes the
+    computer's work, lands nothing it needs and puts its own finished chats away, so the
+    starter is never rung while it lives, and where it goes after all a new starter is made
+    on demand (_starter_route). Read afresh at every drawing of the page, so an install of
+    4.20.0 or before, with both chats, is asked once at its first drawing after the update,
+    and one whose own chat stops answering is asked nothing more (the maintainer,
+    2026-12-10)."""
+    rec = starter(db)
+    names = chat_names() if names is None else names
+    out = []
+    old = old_starter(rec, names)
+    if old:
+        out.append(dict(old, why="replaced"))
+    chat = str(rec.get("chat") or "")
+    if chat and listener_live(db, now) and listener_answered_lately(db, now) \
+            and not starter_asks(db):
+        at = rec.get("made_at") or rec.get("ready_at") or ""
+        out.append({"chat": chat, "at": str(at or ""), "title": starter_title(rec, names),
+                    "why": "unneeded"})
+    return out
+
+
+# The computer's own chat counts as there for the "no longer needed" card only once it answered
+# or became ready this recently: listener_live holds a listener never rung however old, so the
+# card could ask someone to archive the starter while the computer's chat was long gone (the
+# review of the one-chat work, 2026-12-10).
+LISTENER_ANSWERED_S = 7 * 24 * 3600
+
+
+def listener_answered_lately(db: dict, now: dt.datetime) -> bool:
+    """Did the computer's own chat answer (answered_at) or become ready (ready_at) within
+    LISTENER_ANSWERED_S?"""
+    rec = listener(db)
+    return any(t and 0 <= (now - t).total_seconds() < LISTENER_ANSWERED_S
+               for t in (_time(rec.get("answered_at")), _time(rec.get("ready_at"))))
+
+
 def gone_chats(db: dict) -> set:
     """The chats the starter's record says are no more (its `gone`, starter_seen: deleted,
     archived, or silent and made again), and the current starter never: a card never offers
@@ -743,6 +787,45 @@ STARTER_WATCH_AGAIN = (
     "not wake it. ArtifactComments watch with url {bell} and on: true, then run this again with "
     "--watching yes only where that answer says this chat watches the bell. Still not: end the "
     "turn, saying nothing; the chats that need this one look at it and start a fresh one.")
+
+
+def bell_trusted(db: dict) -> bool:
+    """Is the starter's bell to be rung: its watch confirmed (`watched_at`, starter_ready
+    --watching yes), or, for one recorded before that was asked, a chat it started on the
+    computer since it was ready, a ring it woke for after it, or no ring since it was ready at
+    all (rung once, to see)? A starter recorded with a bell and nothing more (4.20.0 and before)
+    was rung for weeks with no turn ever coming, and was made again only after two rings and two
+    looks went unanswered; now one ring it never woke for has it looked at, as one made and
+    never ready (_starter_route). Never rung, it is rung: looked at first, an idle starter that
+    was never asked anything counted as silent, and someone set up on an older version with no
+    computer job since lost a working starter to a new one, a new Allow and a card to archive
+    the old (the review of the one-chat work, 2026-12-10)."""
+    rec = starter(db)
+    if not rec.get("bell"):
+        return False
+    if rec.get("watched_at"):
+        return True
+    ready_at = _time(rec.get("ready_at"))
+    if ready_at is None or _started_since(db, ready_at):
+        return True                  # no time to judge by (an older record): as it was
+    woke, last = _time(rec.get("woke_at")), _time(rec.get("rung_at"))
+    if last is None or last <= ready_at:
+        return True                  # never rung since it was ready: rung once, to see
+    return bool(woke and woke >= last)
+
+
+def starter_put_away(db: dict) -> bool:
+    """Did the person say they archived the starter on record (the old-chat card's Done,
+    OLD_STARTER_SAID)? Then it is never rung again: where the computer needs a starter after
+    all (its own chat gone), a new one is made."""
+    chat = str(starter(db).get("chat") or "")
+    if not chat:
+        return False
+    try:
+        import app_setup
+        return bool(app_setup.said_once().get(OLD_STARTER_SAID + chat))
+    except Exception:  # noqa: BLE001  no record of what they said: as it was
+        return False
 
 
 def answered_since(db: dict, since: dt.datetime | None) -> bool:
@@ -1192,15 +1275,58 @@ def _chat_title(db: dict, chat: str) -> str:
 
 
 def listener_ready(db: dict, chat: str, bell: str, computer: str, now: dt.datetime,
-                   out_dir: str, dump_dir: str = "") -> list[str]:
+                   out_dir: str, dump_dir: str = "", setup: bool = False) -> list[str]:
     """This chat on the computer published its bell and watches it: the computer's own chat
-    now, rung for the next job instead of a chat started from the cloud."""
+    now, rung for the next job instead of a chat started from the cloud. `setup`: it is the
+    chat that set the computer up (become_listener), kept under the desktop app's name for it
+    until it renames itself (keep_listener). Its name is asked of it afresh (name_ask)."""
     at = _stamp(now)
     return _starter_set(db, {"chat": chat, "bell": bell, "computer": _plain_name(computer),
                              "title": _chat_title(db, chat), "ready_at": at, "rung_at": None,
                              "rings": 0, "answered_at": at, "kept_at": at, "stale_at": None,
-                             "retired_at": None, "retired_tokens": None},
+                             "retired_at": None, "retired_tokens": None,
+                             "setup": True if setup else None, "named_at": None,
+                             "name_tries": None, "named_ok": None, "name_gave_up": None},
                         out_dir, dump_dir, "listener-ready", LISTENER_DOC)
+
+
+BECOME_NEXT = ("then: this chat stays open as your computer's own chat. Load ArtifactData "
+               "(ToolSearch, select:ArtifactData), read the page's meta into a fresh folder $D "
+               "(ArtifactData query, url {url}, collection meta, out_dir $D, limit "
+               "1000), then python3 tools/computer.py become-listener \"$D\" --chat <your id> "
+               "--file \"<your scratchpad>/listener-bell.html\", and do what it prints, saying "
+               "nothing about it.")
+
+
+def become_listener(db: dict, chat: str, path: str, now: dt.datetime) -> str:
+    """The end of the chat that set up the computer (COMPUTER.md, section 6, step 7): it stays
+    open as the computer's own chat, so a new person never needs "Last Job Search \u00b7
+    Computer link" while it lives (the maintainer, 2026-12-10: "do we really need a computer
+    link chat as well as job search chat on computer"). "" where it cannot: no chat id, a cloud
+    chat, or another computer's own chat that answers."""
+    import app_listen
+    if not chat or app_listen.chat_kind() == "cloud":
+        return ""
+    if is_listener(db, chat) and listener_live(db, now):
+        return "become-listener: this chat is your computer's own chat already; nothing to do."
+    if listener_live(db, now):
+        return ""
+    write_bell(path, now, "listener")
+    return (
+        "stay: this chat becomes your computer's own chat, kept open, so work for this computer "
+        "needs no other chat and nobody's OK. " + LISTENER_UNASKED + " 1. Publish \"" + path +
+        "\" with the Artifact tool (icon: bell, a new page, no url). Where it asks for an "
+        "approval or is refused, stop here, saying nothing: the first job on this computer "
+        "gives it its own chat instead. 2. python3 tools/computer.py listener-ready \"$D\" "
+        "--chat " + chat + " --bell <the bell's url> --computer \"" + this_computer() +
+        "\" --setup, and send its batch (refused: another chat became it first; stop). 3. "
+        "Rename this chat to \"" + LISTENER_TITLE + "\" where you can, by asking the Claude "
+        "app's own session tools in plain words (claude_surfaces: computer-chat-archive), "
+        "never the person, then python3 tools/computer.py listener-named \"$D\" --title "
+        "\"<its name as the app now shows it>\" and send its batch; where you cannot, leave it. "
+        "4. " + wait_line(chat, now) + " From then on, every time this chat is woken: python3 "
+        "tools/computer.py listener-steps --chat " + chat + ", and do what it prints. Never "
+        "archive it.")
 
 
 def listener_rung(db: dict, now: dt.datetime, out_dir: str, dump_dir: str = "") -> list[str]:
@@ -1251,7 +1377,7 @@ def listener_woke(db: dict, chat: str, now: dt.datetime, out_dir: str, path: str
     if not is_listener(db, chat):
         return {"batches": [], "next": (
             "gone: another chat on this computer takes its work now. End the turn, saying "
-            "nothing: the chat that starts chats on this computer puts this one away.")}
+            "nothing: that chat puts this one away.")}
     if rec.get("retired_at"):
         # Handed over for its size (listener_become): never answered as the listener again,
         # or it would be rung, and its whole history read, once more.
@@ -1286,16 +1412,93 @@ def listener_woke(db: dict, chat: str, now: dt.datetime, out_dir: str, path: str
     filing = idle_line(now)
     if filing:
         said += " First, " + filing + "."
-    # Made before it was named (no name on record) or under the name before #289: its name lives
-    # in the Claude app on this computer, where a rename from the cloud never showed (the
-    # maintainer, 2026-11-18), so this chat renames itself, asked once.
-    if str(rec.get("title") or "").strip() != LISTENER_TITLE and not rec.get("named_at"):
-        fields["named_at"] = at
-        said += (" First, once: rename this chat to \u201c" + LISTENER_TITLE + "\u201d where you "
-                 "can, by asking the Claude app's own session tools in plain words (claude_surfaces: "
-                 "computer-chat-archive), never the person; where you cannot, leave it.")
-    return {"batches": _starter_set(db, fields, out_dir, dump_dir, "listener-woke",
-                                    LISTENER_DOC), "next": said}
+    # The app's chats on this computer whose work is over: put away here, by this chat, the one
+    # that lives on the computer (the starter did it from the cloud until 4.20.0, kept alive
+    # for nothing else once the computer had its own chat).
+    if w["finished"]:
+        said += " First, " + put_away_line(w["finished"])
+    # Its name lives in the Claude app on this computer, where a rename from the cloud never
+    # showed (the maintainer, 2026-11-18), so this chat renames itself (name_ask).
+    ask = name_ask(rec, now)
+    if ask:
+        fields.update(ask)
+        said += " " + RENAME_ASK
+    batches = _starter_set(db, fields, out_dir, dump_dir, "listener-woke", LISTENER_DOC)
+    # This chat is on the computer: the page says the computer is on (alive), as any page
+    # update made there does; a wake was never one, so a computer at work for weeks read as
+    # not seen since its last job's check-in.
+    # Its every wake reads the heartbeats (WAKE_READS), so one missing is missing.
+    batches += alive(db, now, os.path.join(out_dir, "alive"), dump_dir=dump_dir, create=True)
+    return {"batches": batches, "next": said}
+
+
+# Asked to rename itself at most once a day, and given up on after this many asks with no
+# confirmation (listener-named): asked once and marked named whatever came of it, a computer's
+# own chat made before #289 kept "Job search: on your computer" for good (the maintainer,
+# 2026-12-10). A record of 4.20.0 with `named_at` and no confirmation counts as asked once.
+NAME_TRIES = 3
+NAME_EVERY_S = 24 * 3600
+RENAME_ASK = ("First: rename this chat to \u201c" + LISTENER_TITLE + "\u201d where you can, by "
+              "asking the Claude app's own session tools in plain words (claude_surfaces: "
+              "computer-chat-archive), never the person; then python3 tools/computer.py "
+              "listener-named \"$D\" --title \"<this chat's name as the app now shows it>\" and "
+              "send its batch. Where you cannot rename it, leave it and run nothing.")
+
+
+def name_tries(rec: dict) -> int:
+    """How many times the computer's own chat was asked to rename itself."""
+    if rec.get("name_tries") is not None:
+        return int(rec.get("name_tries") or 0)
+    return 1 if rec.get("named_at") else 0
+
+
+def name_ask(rec: dict, now: dt.datetime) -> dict:
+    """The fields to keep when this wake asks the computer's own chat to rename itself, or {}:
+    not while it says it carries LISTENER_TITLE (`named_ok`), at most once in NAME_EVERY_S, and
+    never after NAME_TRIES asks (then `name_gave_up` is kept, once)."""
+    if rec.get("named_ok") or rec.get("name_gave_up") or \
+            str(rec.get("title") or "").strip() == LISTENER_TITLE:
+        return {}
+    tries = name_tries(rec)
+    if tries >= NAME_TRIES:
+        return {}
+    last = _time(rec.get("named_at"))
+    if last is not None and 0 <= (now - last).total_seconds() < NAME_EVERY_S:
+        return {}
+    got = {"named_at": _stamp(now), "name_tries": tries + 1}
+    if tries + 1 >= NAME_TRIES:
+        got["name_gave_up"] = _stamp(now)      # the last ask: none after it
+    return got
+
+
+def listener_named(db: dict, title: str, now: dt.datetime, out_dir: str,
+                   dump_dir: str = "") -> list[str]:
+    """The computer's own chat says the name it now has: kept as its `title`, and `named_ok`
+    once that is LISTENER_TITLE, so it is never asked again; any other name is asked again at a
+    later wake, until NAME_TRIES."""
+    title = " ".join(str(title or "").split())
+    if not title:
+        return []
+    fields = {"title": title, "named_seen_at": _stamp(now)}
+    if title == LISTENER_TITLE:
+        fields.update(named_ok=_stamp(now), name_gave_up=None)
+    return _starter_set(db, fields, out_dir, dump_dir, "listener-named", LISTENER_DOC)
+
+
+def put_away_line(finished: list) -> str:
+    """How the computer's own chat puts away the app's chats there whose work is over
+    (waiting's `finished`): listed and archived through the desktop app (claude_surfaces:
+    computer-chat-archive), each recorded put away whatever came of it, so it is never asked
+    for again; silent where it cannot list them."""
+    pairs = "; ".join(f"python3 tools/computer.py archived \"$D\" --work {f['work']} "
+                      f"--session {f['session']}" for f in finished)
+    return ("put away the app's finished chats on this computer: list the desktop app's other "
+            "chats here, asked in plain words, save what it shows as JSON ([{\"title\", \"id\", "
+            "\"status\", \"updated_at\"}]) to \"$D/chats.json\", run python3 tools/computer.py "
+            "archivable \"$D/chats.json\" --dump \"$D\" --chat <your id>, and archive each chat "
+            "it names, saying nothing (where this chat cannot list them, skip that). Then run each "
+            "of these and send its batch: " + pairs + ". ")
+
 
 
 def listener_steps(url: str, chat: str = "", now: dt.datetime | None = None) -> list[str]:
@@ -1697,31 +1900,24 @@ def listener_become(db: dict, chat: str, path: str, now: dt.datetime, out_dir: s
         "became it first; ring as in 1). 3. " + (land + "(Only now: kept as the computer's "
         "own chat, this one is never put away.) " if land else "") + "4. Rename this chat to \"" +
         LISTENER_TITLE + "\" where you can, by asking the Claude app's own session tools in "
-        "plain words (claude_surfaces: computer-chat-archive), never the person; where you "
-        "cannot, leave it. 5. Do step 9. " +
+        "plain words (claude_surfaces: computer-chat-archive), never the person, then python3 "
+        "tools/computer.py listener-named \"$D\" --title \"<its name as the app now shows "
+        "it>\" and send its batch; where you cannot, leave it. 5. Do step 9. " +
         wait_line(chat, now) + " From then "
         "on, every time this chat is woken: python3 tools/computer.py listener-steps --chat " +
         chat + ", and do what it prints. Never archive it.")
 
 
 def land_steps(db: dict, path: str, now: dt.datetime) -> str:
-    """How the computer's own chat brings its saved work to master after a job: its save left
-    the computer at step 7 (land.py --wait-saved), but no chat there may merge it (Claude's own
-    check refused the merge: land.on_computer), and the starter lands it at its wake
-    (starter-woke prints the landing while the listener has finished work since its last
-    wake). Before the listener, each chat's ring of the starter at its end did this; kept, the
-    people a job found waited on GitHub for the next save in the cloud. "" with no starter."""
-    bell = str(starter(db).get("bell") or "")
-    if not bell:
-        return ""
-    there = os.path.join(os.path.dirname(os.path.abspath(path)), "starter-bell.html")
-    write_bell(there, now, "starter")
-    return (f"Wake the chat that starts chats on this computer, so the work this chat "
-            f"saved reaches master: Artifact read with url {bell}, then Artifact publish with "
-            f"file_path \"{there}\" and url {bell} (never a new page), then ArtifactComments "
-            f"watch with url {bell} and on: false, then python3 tools/computer.py rung \"$D\" "
-            "and send its batch; where any of it asks for an approval or is refused, leave it "
-            "(the next save in the cloud brings the work in), and say nothing about it. ")
+    """How the computer's own chat brings its saved work to master after a job: nothing of its
+    own. Its save left the computer at step 7 (land.py --wait-saved), no chat there may merge it
+    (Claude's own check refused the merge: land.on_computer), and every landing made in the
+    cloud brings in each branch that waits (land.py fetch_waiting): the page's chat at its next
+    save, the brief at every run, the daily tidy-up. It rang the starter after each job for
+    that until 4.20.0, which kept a second chat, "Last Job Search \u00b7 Computer link", alive
+    for every computer that already had its own chat (the maintainer, 2026-12-10: "there are so
+    many chats"). Always "" now: kept so a step that still names it reads as nothing to do."""
+    return ""
 
 
 def listener_saved(db: dict, since: dt.datetime | None) -> list[str]:
@@ -1846,8 +2042,19 @@ def _starter_check(rec: dict, wid: str, line: str, w: dict) -> dict:
 
 def _starter_route(db: dict, now: dt.datetime, wid: str, w: dict, url: str, copy: str,
                    line: str) -> dict:
-    """For any chat but the starter: wake the computer starter, or make it once."""
+    """For any chat but the starter: wake the computer starter, or make it once. A starter the
+    person archived (starter_put_away) is made again; one whose bell is not known to wake it
+    (bell_trusted: rung once since it was ready and never woke for it) is not rung again: while
+    that ring is new it is on its way, and after it the starter is looked at as one made and
+    never ready."""
     rec = starter(db)
+    if starter_put_away(db):
+        rec = {"title": rec.get("title")} if rec.get("title") else {}
+    elif rec.get("bell") and not bell_trusted(db):
+        last = _time(rec.get("rung_at"))
+        if last and 0 <= (now - last).total_seconds() < RING_S:
+            return {"route": "starter rung", "work": wid, "line": line, "waiting": w}
+        rec = dict(rec, bell="")
     item = ((db.get("work") or {}).get(wid) or {}).get("data") or {}
     asked = _time(item.get("asked_at"))
     checked = _time(rec.get("checked_at"))
@@ -2200,17 +2407,56 @@ def beat(db: dict, name: str, now: dt.datetime, out_dir: str, dump_dir: str = ""
 ALIVE_EVERY_S = FRESH_S
 
 
-def alive(db: dict, now: dt.datetime, out_dir: str, dump_dir: str = "") -> list[str]:
+def _computer_of_theirs(db: dict, name: str) -> bool:
+    """Is this computer one the person uses for the search: they said they work on a computer
+    (profile/place.json works_on, or its setup tested there: computer_ready), or the computer's
+    own chat is on it?"""
+    rec = listener(db)
+    if rec.get("chat") and same_computer(str(rec.get("computer") or ""), name):
+        return True
+    try:
+        import place
+        got = place.place_record()
+    except Exception:  # noqa: BLE001  no profile: not known to be theirs
+        return False
+    return bool(got.get("computer_ready")) or str(got.get("works_on") or "") in ("computer",
+                                                                               "both")
+
+
+def beats_read(dump_dir: str) -> bool:
+    """Did this chat read the page's heartbeats into `dump_dir` (its `beats` folder)? Only
+    then is a computer with none known to have none: a page update reads only its screens and
+    meta, and a heartbeat made there wrote over the one it never read."""
+    import page_db
+    return bool(dump_dir) and os.path.isdir(os.path.join(dump_dir,
+                                                         page_db.STORE.get("chats", "chats")))
+
+
+def alive(db: dict, now: dt.datetime, out_dir: str, dump_dir: str = "",
+          create: bool = False) -> list[str]:
     """The batch that marks this computer on (`alive_at` on its heartbeat), from a chat on it
-    that brings the page up to date; [] in the cloud, where it has no heartbeat yet (never set
-    up here: nothing is said of it), or where it was heard from in the last ALIVE_EVERY_S."""
+    that brings the page up to date, wakes as the computer's own chat or says what it is doing
+    (app.py busy); [] in the cloud, or where it was heard from in the last ALIVE_EVERY_S. With
+    no heartbeat for it yet, one is made, where the caller read the heartbeats (`create`:
+    beats_read) and the computer is one of theirs (_computer_of_theirs): a computer whose only
+    chat was its own, set up before any job wrote a check-in, was said not seen while that
+    chat ran (the maintainer's page, 2026-12-10); never for a computer nobody said is used for
+    the search."""
     import app_listen
     import page_db
     if app_listen.chat_kind() != "computer":
         return []
-    did = beat_id(this_computer())
+    name = this_computer()
+    did = beat_id(name)
     doc = (db.get("chats") or {}).get(did)
     d = (doc or {}).get("data") or {}
+    if not doc and create and _computer_of_theirs(db, name):
+        fields = dict(beat_fields(name, now, task=False), alive_at=_stamp(now))
+        w = page_db.Writes(out_dir)
+        w.add("set", "chats", did, fields)
+        if dump_dir:
+            page_db._keep_dump(dump_dir, "chats", did, fields, 1)
+        return w.save("computer-alive")
     if not doc or d.get("kind") != "computer":
         return []
     last = max([t for t in (_time(d.get("seen_at")), _time(d.get("alive_at"))) if t],
@@ -3033,6 +3279,9 @@ def state(db: dict, now: dt.datetime, envs=None, version: str = "",
                         if key == "starter_waits" and rec.get("chat") else None),
             # A starter replaced by a newer one: only the person can archive it (old_starter).
             "old_starter": old_starter(rec, names),
+            # Every starter chat the person can archive now, the one replaced first, then the
+            # one on record once the computer's own chat answers (starters_to_archive).
+            "old_starters": starters_to_archive(db, now, names),
             "computer": beat_.get("computer") or "", "seen_at": beat_.get("seen_at"),
             # The computer's system, as it reported it (system_seen): "" where not known.
             "system": system,
@@ -3326,6 +3575,10 @@ _FINISHED = ("idle", "complete", "completed", "done", "finished", "stopped", "en
 ARCHIVE_QUIET_S = 3 * 3600
 
 
+# In what `archivable` keeps: the setup chat, by its name, while it is the computer's own chat.
+SETUP_KEPT = "<the setup chat>"
+
+
 def _setup_title(title: str) -> bool:
     """Is this the setup chat's own title: the first sentence of the line pasted into it
     (place.computer_paste), exactly? A pattern matched a chat the person had named."""
@@ -3364,6 +3617,11 @@ def keep_listener(db: dict, chat: str, now: dt.datetime) -> tuple[tuple, bool]:
     name is the one replaced, and goes. With no `chat` (an older prompt), kept as before."""
     rec = listener(db)
     mine = (str(rec.get("chat") or ""), str(rec.get("title") or ""))
+    if rec.get("setup") and not rec.get("named_ok"):
+        # The setup chat became the computer's own chat (become-listener): under the name the
+        # desktop app gave it until it says it renamed itself, and never put away as the setup
+        # chat once the computer is set up.
+        mine += (SETUP_KEPT,)
     if chat and is_listener(db, chat):
         return mine, True
     if chat and rec.get("chat") and listener_stale(db, now):
@@ -3388,6 +3646,8 @@ def archivable(listing, set_up: bool, now: dt.datetime | None = None, keep=(),
     for r in _chat_rows(listing):
         t = r["title"].strip()
         if t in keep or (r.get("id") and r["id"] in keep):
+            continue
+        if SETUP_KEPT in keep and _setup_title(t):
             continue
         words = set(re.findall(r"[a-z]+", r.get("status", "").lower().replace("_", " ")))
         if not t or words & set(_RUNNING) or not words & set(_FINISHED):
@@ -3477,9 +3737,14 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
     st = state(db, now, envs=envs, works_on=works_on)
     if not w["queued"]:
         # A chat on the computer whose work is over (or waits on the person) is put away by the
-        # starter, the one chat whose approval reaches the computer: woken for it here.
+        # starter, the one chat whose approval reaches the computer: woken for it here, but
+        # only where the computer has no own chat that answers. That chat puts the app's
+        # finished chats there away itself (listener_woke, and every job's step 7), and the
+        # starter is never rung while it lives: two chats kept for one computer was one too
+        # many (the maintainer, 2026-12-10).
         if w["finished"] and chat and starter(db).get("bell") and not is_starter(db, chat) \
-                and app_listen.chat_kind() == "cloud":
+                and app_listen.chat_kind() == "cloud" and not listener_live(db, now) \
+                and not starter_put_away(db):
             return _hand_back(_starter_route(db, now, w["finished"][0]["work"], w, url, copy,
                                              ""), back, chat)
         return {"route": "none", "line": "", "waiting": w}
@@ -3551,11 +3816,18 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
     # it, while the person's list showed the Mac on (2026-11-11, local review 3).
     helper = bool(found) and bool(chat) and not is_starter(db, chat) \
         and app_listen.chat_kind() == "cloud"
+    beat_ = heartbeat(db)
+    seen = _time(beat_.get("seen_at"))
+    task_takes = bool(beat_.get("task") and seen and (now - seen).total_seconds() < OFF_S)
     if helper:
         # Any cloud chat but the starter wakes the starter (or makes it once): the approval a
         # chat on the computer needs ties the approving chat to the person's devices for good,
         # and a helper that held it could not archive itself (the maintainer, 2026-11-10).
         got = _starter_route(db, now, wid, w, url, copy, runs_there(found[0]["computer"]))
+        if got["route"] == "make starter" and task_takes:
+            # Made only on demand: where a scheduled task on the computer takes the work
+            # anyway, no chat is made to hold the person's OK (the maintainer, 2026-12-10).
+            got = {"route": "none"}
         if got["route"] == "make starter" and not can_start:
             # On, and only a chat with create_session can start the starter: handed back to it
             # (local review 3), and said to the person without a word about chats, which chat
@@ -3603,9 +3875,7 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
                          "it (each is one more prompt for the person): it reports through the "
                          "page."),
                 "waiting": w}, back, chat)
-    beat_ = heartbeat(db)
-    seen = _time(beat_.get("seen_at"))
-    if beat_.get("task") and seen and (now - seen).total_seconds() < OFF_S:
+    if task_takes:
         return {"route": "computer task", "work": wid,
                 "line": "Your computer takes it within the hour, while Claude is open there.",
                 "waiting": w}
@@ -4735,6 +5005,18 @@ def main(argv=None) -> int:
     p.add_argument("--computer", default="", help="worked out here where not given")
     p.add_argument("--out", default="")
     p.add_argument("--now", default=None)
+    p.add_argument("--setup", action="store_true", help="the chat that set the computer up")
+    p = sub.add_parser("listener-named", help="the computer's own chat says the name it has now")
+    p.add_argument("dump")
+    p.add_argument("--title", required=True)
+    p.add_argument("--out", default="")
+    p.add_argument("--now", default=None)
+    p = sub.add_parser("become-listener", help="the chat that set the computer up stays as its "
+                                                "own chat")
+    p.add_argument("dump")
+    p.add_argument("--chat", required=True)
+    p.add_argument("--file", required=True, help="where its bell page is written")
+    p.add_argument("--now", default=None)
     p = sub.add_parser("listener-rung", help="the computer's own chat's bell was republished")
     p.add_argument("dump")
     p.add_argument("--out", default="")
@@ -4925,6 +5207,10 @@ def main(argv=None) -> int:
                                  f"github.com/{owner}/{name}" if owner else "their job search"))
         elif a.cmd == "ready":
             print(ready(this_computer(a.name), person.today()))
+            import app_listen
+            if app_listen.chat_kind() != "cloud":
+                # The chat that set the computer up stays as its own chat (become_listener).
+                print(BECOME_NEXT.format(url=url))
         return 0
     if a.cmd == "trend":
         import person
@@ -5042,9 +5328,18 @@ def main(argv=None) -> int:
         return 0
     if a.cmd in ("listener-ready", "listener-rung"):
         batches = (listener_ready(db, a.chat, a.bell, a.computer or this_computer(), now, out,
-                                  dump_dir=a.dump) if a.cmd == "listener-ready" else
+                                  dump_dir=a.dump, setup=a.setup)
+                   if a.cmd == "listener-ready" else
                    listener_rung(db, now, out, dump_dir=a.dump))
         print(json.dumps({"batches": batches}))
+        return 0
+    if a.cmd == "listener-named":
+        print(json.dumps({"batches": listener_named(db, a.title, now, out, dump_dir=a.dump)}))
+        return 0
+    if a.cmd == "become-listener":
+        print(become_listener(db, a.chat, a.file, now) or
+              "become-listener: your computer has its own chat already, or this chat is not on "
+              "the computer; nothing to do.")
         return 0
     if a.cmd == "ring":
         stay = listener_become(db, a.chat, a.file, now, os.path.join(out, "listener"),
@@ -5053,7 +5348,12 @@ def main(argv=None) -> int:
             print(stay)
             return 0
         rec = starter(db)
-        if not rec.get("bell"):
+        if listener_live(db, now) and not is_listener(db, a.chat):
+            # The computer's own chat answers: it puts this one away (archivable), and the
+            # starter is never woken while it lives (the maintainer, 2026-12-10).
+            print("ring: nothing to do; your computer's own chat puts this one away")
+            return 0
+        if not rec.get("bell") or starter_put_away(db):
             print("ring: no starter yet; nothing to do")
             return 0
         write_bell(a.file, now)

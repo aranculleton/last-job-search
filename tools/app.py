@@ -1075,6 +1075,9 @@ def cmd_view(a) -> int:
             import computer
             batches = list(batches) + computer.alive(db, now, os.path.join(a.out_dir, "alive"),
                                                      dump_dir="" if planned else a.dump)
+        # Never made here (`create`): a view's batches go after its own, one refused stops
+        # them, and a heartbeat made by a view that did not land was refused on every view
+        # after (the page pipeline's test). The computer's own chat and its busy line make it.
         except Exception:  # noqa: BLE001  never a reason the page is not brought up to date
             pass
     # Old finished work and the heartbeats of chats long gone leave the store, a little at a
@@ -2437,6 +2440,16 @@ def cmd_busy(a) -> int:
     except ValueError as e:
         print(f"app: {e}", file=sys.stderr)
         return 2
+    # A chat on the computer at work says the computer is on too (tools/computer.py alive): its
+    # own line was written to its own record only, and a computer whose own chat ran for days
+    # read "not seen since" its last job's check-in (the maintainer's page, 2026-12-10).
+    try:
+        import computer
+        batches = list(batches) + computer.alive(
+            db, now, os.path.join(a.out or os.path.join(a.dump, "out"), "alive"),
+            dump_dir=a.dump, create=computer.beats_read(a.dump))
+    except Exception:  # noqa: BLE001  never a reason the busy line is not sent
+        pass
     print(_dump({"chat": chat, "busy": None if a.done else page_db.plain_busy(a.line),
                  "batches": batches}), end="")
     return 0

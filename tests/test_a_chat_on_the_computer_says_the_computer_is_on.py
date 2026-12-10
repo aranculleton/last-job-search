@@ -58,9 +58,20 @@ def test_a_page_update_from_the_computer_marks_it_on(tmp_path, monkeypatch):
     st = computer.state(on, T)
     assert st["state"] == "ready" and st["seen_at"] == THREE_WEEKS, st
     assert not any("not seen" in ln for ln in computer.check(on, T))
-    # At most every ALIVE_EVERY_S, and only from the computer, about one set up there.
+    # At most every ALIVE_EVERY_S, and only from the computer, about one they use for the
+    # search: with no heartbeat yet, one is made (a computer whose only chat was its own read
+    # as never seen, the maintainer's page, 2026-12-10), but never for a computer nobody said
+    # is used for it.
     assert computer.alive(on, T + timedelta(minutes=5), str(tmp_path / "b")) == []
-    assert computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c")) == []
+    import place
+    monkeypatch.setattr(place, "place_record", lambda: {"works_on": "computer"})
+    assert computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c0")) == []   # unread
+    (made,) = _writes(computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c"),
+                                     create=True))
+    assert made["op"] == "set" and made["doc_id"] == computer.beat_id(computer.this_computer())
+    assert made["body"]["alive_at"] == NOW and made["body"]["kind"] == "computer"
+    monkeypatch.setattr(place, "place_record", lambda: {"works_on": "phone"})
+    assert computer.alive({"chats": {}, "work": {}}, T, str(tmp_path / "c2"), create=True) == []
     _as(monkeypatch, "cloud", tmp_path)
     assert computer.alive(db, T, str(tmp_path / "d")) == []
 

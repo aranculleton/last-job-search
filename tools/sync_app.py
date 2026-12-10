@@ -2304,7 +2304,25 @@ def own_tests_later(root: str | None = None) -> bool:
 # at a container's start each ran the whole suite on a four-core machine (the maintainer's
 # copy, 2026-12-09).
 OWN_TESTS_LOCK = "ljs-own-tests-running"
-OWN_TESTS_LOCK_S = 900          # a lock older than this is a run that died
+OWN_TESTS_LOCK_S = 900          # a lock not touched for this long is a run that died
+OWN_TESTS_TOUCH_S = 60          # a live run touches its lock this often: a suite of 25 minutes
+                                # outlived a lock dated only at its start, and a second run
+                                # started beside it (the maintainer's copy, 2026-12-10)
+
+
+def _keep_lock_fresh(lock: str, every: float | None = None):
+    """Touch `lock` every `every` seconds until the returned event is set."""
+    import threading
+    stop = threading.Event()
+
+    def run():
+        while not stop.wait(every or OWN_TESTS_TOUCH_S):
+            try:
+                os.utime(lock)
+            except OSError:
+                return
+    threading.Thread(target=run, daemon=True).start()
+    return stop
 
 
 def own_tests_record_once(root: str | None = None) -> int:
@@ -2322,9 +2340,12 @@ def own_tests_record_once(root: str | None = None) -> int:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
         except OSError:
             return 0                    # another run is at it
+    fresh = _keep_lock_fresh(lock) if lock else None
     try:
         own_tests(root)
     finally:
+        if fresh is not None:
+            fresh.set()
         if lock:
             try:
                 os.remove(lock)
