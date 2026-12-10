@@ -1074,8 +1074,10 @@ def cmd_view(a) -> int:
         try:
             import computer
             batches = list(batches) + computer.alive(db, now, os.path.join(a.out_dir, "alive"),
-                                                     dump_dir="" if planned else a.dump,
-                                                     create=computer.beats_read(a.dump))
+                                                     dump_dir="" if planned else a.dump)
+        # Never made here (`create`): a view's batches go after its own, one refused stops
+        # them, and a heartbeat made by a view that did not land was refused on every view
+        # after (the page pipeline's test). The computer's own chat and its busy line make it.
         except Exception:  # noqa: BLE001  never a reason the page is not brought up to date
             pass
     # Old finished work and the heartbeats of chats long gone leave the store, a little at a
