@@ -1501,6 +1501,11 @@ def _own_tests() -> str:
     # changed at all (a person's copy, 2026-11-05: five failed, and this said nothing).
     sync_app.own_tests_owed(root, clean_too=True)
     rec = sync_app.own_tests_record(root)
+    # Not run on this app code yet: not done. A record from before an update said they all
+    # passed, and "done" was said while the update had left two failing (issue #392); applying
+    # the improvement runs them (sync_app.py --own-tests), which leaves the record current.
+    if rec and rec.get("app") and rec["app"] != sync_app.app_tree(root):
+        why.append("your own tests have not run on this version of the app yet")
     changed = [f[0] for f in (rec or {}).get("failures") or [] if len(f) > 2 and not f[2]]
     if changed:
         why.append("%d of your own test(s) check what an update changed: %s"

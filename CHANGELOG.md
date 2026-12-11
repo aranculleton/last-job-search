@@ -20,6 +20,10 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- After an update, the step that brings your own checks in line no longer says it is finished before your checks have run on the new version: it said so while two of them still failed (#392).
+
 ### Changed
 
 - **Your computer now needs one chat, "Last Job Search · Your computer", not two.** The chat you set your computer up in stays open as it, and after each job it saves your work without waking any other chat: your next save in the cloud (your page, the brief, the daily tidy-up) brings it in. "Last Job Search · Computer link" is made only if your computer's own chat is ever gone. If you have one already and your computer has its own chat, your page asks you once to archive it, with the steps; nothing stops working when you do. No profile upgrade: the card comes by itself, once.

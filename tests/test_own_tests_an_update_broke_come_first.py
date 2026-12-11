@@ -248,3 +248,21 @@ def test_a_long_run_keeps_its_lock_fresh(tmp_path, monkeypatch):
     assert sync_app.own_tests_record_once(root) == 0
     assert seen and time.time() - seen[0] < 5, "touched while the run lasted"
     assert not os.path.exists(lock)
+
+
+def test_the_improvement_is_not_done_while_its_tests_have_not_run_on_this_update(tmp_path,
+                                                                                monkeypatch):
+    """Right after an update named two of the person's own tests failing, the own-tests
+    improvement's check said "done": its record was made on the app before the update and said
+    they all passed, so the check sent them to run in the background and answered from the old
+    record (issue #392). Until they have run on this app code, it is not done."""
+    import person
+    import profile_upgrades
+    root = _repo(tmp_path)
+    sync_app.own_tests(root)                          # all pass, on the old app code
+    _update(root, 3)                                  # the update breaks test_limit
+    monkeypatch.setattr(person, "path", lambda *a: os.path.join(root, "profile", *a))
+    monkeypatch.setattr(sync_app, "own_tests_later", lambda r=None: False)
+    assert profile_upgrades._own_tests(), "an update's tests not run yet are owed"
+    sync_app.own_tests(root)                          # run on the new code: test_limit fails
+    assert "test_limit" in profile_upgrades._own_tests()
