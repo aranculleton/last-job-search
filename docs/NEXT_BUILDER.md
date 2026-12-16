@@ -13,5 +13,3 @@ list of work: a builder starts only from the maintainer's notes (MAINTAINING.md,
   any request but the owner's trusted device); the page asks the person once instead.
 - Six LinkedIn help pages on two surfaces entries could not be confirmed by a web search;
   their verified_against says so. Seven non-Claude pages the watch lists are unreachable here.
-- The maintainer's copy: two of its own tests still fail on master (a duplicate contact and
-  the sponsorship statement), set aside and brought in line by its own-tests improvement.
