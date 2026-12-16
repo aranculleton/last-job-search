@@ -51,10 +51,10 @@ So Claude carries on while you're away (recommended, once). Auto lets Claude car
 without asking each time, its safety checks still on:
 
 <!-- claude-surface: cloud-auto -->
-<!-- checked 2026-12-03; https://code.claude.com/docs/en/permission-modes -->
+<!-- checked 2026-12-16; https://code.claude.com/docs/en/permission-modes -->
 To let Claude carry on while you're away:
-1. In your job search chat, open the mode menu in the row under the message box (in the
-   Claude app on a phone: the + in the message box, then Permission).
+1. In your job search chat, open the + in the message box, then Permission mode (Permission
+   on a phone).
 2. Choose Auto. If it is greyed out or missing, this chat's model or your organization does
    not allow it: Claude then asks before some steps, so answer when it does.
 
@@ -65,10 +65,9 @@ If it says it can't reach job sites (recommended, once). Full lets this chat ope
 website, job sites included:
 
 <!-- claude-surface: cloud-internet -->
-<!-- checked 2026-12-03; https://code.claude.com/docs/en/cloud-environments -->
+<!-- checked 2026-12-16; https://code.claude.com/docs/en/cloud-environments -->
 To let this chat reach job sites:
-1. At the top of this chat, open the small arrow after its title and choose Edit cloud
-   environment.
+1. At the top of this chat, open the ⋯ menu after its title and choose Edit environment.
 2. Set Network access to Full, then save. It reaches this chat within about a minute.
 
 Screens change: if yours looks different, tell Claude what you see.
