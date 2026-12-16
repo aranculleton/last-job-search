@@ -1028,8 +1028,9 @@ METHODS: dict[str, dict] = {
             (106, "2026-12-09", False, "a new brief chat's first message says the app's start and update check wait for the brief's own run"),
             (107, "2026-12-09", False, "a brief east of UTC is judged on the person's own day; the move to a fresh chat keeps room below how deep chats go; the chats it left are archived only where no task, the page or computer access still uses them"),
             (108, "2026-12-10", False, "the brief's own time is said as set; no chat messages another to save; a job chat's lost work is said on its card"),
+            (109, "2026-12-16", False, "the steps for the Claude app's screens follow its help pages as they read on 2026-12-16; nothing made before needs making again"),
         ),
-        "fingerprint": "2f4eb0d98950da75",
+        "fingerprint": "7aa7f75eec92ae69",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
