@@ -246,7 +246,9 @@ def test_a_long_run_keeps_its_lock_fresh(tmp_path, monkeypatch):
         seen.append(os.path.getmtime(lock))
     monkeypatch.setattr(sync_app, "own_tests", slow)
     assert sync_app.own_tests_record_once(root) == 0
-    assert seen and time.time() - seen[0] < 5, "touched while the run lasted"
+    # Moved on from the date set above, never compared with this process's clock: Everywhere's
+    # legs move that clock by days while the file system keeps its own (the 400-days leg).
+    assert seen and seen[0] > 10 ** 6, "touched while the run lasted"
     assert not os.path.exists(lock)
 
 
