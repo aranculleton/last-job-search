@@ -8,10 +8,9 @@ one job at a time.
 **"This chat can't reach job sites."**
 
 <!-- claude-surface: cloud-internet -->
-<!-- checked 2026-12-03; https://code.claude.com/docs/en/cloud-environments -->
+<!-- checked 2026-12-16; https://code.claude.com/docs/en/cloud-environments -->
 To let this chat reach job sites:
-1. At the top of this chat, open the small arrow after its title and choose Edit cloud
-   environment.
+1. At the top of this chat, open the ⋯ menu after its title and choose Edit environment.
 2. Set Network access to Full, then save. It reaches this chat within about a minute.
 
 Screens change: if yours looks different, tell Claude what you see.
@@ -52,7 +51,7 @@ Screens change: if yours looks different, tell Claude what you see.
 Tell Claude: it sets your computer up with you, once.
 
 <!-- claude-surface: team-plan -->
-<!-- checked 2026-12-03; https://code.claude.com/docs/en/web-quickstart -->
+<!-- checked 2026-12-16; https://code.claude.com/docs/en/web-quickstart -->
 Get past a setting a work or team plan has locked: ask an Owner of your Claude organization
 to turn it on for you.
 <!-- /claude-surface -->

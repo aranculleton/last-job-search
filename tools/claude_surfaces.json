@@ -2,7 +2,7 @@
   "_about": "Every statement the app makes about the Claude app, Claude Code and where a chat runs: what each surface can do, how to reach it, and how a cloud task is made from a computer. Messages read their words from here (tools/claude_surfaces.py say), docs carry them in marked blocks (sync-docs), and tests/test_claude_surfaces.py fails on a statement outside it. Each entry is dated and sourced; `watch` (the maintainer's, run by .github/workflows/claude-surfaces-watch.yml in the app only) checks each quote is still on its page and flags entries after a new Claude Code release. A path a person follows is written as a destination or as numbered steps and never tells them to press, click, tap or find anything; the day it was checked and its official page are for Claude (`source`), never the person.",
   "stale_after_days": 60,
   "hand_check_days": 30,
-  "checked_version": "2.1.335",
+  "checked_version": "2.1.348",
   "release_notes": "https://code.claude.com/docs/en/changelog",
   "vocabulary": [
     "Code tab", "Routines screen", "New routine", "New task", "claude --cloud",
@@ -88,62 +88,47 @@
     },
     {
       "id": "local-chat",
-      "claim": "A chat on the person's own computer runs in the Claude desktop app's Code tab, with Local chosen under the message box and a folder opened beside it. The desktop app includes Claude Code, so nothing else needs installing for it, and it needs a Pro, Max, Ultra, Team or Enterprise plan. Its mode selector, in the row under the message box, offers Auto where auto mode is available, which runs without routine prompts. A new empty folder is enough: the chat makes the person's copy there itself (COMPUTER.md), and where the copy already holds a profile it sets nothing up again and asks nothing. The steps are the same on a Mac and on Windows.",
+      "claim": "A chat on the person's own computer runs in the Claude desktop app's Code tab, with Local chosen under the message box and a folder opened beside it. The desktop app includes Claude Code, so nothing else needs installing for it, and it needs a Pro, Max, Ultra, Team or Enterprise plan. Its mode selector, in the row under the message box (or Permission mode in the message box's + menu), offers Auto where auto mode is available, which runs without routine prompts. A new empty folder is enough: the chat makes the person's copy there itself (COMPUTER.md), and where the copy already holds a profile it sets nothing up again and asks nothing. The steps are the same on a Mac and on Windows.",
       "goal": "set up a chat on your computer",
       "how": "in the Claude desktop app (claude.ai/download), its Code tab, with Local chosen under the message box and a new empty folder opened beside it",
       "steps": [
         "Install the Claude desktop app from claude.ai/download (it has a Mac and a Windows installer) if you do not have it, and sign in.",
         "Open its Code tab. Under the message box choose Local, then Open folder, and make a new, empty folder for your search.",
-        "If the mode menu under the message box offers Auto, choose it: Claude then asks you far less.",
+        "If the mode menu under the message box (or Permission mode in the + menu beside it) offers Auto, choose it: Claude then asks you far less.",
         "Paste this there: Open my job search on this computer. My copy is {copy}. Follow github.com/aranculleton/last-job-search/blob/master/COMPUTER.md"
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "The desktop app includes Claude Code, so you don't need to install Node.js or the CLI to use the Code tab."},
         {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "select the top entry in the Local group"},
-        {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "Claude Code requires a Pro, Max, Ultra, Team, or Enterprise subscription."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "You can switch permission modes at any time using the mode selector in the row under the prompt box."},
+        {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "You need a Pro, Max, Ultra, Team, or Enterprise subscription to follow along."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "The mode selector in the row under the prompt box"},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "Claude runs without routine prompts"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/desktop-quickstart and /desktop read 2026-11-11, which now names Ultra among the plans; the Code tab, Local and Open folder are unchanged",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop-quickstart and /desktop read 2026-11-11, which now names Ultra among the plans; the Code tab, Local and Open folder are unchanged; read again 2026-12-16: the plan line now reads \"You need a ... subscription to follow along\", and modes switch from the mode selector in the row under the prompt box or Permission mode in its + menu",
       "ui_sensitive": true
     },
     {
       "id": "plugin-install",
-      "claim": "On a computer, the app's plugin is an optional front door: in any Claude Code chat there, \"open my job search\" opens the person's page, or makes their private copy the first time. It is installed by typing one line into Claude Code: /plugin install last-job-search --marketplace aranculleton/last-job-search (Claude Code 2.1.275 or later), confirming the source when it asks the first time, then Install for you (user scope), so it works in every folder on that computer. A plugin installed on a computer is not available in a cloud chat, the browser at claude.ai/code included (a cloud chat takes plugins added to the claude.ai account instead, not tried for this one), so it is for a computer only; the person's copy keeps itself up to date either way. A third-party marketplace's plugins do not update by themselves unless turned on: /plugin, its Marketplaces tab, the marketplace, then Enable auto-update. Typing the line into the desktop app's Code tab rather than a terminal was not tried.",
+      "claim": "On a computer, the app's plugin is an optional front door: in any Claude Code chat there, \"open my job search\" opens the person's page, or makes their private copy the first time. It is installed by typing one line into Claude Code: /plugin install last-job-search --marketplace aranculleton/last-job-search (Claude Code 2.1.275 or later), which from Claude Code 2.1.339 installs it for the person (user scope) with no question; an older Claude Code asks to confirm the source first, then Install for you (user scope). Either way it works in every folder on that computer. A plugin installed on a computer is not available in a cloud chat, the browser at claude.ai/code included (a cloud chat takes plugins added to the claude.ai account instead, not tried for this one), so it is for a computer only; the person's copy keeps itself up to date either way. A third-party marketplace's plugins do not update by themselves unless turned on: /plugin, its Marketplaces tab, the marketplace, then Enable auto-update. Typing the line into the desktop app's Code tab rather than a terminal was not tried.",
       "goal": "open your job search from any chat on your computer",
-      "how": "type /plugin install last-job-search --marketplace aranculleton/last-job-search into Claude Code on your computer, and choose Install for you",
+      "how": "type /plugin install last-job-search --marketplace aranculleton/last-job-search into Claude Code on your computer (an older Claude Code asks first: confirm, then Install for you)",
       "steps": [
         "In Claude Code on your computer (the Claude desktop app's Code tab, or a terminal), type: /plugin install last-job-search --marketplace aranculleton/last-job-search",
-        "Confirm when it asks, then choose Install for you (user scope).",
+        "On an older Claude Code it asks first: confirm, then choose Install for you (user scope). A newer one installs it with no question.",
         "From then on, say \"open my job search\" in any chat on that computer."
       ],
       "sources": [
-        {
-          "url": "https://code.claude.com/docs/en/discover-plugins",
-          "quote": "Run /plugin install with the plugin's name and marketplace."
-        },
-        {
-          "url": "https://code.claude.com/docs/en/discover-plugins",
-          "quote": "Claude Code shows the source it resolved and asks you to confirm before adding it."
-        },
-        {
-          "url": "https://code.claude.com/docs/en/discover-plugins",
-          "quote": "Install for you (user scope): you get the plugin in every project on this machine"
-        },
-        {
-          "url": "https://code.claude.com/docs/en/discover-plugins",
-          "quote": "Plugins you install on your computer at user or local scope aren't available in cloud sessions."
-        },
-        {
-          "url": "https://code.claude.com/docs/en/discover-plugins",
-          "quote": "Off by default"
-        }
+        {"url": "https://code.claude.com/docs/en/discover-plugins", "quote": "Run /plugin install in a Claude Code session with the plugin and the source."},
+        {"url": "https://code.claude.com/docs/en/discover-plugins", "quote": "On v2.1.339 or later, if you type the command with a git address such as owner/repo, the plugin installs at user scope without a confirmation step."},
+        {"url": "https://code.claude.com/docs/en/discover-plugins", "quote": "Install for you (user scope): you get the plugin in every project on this machine"},
+        {"url": "https://code.claude.com/docs/en/discover-plugins", "quote": "Plugins you install on your computer at user or local scope aren't available in cloud sessions."},
+        {"url": "https://code.claude.com/docs/en/discover-plugins", "quote": "Off by default"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/discover-plugins read 2026-10-28, 2026-11-11, 2026-11-18 and again 2026-11-25: the install line, the confirmation of a new source, Install for you (user scope) and Enable auto-update unchanged; the cloud-session part now says plugins installed on a computer are not available there and a cloud session takes plugins added to the claude.ai account; the plugin and marketplace checked with claude plugin validate 2.1.312",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/discover-plugins read 2026-10-28, 2026-11-11, 2026-11-18 and again 2026-11-25: the install line, the confirmation of a new source, Install for you (user scope) and Enable auto-update unchanged; the cloud-session part now says plugins installed on a computer are not available there and a cloud session takes plugins added to the claude.ai account; the plugin and marketplace checked with claude plugin validate 2.1.312; read again 2026-12-16: from 2.1.339 /plugin install with an owner/repo source installs at user scope without a confirmation step; earlier versions confirm a new marketplace, then the install scope is chosen",
       "ui_sensitive": true
     },
     {
@@ -183,14 +168,15 @@
     },
     {
       "id": "browser-pane",
-      "claim": "A chat in the desktop app can read web pages in the app's own Browser pane, a browser of its own, separate from the person's, with none of their sign-ins until they sign in there, and needing no particular browser of theirs: Safari, Firefox or any other default is fine. It opens from the Browser button at the top of the session (or the ⋮ menu beside those buttons) (browser-pane-show). Keep cookies in the pane's menu keeps sign-ins after the app quits; Anthropic's built-in-browser skill says the pane keeps its profile across the app's chats. It is the default way to read people's profiles on a computer. The Linux page does not name it, but gives the same Claude Code experience as on a Mac and Windows and does not list it among what the beta lacks (read 2026-11-11).",
+      "claim": "A chat in the desktop app can read web pages in the app's own Browser pane, a browser of its own, on a profile separate from the person's own browser, so their own browser's sign-ins are not in it until they sign in there, and needing no particular browser of theirs: Safari, Firefox or any other default is fine. It opens from the Browser button at the top of the session (or View options in the ⋯ menu after its title) (browser-pane-show). Keep cookies in the pane's menu keeps sign-ins after the app quits; Anthropic's built-in-browser skill says the pane keeps its profile across the app's chats. It is the default way to read people's profiles on a computer. The Linux page does not name it, but gives the same Claude Code experience as on a Mac and Windows and does not list it among what the beta lacks (read 2026-11-11).",
       "sources": [
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "The Browser pane uses a clean browser profile, separate from your personal browser, with none of your saved logins or history."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "keeps cookies after you quit the app with Keep cookies in the Browser pane's"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "The Browser pane uses a browser profile separate from your personal browser."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "use the Claude in Chrome extension instead, which shares your browser's login state."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-10-25 and again 2026-11-25 (the Browser's button at the top of the session), and the built-in-browser skill as installed 2026-10-18; the Linux desktop page read 2026-11-25 does not name the pane",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-10-25 and again 2026-11-25 (the Browser's button at the top of the session), and the built-in-browser skill as installed 2026-10-18; the Linux desktop page read 2026-11-25 does not name the pane; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": false
     },
     {
@@ -248,11 +234,11 @@
         {"url": "https://code.claude.com/docs/en/routines", "quote": "create the task and select Custom in its edit dialog"},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "pick a preset frequency such as hourly, daily, or weekly"},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "Use the on/off switch at the top of the page to pause or resume the schedule."},
-        {"url": "https://code.claude.com/docs/en/routines", "quote": "If a menu opens with Create with Claude and Set up manually , select Set up manually to open the dialog."}
+        {"url": "https://code.claude.com/docs/en/routines", "quote": "If a menu with Set up manually opens, select Set up manually to open the dialog."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/routines (now titled scheduled tasks, formerly routines) read 2026-10-29 and again 2026-11-11 (Create from the web: a menu with Create with Claude and Set up manually may open first, and the dialog ends on Create)",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/routines (now titled scheduled tasks, formerly routines) read 2026-10-29 and again 2026-11-11 (Create from the web: a menu with Create with Claude and Set up manually may open first, and the dialog ends on Create); read again 2026-12-16: the menu that may open first is now described as one with Set up manually; steps unchanged",
       "ui_sensitive": true,
       "steps": [
         "Open claude.ai/code/routines and choose New task (in the desktop app's Code tab: Scheduled, then New task). If it asks, choose Set up manually.",
@@ -393,45 +379,45 @@
     },
     {
       "id": "cloud-environment",
-      "claim": "A cloud chat runs on a cloud computer whose settings Anthropic calls an environment: its setup script and its network access. They are edited from the environment selector under the message box on the new-session screen at claude.ai/code, or, for a running chat, from the caret after its title (Edit cloud environment). A change to network access reaches chats already running within about a minute; a change to the setup script applies to the next new chat.",
+      "claim": "A cloud chat runs on a cloud computer whose settings Anthropic calls an environment: its setup script and its network access. They are edited from the environment selector under the message box on the new-session screen at claude.ai/code, or, for a running chat, from the ⋯ menu after its title (Edit environment). A change to network access reaches chats already running within about a minute; a change to the setup script applies to the next new chat.",
       "goal": "change this chat's cloud settings",
-      "how": "on the new-session screen at claude.ai/code, open the environment selector under the message box and edit the environment (in a running chat: the caret after its title, then Edit cloud environment); its Setup script and Network access are the two settings, each opened from its own row",
+      "how": "on the new-session screen at claude.ai/code, open the environment selector under the message box and edit the environment (in a running chat: the ⋯ menu after its title, then Edit environment); its Setup script and Network access are the two settings, each opened from its own row",
       "sources": [
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Add, edit, and archive environments from the environment selector under the message box on the screen where you start a new session at claude.ai/code ."},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select the caret after the session title at the top, then select Edit cloud environment ."},
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "To edit the environment of a running cloud session of your own, open the ⋯ menu after the session title at the top, then select Edit environment."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "existing sessions follow the new setting within about a minute"}
       ],
       "status": "documented",
-      "verified_on": "2026-12-03",
-      "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Configure your environment: the dialog now opens Network access, Setup script and Environment variables from rows, Claude Code 2.1.310)",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Configure your environment: the dialog now opens Network access, Setup script and Environment variables from rows, Claude Code 2.1.310); read again 2026-12-16 (Claude Code 2.1.348): a running chat's settings now open from the ⋯ menu after the session title, then Edit environment (was the caret, then Edit cloud environment); New environment opens the New environment dialog",
       "ui_sensitive": true
     },
     {
       "id": "cloud-setup-script",
       "claim": "A cloud environment's setup script runs the first time a chat starts in that environment; when it finishes within about five minutes, a snapshot of what it installed is reused by later chats, which skip it, until the script or the network settings change or about seven days pass. A chat woken after a quiet spell does not run it again. It is in the same settings as network access, opened from its own Setup script row. A change reaches the next new chat; one already running gets it only when its computer is rebuilt.",
       "goal": "make each new chat start with the PDF tools in place",
-      "how": "in the same settings (the small arrow after this chat's title, then Edit cloud environment), Setup script opened and the line pasted into its box and saved",
+      "how": "in the same settings (the ⋯ menu after this chat's title, then Edit environment), Setup script opened and the line pasted into its box and saved",
       "steps": [
-        "At the top of this chat, open the small arrow after its title and choose Edit cloud environment.",
+        "At the top of this chat, open the ⋯ menu after its title and choose Edit environment.",
         "Open Setup script, paste the line into the box that opens, then save.",
         "It applies from your next new chat. In this one, Claude installs the same tools itself."
       ],
       "page_goal": "make each new chat start with the PDF tools in place",
       "page_steps": [
         "Open any of your chats at claude.ai/code: the setting is the same for all of them.",
-        "At the top of that chat, open the small arrow after its title and choose Edit cloud environment.",
+        "At the top of that chat, open the ⋯ menu after its title and choose Edit environment.",
         "Open Setup script, paste the line into the box that opens, then save.",
         "It applies from the next new chat. Come back to this page and tap Done."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Add or edit the environment and select the Setup script row. Enter the script in the box that opens"},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select the caret after the session title at the top, then select Edit cloud environment ."},
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "To edit the environment of a running cloud session of your own, open the ⋯ menu after the session title at the top, then select Edit environment."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "The setup script runs the first time you start a session in an environment."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "the setup script doesn't run when a session's VM is restored after being idle"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Add a setup script, Environment caching): the Setup script field is now a row that opens a box (Claude Code 2.1.310)",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Add a setup script, Environment caching): the Setup script field is now a row that opens a box (Claude Code 2.1.310); read again 2026-12-16 (Claude Code 2.1.348): a running chat's settings now open from the ⋯ menu after the session title, then Edit environment (was the caret, then Edit cloud environment); New environment opens the New environment dialog",
       "ui_sensitive": true
     },
     {
@@ -442,24 +428,24 @@
       "sources": [
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Until then, you might see \"GitHub access is required for Claude Code cloud sessions\" instead of a sign-in button."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "opens read-only there, so an Owner changes its network access from the Cloud environments page in admin settings instead."},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select New environment at the bottom of the menu to open the New environment dialog."}
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Add an environment: select New environment to open the New environment dialog."}
       ],
       "status": "documented",
-      "verified_on": "2026-12-03",
-      "verified_against": "code.claude.com/docs/en/web-quickstart (Team and Enterprise note) and /cloud-environments (shared environments, New environment), read 2026-11-03 and again 2026-11-11, unchanged",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/web-quickstart (Team and Enterprise note) and /cloud-environments (shared environments, New environment), read 2026-11-03 and again 2026-11-11, unchanged; read again 2026-12-16: New environment still opens the New environment dialog, now from the environment menu's list rather than its bottom",
       "ui_sensitive": true
     },
     {
       "id": "cloud-auto",
-      "claim": "A cloud chat runs in one of three modes: Accept edits, Plan or Auto, chosen from the mode menu in the row under the message box at claude.ai/code, or in the Claude app on a phone from the + in the message box, then Permission (More first, where Permission is not shown). Cloud chats make file edits without asking in every mode; Auto also runs routine steps without asking, with a separate check that stops anything risky, on every plan; it is there unless the person's organization has turned it off, and at claude.ai/code it is greyed out where the chosen model does not support it. Outside Auto, a step the app's own settings do not pre-approve waits for the person to allow it in the chat, which may be one they are not reading.",
+      "claim": "A cloud chat runs in one of three modes: Accept edits, Plan or Auto, chosen at claude.ai/code from the + in the message box, then Permission mode (or the mode menu in the message box where that option is not shown), or in the Claude app on a phone from the + in the message box, then Permission (More first, where Permission is not shown). Cloud chats make file edits without asking in every mode; Auto also runs routine steps without asking, with a separate check that stops anything risky, on every plan; it is there unless the person's organization has turned it off, and at claude.ai/code it is greyed out where the chosen model does not support it. Outside Auto, a step the app's own settings do not pre-approve waits for the person to allow it in the chat, which may be one they are not reading.",
       "goal": "let Claude carry on while you're away",
-      "how": "in the mode menu in the row under the message box (in the Claude app on a phone, the + in the message box, then Permission, or More and then Permission), Auto, where it is offered",
+      "how": "from the + in the message box, then Permission mode, or the mode menu in the message box (in the Claude app on a phone, the + in the message box, then Permission, or More and then Permission), Auto, where it is offered",
       "steps": [
-        "In your job search chat, open the mode menu in the row under the message box (in the Claude app on a phone: the + in the message box, then Permission).",
+        "In your job search chat, open the + in the message box, then Permission mode (Permission on a phone).",
         "Choose Auto. If it is greyed out or missing, this chat's model or your organization does not allow it: Claude then asks before some steps, so answer when it does."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "use the mode dropdown in the row under the prompt box."},
+        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "On claude.ai/code, click the + button in the prompt box, then select the Permission mode option. If you don't see that option, use the mode dropdown in the prompt box."},
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "In the mobile app, tap the + button in the prompt box, then the Permission row."},
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "Auto mode appears unless your organization turns it off, and on claude.ai/code it's grayed out if the selected model doesn't support it."},
         {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "Plan : All plans."},
@@ -467,76 +453,76 @@
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Cloud sessions don't offer Manual or Bypass permissions."}
       ],
       "status": "documented",
-      "verified_on": "2026-12-03",
-      "verified_against": "code.claude.com/docs/en/permission-modes (Web and mobile, auto mode) and /web-quickstart (Choose a permission mode), read 2026-11-11: Auto is now on every plan and shown unless the organization turns it off, greyed out at claude.ai/code where the model does not support it",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/permission-modes (Web and mobile, auto mode) and /web-quickstart (Choose a permission mode), read 2026-11-11: Auto is now on every plan and shown unless the organization turns it off, greyed out at claude.ai/code where the model does not support it; read again 2026-12-16: at claude.ai/code the mode is now chosen from the + in the prompt box, then Permission mode, or the mode dropdown in the prompt box where that is missing; the phone way is unchanged",
       "ui_sensitive": true
     },
     {
       "id": "computer-allow",
       "claim": "The first time a cloud chat starts a chat on the person's computer, create_session is refused until the person answers one question in that chat, in the Claude app on a device of theirs: \"Let Claude use your computers and other sessions from here?\", with Allow (confirm_repository_trust). Allowing ties that chat to the person's own devices for good. Observed on 2026-11-12: once Allow was tapped, the chat's own Auto was lost (get_session showed no permission mode while the app's screen still said Auto) and create_session in Auto was refused as the parent not being in auto mode, until the chat was switched to another mode and back to Auto (computer-auto-again).",
       "goal": "let Claude start its chats on your computer",
-      "how": "in the chat that starts Claude on your computer, Allow on its question, then that chat's mode menu set to Accept edits and back to Auto",
+      "how": "in the chat that starts Claude on your computer, Allow on its question, then that chat's mode (the + in its message box, then Permission mode) set to Accept edits and back to Auto",
       "steps": [
         "Open the chat that starts Claude on your computer.",
         "Where it asks \"Let Claude use your computers and other sessions from here?\", choose Allow.",
-        "Then, in the mode menu in the row under its message box, choose Accept edits and then Auto again: Claude clears its Auto when you allow."
+        "Then open the + in its message box, then Permission mode (or the mode menu in its message box), and choose Accept edits; then the same again and choose Auto: Claude clears its Auto when you allow."
       ],
       "page_goal": "let Claude start its chats on your computer",
       "page_steps": [
         "Open the chat named on this card in the Claude app: Open it, on this card, goes straight there.",
         "Where it asks \"Let Claude use your computers and other sessions from here?\", choose Allow.",
-        "Then, in the mode menu in the row under its message box, choose Accept edits and then Auto again: Claude clears its Auto when you allow.",
+        "Then open the + in its message box, then Permission mode (or the mode menu in its message box), and choose Accept edits; then the same again and choose Auto: Claude clears its Auto when you allow.",
         "Come back to this page and tap Done."
       ],
       "sources": [
         {"url": "tool:confirm_repository_trust", "quote": "in person, in the Claude app on a trusted device"},
-        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "use the mode dropdown in the row under the prompt box."},
+        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "On claude.ai/code, click the + button in the prompt box, then select the Permission mode option. If you don't see that option, use the mode dropdown in the prompt box."},
         {"url": "observed:starter-mode-lost", "quote": "permission_mode 'auto' requires the parent session to be in auto mode"}
       ],
       "status": "observed",
-      "verified_on": "2026-11-12",
-      "verified_against": "the confirm_repository_trust tool's description that day; code.claude.com/docs/en/permission-modes read 2026-11-11 for the mode menu; the question's words, the lost Auto and switching away and back observed in the maintainer's starter chat on 2026-11-12",
+      "verified_on": "2026-12-16",
+      "verified_against": "the confirm_repository_trust tool's description that day; code.claude.com/docs/en/permission-modes read 2026-11-11 for the mode menu; the question's words, the lost Auto and switching away and back observed in the maintainer's starter chat on 2026-11-12; code.claude.com/docs/en/permission-modes read again 2026-12-16: at claude.ai/code the mode is chosen from the + in the prompt box, then Permission mode, or the mode dropdown in the prompt box",
       "ui_sensitive": true
     },
     {
       "id": "computer-auto-again",
-      "claim": "Observed on 2026-11-12: a cloud chat whose mode menu said Auto was refused a new chat in Auto as not being in auto mode (get_session showed no permission mode) after its one-time question about using the person's computers was answered; choosing another mode in its mode menu and then Auto again made Auto stick. The mode menu is in the row under the message box (cloud-auto).",
+      "claim": "Observed on 2026-11-12: a cloud chat whose mode menu said Auto was refused a new chat in Auto as not being in auto mode (get_session showed no permission mode) after its one-time question about using the person's computers was answered; choosing another mode in its mode menu and then Auto again made Auto stick. The mode is chosen from the + in the message box, then Permission mode, or the mode menu in the message box (cloud-auto).",
       "goal": "let Claude start its chats on your computer by itself",
-      "how": "in the chat that starts Claude on your computer, its mode menu in the row under the message box set to Accept edits and then back to Auto",
+      "how": "in the chat that starts Claude on your computer, its mode (the + in its message box, then Permission mode, or the mode menu there) set to Accept edits and then back to Auto",
       "steps": [
         "Open the chat that starts Claude on your computer.",
-        "In the mode menu in the row under its message box, choose Accept edits.",
+        "Open the + in its message box, then Permission mode (or the mode menu in its message box), and choose Accept edits.",
         "Open the same menu again and choose Auto."
       ],
       "page_goal": "let Claude start its chats on your computer by itself",
       "page_steps": [
         "Open the chat named on this card in the Claude app: Open it, on this card, goes straight there.",
-        "In the mode menu in the row under its message box, choose Accept edits.",
+        "Open the + in its message box, then Permission mode (or the mode menu in its message box), and choose Accept edits.",
         "Open the same menu again and choose Auto.",
         "Come back to this page and tap Done."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "use the mode dropdown in the row under the prompt box."},
+        {"url": "https://code.claude.com/docs/en/permission-modes", "quote": "On claude.ai/code, click the + button in the prompt box, then select the Permission mode option. If you don't see that option, use the mode dropdown in the prompt box."},
         {"url": "observed:starter-mode-lost", "quote": "permission_mode 'auto' requires the parent session to be in auto mode"}
       ],
       "status": "observed",
-      "verified_on": "2026-11-12",
-      "verified_against": "code.claude.com/docs/en/permission-modes read 2026-11-11 for the mode menu; the lost Auto, and switching away and back, observed in the maintainer's starter chat on 2026-11-12",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/permission-modes read 2026-11-11 for the mode menu; the lost Auto, and switching away and back, observed in the maintainer's starter chat on 2026-11-12; code.claude.com/docs/en/permission-modes read again 2026-12-16: at claude.ai/code the mode is chosen from the + in the prompt box, then Permission mode, or the mode dropdown in the prompt box",
       "ui_sensitive": true
     },
     {
       "id": "cloud-internet",
       "claim": "A cloud chat's network access is one of None, Limited (the default, with Allow package managers checked: package registries, GitHub and cloud SDKs, plus any sites the person lists) or Full (any website); an environment saved earlier as Trusted or Custom opens as Limited. Job sites and employers' own websites are not on the default list, so a cloud chat on the default cannot reach them; a list of the person's own reaches only the sites it names, so every employer's own site stays out, and Full is the setting that works. Set to Full, a running chat reaches them within about a minute, with no new chat. On a Team or Enterprise plan an environment an Owner shares opens read-only, so an Owner changes it, or the member makes an environment of their own (New environment) with Full and starts chats in it.",
       "goal": "let this chat reach job sites",
-      "how": "at the top of this chat, the small arrow after its title, then Edit cloud environment, with Network access set to Full",
+      "how": "at the top of this chat, the ⋯ menu after its title, then Edit environment, with Network access set to Full",
       "steps": [
-        "At the top of this chat, open the small arrow after its title and choose Edit cloud environment.",
+        "At the top of this chat, open the ⋯ menu after its title and choose Edit environment.",
         "Set Network access to Full, then save. It reaches this chat within about a minute."
       ],
       "page_goal": "let Claude reach job sites",
       "page_steps": [
         "Open any of your chats at claude.ai/code: the setting is the same for all of them.",
-        "At the top of that chat, open the small arrow after its title and choose Edit cloud environment.",
+        "At the top of that chat, open the ⋯ menu after its title and choose Edit environment.",
         "Set Network access to Full, then save. It reaches Claude within about a minute.",
         "On a work or team plan where that setting is locked, ask an Owner of your Claude organization to change it.",
         "Come back to this page and tap Done."
@@ -544,14 +530,14 @@
       "sources": [
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "A new environment starts at Limited with Allow package managers checked, so its sessions reach package registries and other allowlisted domains"},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Saved as Trusted: opens as Limited with Allow package managers checked"},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select the caret after the session title at the top, then select Edit cloud environment ."},
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "To edit the environment of a running cloud session of your own, open the ⋯ menu after the session title at the top, then select Edit environment."},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "existing sessions follow the new setting within about a minute"},
         {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "opens read-only there, so an Owner changes its network access from the Cloud environments page in admin settings instead."},
-        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "select New environment at the bottom of the menu to open the New environment dialog."}
+        {"url": "https://code.claude.com/docs/en/cloud-environments", "quote": "Add an environment: select New environment to open the New environment dialog."}
       ],
       "status": "documented",
-      "verified_on": "2026-12-03",
-      "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Network access, Access levels: None, Limited and Full, where Trusted and Custom were; shared environments read-only, New environment); Full and the way to it are unchanged",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/cloud-environments read 2026-11-11 (Network access, Access levels: None, Limited and Full, where Trusted and Custom were; shared environments read-only, New environment); Full and the way to it are unchanged; read again 2026-12-16 (Claude Code 2.1.348): a running chat's settings now open from the ⋯ menu after the session title, then Edit environment (was the caret, then Edit cloud environment); New environment opens the New environment dialog",
       "ui_sensitive": true
     },
     {
@@ -570,8 +556,8 @@
         {"url": "observation: one person's request on 2026-10-19", "quote": "The shorter list offered Articles, Invitations, Profile, Recommendations and Registration, and no Connections; nothing arrived after 15 minutes."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help page 50191 as a web search returned it on 2026-10-19 and again on 2026-11-11 (not fetched; the larger download's email within 24 hours and its 72 hours unchanged), and one person's own request on 2026-10-19; the two third-party guides this rested on before (2020 and 2022) promised a connections-only copy in ten minutes, which LinkedIn no longer offered",
+      "verified_on": "2026-12-16",
+      "verified_against": "LinkedIn's help page 50191 as a web search returned it on 2026-10-19 and again on 2026-11-11 (not fetched; the larger download's email within 24 hours and its 72 hours unchanged), and one person's own request on 2026-10-19; the two third-party guides this rested on before (2020 and 2022) promised a connections-only copy in ten minutes, which LinkedIn no longer offered; a web search on 2026-12-16 returned LinkedIn's Download your account data page (now at answer a1339364) with the quote word for word, and the 72 hours",
       "ui_sensitive": true
     },
     {
@@ -591,7 +577,7 @@
       ],
       "status": "documented",
       "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help pages a528043 and a566261 as a web search returned them on 2026-10-19 (not fetched), and LinkedIn's people search help page 53657 as a web search summarised it on 2026-11-11, which lists Connections and Current company among its filters",
+      "verified_against": "LinkedIn's help pages a528043 and a566261 as a web search returned them on 2026-10-19 (not fetched), and LinkedIn's people search help page 53657 as a web search summarised it on 2026-11-11, which lists Connections and Current company among its filters; on 2026-12-16 a web search supported a528043's Connections filter quote, but could not confirm a566261's Current company (it returned only Sales Navigator and Recruiter pages), so this entry could not be checked in full on 2026-12-16 and verified_on is left as it was",
       "ui_sensitive": true
     },
     {
@@ -609,8 +595,8 @@
         {"url": "https://linkedapi.io/guides/linkedin-pending-invitations.md", "quote": "The direct address most people end up bookmarking is `linkedin.com/mynetwork/invitation-manager/sent/`"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help page a568295 as a web search summarised it on 2026-10-19 (not fetched, so the quote is the summary's words, not the page's), and one third-party guide fetched that day for the direct address; on 2026-11-11 a web search summarised LinkedIn's Withdraw an invitation page (62008) the same way, the Sent tab under Manage invitations from My Network, and the guide was fetched again",
+      "verified_on": "2026-12-16",
+      "verified_against": "LinkedIn's help page a568295 as a web search summarised it on 2026-10-19 (not fetched, so the quote is the summary's words, not the page's), and one third-party guide fetched that day for the direct address; on 2026-11-11 a web search summarised LinkedIn's Withdraw an invitation page (62008) the same way, the Sent tab under Manage invitations from My Network, and the guide was fetched again; a web search on 2026-12-16 summarised a568295 the same way: My Network, Manage, the Sent tab, Withdraw beside the name (its summary did not mention See all)",
       "ui_sensitive": true
     },
     {
@@ -652,8 +638,8 @@
         {"url": "observation: one person's request on 2026-10-19", "quote": "The shorter list offered Articles, Invitations, Profile, Recommendations and Registration, and no Connections; nothing arrived after 15 minutes."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help page 50191 as a web search returned it on 2026-10-19 and again on 2026-11-11 (not fetched), a third-party description of the export's files fetched on 2026-10-21, a second parser's code (juanmanueldaza/linkedin2md, parsers/network.py) read that day for the invitations' columns, and one person's own request on 2026-10-19",
+      "verified_on": "2026-12-16",
+      "verified_against": "LinkedIn's help page 50191 as a web search returned it on 2026-10-19 and again on 2026-11-11 (not fetched), a third-party description of the export's files fetched on 2026-10-21, a second parser's code (juanmanueldaza/linkedin2md, parsers/network.py) read that day for the invitations' columns, and one person's own request on 2026-10-19; a web search on 2026-12-16 returned LinkedIn's Download your account data page (now at answer a1339364) with the quote word for word",
       "ui_sensitive": true
     },
     {
@@ -670,8 +656,8 @@
         {"url": "https://www.linkedin.com/help/linkedin/answer/a550270", "quote": "The People tab gives insights about employees' job titles, fields of study, skills, and how they're connected to you", "fetch": false, "why_not_fetched": "a session never fetches linkedin.com, and its robots.txt disallows crawlers it does not name; read through a web search"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help page a550270 as a web search summarised it on 2026-10-19 and again on 2026-11-11, unchanged (not fetched, so the quote is the summary's words, not the page's)",
+      "verified_on": "2026-12-16",
+      "verified_against": "LinkedIn's help page a550270 as a web search summarised it on 2026-10-19 and again on 2026-11-11, unchanged (not fetched, so the quote is the summary's words, not the page's); a web search on 2026-12-16 summarised a550270 the same way: job titles, areas of study, skills and how they are connected to you",
       "ui_sensitive": true
     },
     {
@@ -698,8 +684,8 @@
         {"url": "observed:2026-10-24", "quote": "Free message in the compose header for one person; a Get more InMail credits upgrade window for four, each after Message and before anything was typed"}
       ],
       "status": "observed",
-      "verified_on": "2026-11-11",
-      "verified_against": "observed by the person on 2026-10-24 for five profiles; LinkedIn's help pages a554575 and a544787 as a web search summarised them that day (not fetched), which confirm that Open Profile messages are free and InMail spends credits but do not name either label; a web search on 2026-11-11 summarised a554575 and LinkedIn's Open Profile settings page (140) the same way, adding that a member on a free or basic account can send only a limited number of Open Profile messages a month",
+      "verified_on": "2026-12-16",
+      "verified_against": "observed by the person on 2026-10-24 for five profiles; LinkedIn's help pages a554575 and a544787 as a web search summarised them that day (not fetched), which confirm that Open Profile messages are free and InMail spends credits but do not name either label; a web search on 2026-11-11 summarised a554575 and LinkedIn's Open Profile settings page (140) the same way, adding that a member on a free or basic account can send only a limited number of Open Profile messages a month; a web search on 2026-12-16 summarised a554575 and a544787 (title Send an Open Profile message on LinkedIn) the same way: any Premium member who has enabled Open Profile can be messaged outside your network, shown as Free message",
       "ui_sensitive": true
     },
     {
@@ -721,382 +707,382 @@
       ],
       "status": "documented",
       "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help pages a545593 and a543685 (View your total available InMail Message credits) and a541643 as a web search summarised them on 2026-11-11 (not fetched, so the quotes are the summary's words, not the pages'): the Me icon, then Premium features, then See all features and the InMail part, where the summary of 2026-11-05 gave Access My Premium; Premium Career 5 a month, holding up to 15, and a credit back when the person accepts, declines or replies within 90 days. That unused credits expire after 90 days was found only in third-party guides that day; a543695 and a554514 as summarised on 2026-11-05",
+      "verified_against": "LinkedIn's help pages a545593 and a543685 (View your total available InMail Message credits) and a541643 as a web search summarised them on 2026-11-11 (not fetched, so the quotes are the summary's words, not the pages'): the Me icon, then Premium features, then See all features and the InMail part, where the summary of 2026-11-05 gave Access My Premium; Premium Career 5 a month, holding up to 15, and a credit back when the person accepts, declines or replies within 90 days. That unused credits expire after 90 days was found only in third-party guides that day; a543695 and a554514 as summarised on 2026-11-05; on 2026-12-16 a web search confirmed a543685's title and steps (Me, then Access My Premium, the InMail section) and a554514's credit back on an accepted InMail word for word, but could not confirm a545593's Select Premium features from the dropdown (found only on subscription pages) nor a543695's first day of your billing cycle (summarised as the beginning of the monthly billing cycle), so this entry could not be checked in full on 2026-12-16 and verified_on is left as it was",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-show",
-      "claim": "In the desktop app a hidden Browser pane comes back from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Cmd+Shift+B on a Mac and Ctrl+Shift+B on Windows and on Linux (the docs: on Windows and Linux, Cmd becomes Ctrl). Each system has its own variant (browser-pane-show-mac, -windows, -linux); this one says all three, for when the computer is not known. Hiding the pane does not close the browser: it keeps its own profile and its sign-ins across the app's chats (Anthropic's built-in-browser skill; the docs page says only that cookies can be kept after quitting).",
+      "claim": "In the desktop app a hidden Browser pane comes back from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Cmd+Shift+B on a Mac and Ctrl+Shift+B on Windows and on Linux (the docs: on Windows and Linux, Cmd becomes Ctrl). Each system has its own variant (browser-pane-show-mac, -windows, -linux); this one says all three, for when the computer is not known. Hiding the pane does not close the browser: it keeps its own profile and its sign-ins across the app's chats (Anthropic's built-in-browser skill; the docs page says only that cookies can be kept after quitting).",
       "goal": "bring the browser back into view",
-      "how": "in the Claude desktop app, the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Cmd+Shift+B on a Mac and Ctrl+Shift+B on Windows or Linux",
+      "how": "in the Claude desktop app, the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Cmd+Shift+B on a Mac and Ctrl+Shift+B on Windows or Linux",
       "steps": [
-        "In the Claude desktop app, the Browser button at the top of this chat (or the ⋮ menu beside those buttons) shows the browser again; Cmd+Shift+B on a Mac, or Ctrl+Shift+B on Windows or Linux, does the same.",
+        "In the Claude desktop app, the Browser button at the top of this chat (or View options in the ⋯ menu after its title) shows the browser again; Cmd+Shift+B on a Mac, or Ctrl+Shift+B on Windows or Linux, does the same.",
         "You stay signed in: hiding the browser does not sign you out of anything."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
         {"url": "skill:anthropic-skills:built-in-browser", "quote": "The built-in browser keeps its own persistent profile, shared across the desktop app's sessions."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The table in this section shows the macOS keys. On Windows and Linux, change these keys:"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites: the key, or select Browser; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋮ menu beside them where it has no button; Keyboard shortcuts, where Cmd becomes Ctrl on Windows and Linux), and the built-in-browser skill as installed 2026-10-19",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites: the key, or select Browser; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋯ menu beside them where it has no button; Keyboard shortcuts, where Cmd becomes Ctrl on Windows and Linux), and the built-in-browser skill as installed 2026-10-19; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-show-mac",
       "variant_of": "browser-pane-show",
       "system": "darwin",
-      "claim": "On a Mac, a hidden Browser pane comes back from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Cmd+Shift+B. Hiding it signs nobody out (browser-pane-show).",
+      "claim": "On a Mac, a hidden Browser pane comes back from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Cmd+Shift+B. Hiding it signs nobody out (browser-pane-show).",
       "goal": "bring the browser back into view",
-      "how": "in the Claude desktop app, the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Cmd+Shift+B",
+      "how": "in the Claude desktop app, the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Cmd+Shift+B",
       "steps": [
-        "In the Claude desktop app, the Browser button at the top of this chat (or the ⋮ menu beside those buttons) shows the browser again; Cmd+Shift+B does the same.",
+        "In the Claude desktop app, the Browser button at the top of this chat (or View options in the ⋯ menu after its title) shows the browser again; Cmd+Shift+B does the same.",
         "You stay signed in: hiding the browser does not sign you out of anything."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites: the key, or select Browser; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋮ menu beside them where it has no button; Keyboard shortcuts, where Cmd becomes Ctrl on Windows and Linux)",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites: the key, or select Browser; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋯ menu beside them where it has no button; Keyboard shortcuts, where Cmd becomes Ctrl on Windows and Linux); read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-show-windows",
       "variant_of": "browser-pane-show",
       "system": "win32",
-      "claim": "On Windows, a hidden Browser pane comes back from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Ctrl+Shift+B. Hiding it signs nobody out (browser-pane-show).",
+      "claim": "On Windows, a hidden Browser pane comes back from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Ctrl+Shift+B. Hiding it signs nobody out (browser-pane-show).",
       "goal": "bring the browser back into view",
-      "how": "in the Claude desktop app, the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Ctrl+Shift+B",
+      "how": "in the Claude desktop app, the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Ctrl+Shift+B",
       "steps": [
-        "In the Claude desktop app, the Browser button at the top of this chat (or the ⋮ menu beside those buttons) shows the browser again; Ctrl+Shift+B does the same.",
+        "In the Claude desktop app, the Browser button at the top of this chat (or View options in the ⋯ menu after its title) shows the browser again; Ctrl+Shift+B does the same.",
         "You stay signed in: hiding the browser does not sign you out of anything."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites: the key, or select Browser; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋮ menu beside them where it has no button; Keyboard shortcuts, where Cmd becomes Ctrl on Windows and Linux)",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites: the key, or select Browser; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋯ menu beside them where it has no button; Keyboard shortcuts, where Cmd becomes Ctrl on Windows and Linux); read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-show-linux",
       "variant_of": "browser-pane-show",
       "system": "linux",
-      "claim": "On Linux, a hidden Browser pane comes back from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Ctrl+Shift+B. Hiding it signs nobody out (browser-pane-show). The docs give the Mac's keys and say Cmd becomes Ctrl on Windows and Linux; the Linux page says the app there gives Chat, Cowork and Claude Code, sends readers to the same feature reference as on a Mac and Windows, and does not list the Browser pane among what the beta lacks (Computer Use, dictation).",
+      "claim": "On Linux, a hidden Browser pane comes back from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Ctrl+Shift+B. Hiding it signs nobody out (browser-pane-show). The docs give the Mac's keys and say Cmd becomes Ctrl on Windows and Linux; the Linux page says the app there gives Chat, Cowork and Claude Code, sends readers to the same feature reference as on a Mac and Windows, and does not list the Browser pane among what the beta lacks (Computer Use, dictation).",
       "goal": "bring the browser back into view",
-      "how": "in the Claude desktop app, the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Ctrl+Shift+B",
+      "how": "in the Claude desktop app, the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Ctrl+Shift+B",
       "steps": [
-        "In the Claude desktop app, the Browser button at the top of this chat (or the ⋮ menu beside those buttons) shows the browser again; Ctrl+Shift+B does the same.",
+        "In the Claude desktop app, the Browser button at the top of this chat (or View options in the ⋯ menu after its title) shows the browser again; Ctrl+Shift+B does the same.",
         "You stay signed in: hiding the browser does not sign you out of anything."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The table in this section shows the macOS keys. On Windows and Linux, change these keys:"},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "Cmd: press Ctrl"},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "The desktop app on Linux gives you Chat, Cowork, and Claude Code."},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "See Use Claude Code Desktop for the feature reference."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋮ menu beside them where it has no button; Keyboard shortcuts), and /desktop-linux read that day",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25 (Browse external sites; Arrange your workspace: the Browser button among the icons at the top of the session, or the ⋯ menu beside them where it has no button; Keyboard shortcuts), and /desktop-linux read that day; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-stay-signed-in",
-      "claim": "The desktop app's Browser pane starts with a clean profile of its own, separate from the person's own browser, with none of their saved logins. It shows from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Cmd+Shift+B on a Mac and Ctrl+Shift+B on Windows and Linux, and its menu has Keep cookies, which keeps sign-ins after the app is quit (the docs do not say whether it is on to begin with).",
+      "claim": "The desktop app's Browser pane has a profile of its own, separate from the person's own browser (whose sign-ins it does not share). It shows from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Cmd+Shift+B on a Mac and Ctrl+Shift+B on Windows and Linux, and its menu has Keep cookies, which keeps sign-ins after the app is quit (the docs do not say whether it is on to begin with).",
       "goal": "sign in to LinkedIn once in the app's browser and stay signed in",
-      "how": "Cmd+Shift+B on a Mac, or Ctrl+Shift+B on Windows or Linux, shows the app's browser; choose Keep cookies in its \u22ee menu so you stay signed in",
+      "how": "Cmd+Shift+B on a Mac, or Ctrl+Shift+B on Windows or Linux, shows the app's browser; choose Keep cookies in its ⋯ menu so you stay signed in",
       "steps": [
         "Show the app's browser: Open on the LinkedIn card just above in this chat, or Browser at the top of this chat (Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's \u22ee menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Say done here."
       ],
       "page_goal": "sign in to LinkedIn once in the app's browser and stay signed in",
       "page_steps": [
         "In the Claude desktop app, show the app's browser: Cmd+Shift+B on a Mac, or Ctrl+Shift+B on Windows or Linux.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap Done."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "The Browser pane uses a clean browser profile, separate from your personal browser, with none of your saved logins or history"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's \u22ee menu, so you don't have to sign in again"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "The Browser pane uses a browser profile separate from your personal browser."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋮ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋮ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋯ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋯ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-stay-signed-in-mac",
       "variant_of": "browser-pane-stay-signed-in",
       "system": "darwin",
-      "claim": "On a Mac, the desktop app's Browser pane shows from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Cmd+Shift+B, and its ⋮ menu has Keep cookies, which keeps sign-ins after the app is quit (browser-pane-stay-signed-in; the docs do not say whether it is on to begin with).",
+      "claim": "On a Mac, the desktop app's Browser pane shows from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Cmd+Shift+B, and its ⋯ menu has Keep cookies, which keeps sign-ins after the app is quit (browser-pane-stay-signed-in; the docs do not say whether it is on to begin with).",
       "goal": "sign in to LinkedIn once in the app's browser and stay signed in",
-      "how": "Cmd+Shift+B shows the app's browser; choose Keep cookies in its ⋮ menu so you stay signed in",
+      "how": "Cmd+Shift+B shows the app's browser; choose Keep cookies in its ⋯ menu so you stay signed in",
       "steps": [
         "Show the app's browser: Open on the LinkedIn card just above in this chat, or Browser at the top of this chat (Cmd+Shift+B).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Say done here."
       ],
       "page_goal": "sign in to LinkedIn once in the app's browser and stay signed in",
       "page_steps": [
         "In the Claude desktop app, show the app's browser: Cmd+Shift+B.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap Done."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋮ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋮ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋯ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋯ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-stay-signed-in-windows",
       "variant_of": "browser-pane-stay-signed-in",
       "system": "win32",
-      "claim": "On Windows, the desktop app's Browser pane shows from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Ctrl+Shift+B, and its ⋮ menu has Keep cookies, which keeps sign-ins after the app is quit (browser-pane-stay-signed-in; the docs do not say whether it is on to begin with).",
+      "claim": "On Windows, the desktop app's Browser pane shows from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Ctrl+Shift+B, and its ⋯ menu has Keep cookies, which keeps sign-ins after the app is quit (browser-pane-stay-signed-in; the docs do not say whether it is on to begin with).",
       "goal": "sign in to LinkedIn once in the app's browser and stay signed in",
-      "how": "Ctrl+Shift+B shows the app's browser; choose Keep cookies in its ⋮ menu so you stay signed in",
+      "how": "Ctrl+Shift+B shows the app's browser; choose Keep cookies in its ⋯ menu so you stay signed in",
       "steps": [
         "Show the app's browser: Open on the LinkedIn card just above in this chat, or Browser at the top of this chat (Ctrl+Shift+B).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Say done here."
       ],
       "page_goal": "sign in to LinkedIn once in the app's browser and stay signed in",
       "page_steps": [
         "In the Claude desktop app, show the app's browser: Ctrl+Shift+B.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap Done."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋮ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋮ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋯ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋯ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-stay-signed-in-linux",
       "variant_of": "browser-pane-stay-signed-in",
       "system": "linux",
-      "claim": "On Linux, the desktop app's Browser pane shows from the Browser button at the top of the session (or the ⋮ menu beside those buttons), or Ctrl+Shift+B, and its ⋮ menu has Keep cookies, which keeps sign-ins after the app is quit (browser-pane-stay-signed-in; the docs do not say whether it is on to begin with).",
+      "claim": "On Linux, the desktop app's Browser pane shows from the Browser button at the top of the session (or View options in the ⋯ menu after its title), or Ctrl+Shift+B, and its ⋯ menu has Keep cookies, which keeps sign-ins after the app is quit (browser-pane-stay-signed-in; the docs do not say whether it is on to begin with).",
       "goal": "sign in to LinkedIn once in the app's browser and stay signed in",
-      "how": "Ctrl+Shift+B shows the app's browser; choose Keep cookies in its ⋮ menu so you stay signed in",
+      "how": "Ctrl+Shift+B shows the app's browser; choose Keep cookies in its ⋯ menu so you stay signed in",
       "steps": [
         "Show the app's browser: Open on the LinkedIn card just above in this chat, or Browser at the top of this chat (Ctrl+Shift+B).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Say done here."
       ],
       "page_goal": "sign in to LinkedIn once in the app's browser and stay signed in",
       "page_steps": [
         "In the Claude desktop app, show the app's browser: Ctrl+Shift+B.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap Done."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "Cmd: press Ctrl"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋮ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋮ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋯ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋯ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "browser-pane-keep-cookies",
-      "claim": "The desktop app's Browser pane has Keep cookies in its \u22ee menu, which keeps its sign-ins after the app is quit; the docs do not say whether it is on to begin with, and no chat can read the menu. So a LinkedIn sign-in that did not last is answered by asking the person, once, to choose it, before they sign in again; their Done is what records it as on.",
+      "claim": "The desktop app's Browser pane has Keep cookies in its ⋯ menu, which keeps its sign-ins after the app is quit; the docs do not say whether it is on to begin with, and no chat can read the menu. So a LinkedIn sign-in that did not last is answered by asking the person, once, to choose it, before they sign in again; their Done is what records it as on.",
       "goal": "keep your LinkedIn sign-in in the app's browser after you quit the app",
-      "how": "Cmd+Shift+B on a Mac or Ctrl+Shift+B on Windows shows the app's browser; choose Keep cookies in its \u22ee menu",
+      "how": "Cmd+Shift+B on a Mac or Ctrl+Shift+B on Windows shows the app's browser; choose Keep cookies in its ⋯ menu",
       "steps": [
         "Show the app's browser: Browser at the top of this chat (Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows).",
-        "In the browser's \u22ee menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Say done here."
       ],
       "page_goal": "keep your LinkedIn sign-in in the app's browser after you quit the app",
       "page_steps": [
         "In the Claude desktop app, show the app's browser: Cmd+Shift+B on a Mac, or Ctrl+Shift+B on Windows.",
-        "In the browser's \u22ee menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap Done."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's \u22ee menu, so you don't have to sign in again"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋮ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋮ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-25: the key or the Browser button at the top of the session (the ⋯ menu beside the buttons where it has none; on Windows and Linux Cmd becomes Ctrl) and Keep cookies in the pane's ⋯ menu; whether Keep cookies is on to begin with is not on it, and the menu is not described per system; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "computer-chat-signin",
-      "claim": "A chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux), the sign-in, and Keep cookies in the browser's ⋮ menu so it lasts.",
+      "claim": "A chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux), the sign-in, and Keep cookies in the browser's ⋯ menu so it lasts.",
       "goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
-      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux shows its browser; choose Keep cookies in the browser's ⋮ menu so you stay signed in",
+      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux shows its browser; choose Keep cookies in the browser's ⋯ menu so you stay signed in",
       "steps": [
         "In the Claude desktop app on your computer, open the chat named here from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat (Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app."
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app."
       ],
       "page_goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
       "page_steps": [
         "In the Claude desktop app on your computer, open the chat named on this card from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat, or Cmd+Shift+B on a Mac, Ctrl+Shift+B on Windows or Linux.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap I've signed in."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The sidebar lists your sessions and lets you run several in parallel."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."},
         {"url": "observed:remote-control-view", "quote": "Browser isn't available in remote control sessions. You can start a new SSH session or a session on this computer to use it."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋮ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋯ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "computer-chat-signin-mac",
       "variant_of": "computer-chat-signin",
       "system": "darwin",
-      "claim": "On a Mac, a chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Cmd+Shift+B), the sign-in, and Keep cookies in the browser's ⋮ menu so it lasts.",
+      "claim": "On a Mac, a chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Cmd+Shift+B), the sign-in, and Keep cookies in the browser's ⋯ menu so it lasts.",
       "goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
-      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Cmd+Shift+B shows its browser; choose Keep cookies in the browser's ⋮ menu so you stay signed in",
+      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Cmd+Shift+B shows its browser; choose Keep cookies in the browser's ⋯ menu so you stay signed in",
       "steps": [
         "In the Claude desktop app on your computer, open the chat named here from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat (Cmd+Shift+B).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app."
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app."
       ],
       "page_goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
       "page_steps": [
         "In the Claude desktop app on your computer, open the chat named on this card from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat, or Cmd+Shift+B.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap I've signed in."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The sidebar lists your sessions and lets you run several in parallel."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."},
         {"url": "observed:remote-control-view", "quote": "Browser isn't available in remote control sessions. You can start a new SSH session or a session on this computer to use it."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋮ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋯ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "computer-chat-signin-windows",
       "variant_of": "computer-chat-signin",
       "system": "win32",
-      "claim": "On Windows, a chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Ctrl+Shift+B), the sign-in, and Keep cookies in the browser's ⋮ menu so it lasts.",
+      "claim": "On Windows, a chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Ctrl+Shift+B), the sign-in, and Keep cookies in the browser's ⋯ menu so it lasts.",
       "goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
-      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Ctrl+Shift+B shows its browser; choose Keep cookies in the browser's ⋮ menu so you stay signed in",
+      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Ctrl+Shift+B shows its browser; choose Keep cookies in the browser's ⋯ menu so you stay signed in",
       "steps": [
         "In the Claude desktop app on your computer, open the chat named here from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat (Ctrl+Shift+B).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app."
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app."
       ],
       "page_goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
       "page_steps": [
         "In the Claude desktop app on your computer, open the chat named on this card from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat, or Ctrl+Shift+B.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap I've signed in."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The sidebar lists your sessions and lets you run several in parallel."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."},
         {"url": "observed:remote-control-view", "quote": "Browser isn't available in remote control sessions. You can start a new SSH session or a session on this computer to use it."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋮ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋯ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "computer-chat-signin-linux",
       "variant_of": "computer-chat-signin",
       "system": "linux",
-      "claim": "On Linux, a chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Ctrl+Shift+B), the sign-in, and Keep cookies in the browser's ⋮ menu so it lasts.",
+      "claim": "On Linux, a chat the app started on the person's computer has the desktop app's Browser pane when it is opened in the Claude desktop app on that computer, from the list of sessions in the Code tab's sidebar. Opened from its claude.ai link, on that computer or anywhere else, it is a Remote Control view, where the Browser pane is not available, and no link opens an existing session in the desktop app (deep-links). So a LinkedIn sign-in in that chat is made there: the chat opened from that list by its name, its browser shown (Browser at the top of the session, or Ctrl+Shift+B), the sign-in, and Keep cookies in the browser's ⋯ menu so it lasts.",
       "goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
-      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Ctrl+Shift+B shows its browser; choose Keep cookies in the browser's ⋮ menu so you stay signed in",
+      "how": "in the Claude desktop app on your computer, the chat named here from the list of chats in its Code tab; Ctrl+Shift+B shows its browser; choose Keep cookies in the browser's ⋯ menu so you stay signed in",
       "steps": [
         "In the Claude desktop app on your computer, open the chat named here from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat (Ctrl+Shift+B).",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app."
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app."
       ],
       "page_goal": "sign in to LinkedIn in the chat Claude reads in on your computer, and stay signed in",
       "page_steps": [
         "In the Claude desktop app on your computer, open the chat named on this card from the list of chats in its Code tab: a link to it opens a view without the browser.",
         "Show that chat's browser: Browser at the top of that chat, or Ctrl+Shift+B.",
         "Sign in to LinkedIn there yourself.",
-        "In the browser's ⋮ menu, choose Keep cookies, so you stay signed in after you quit the app.",
+        "In the browser's ⋯ menu, choose Keep cookies, so you stay signed in after you quit the app.",
         "Come back to this page and tap I've signed in."
       ],
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The sidebar lists your sessions and lets you run several in parallel."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open the Browser, press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows, or select Browser."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "To open another pane, hover over the icons at the top of the session to see each button's name"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If the pane has no button, select it from the ⋮ menu beside the buttons."},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit the app with Keep cookies in the Browser pane's ⋮ menu, so you don't have to sign in again"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you don't see the button, select the pane from View options or More > View options in the ⋯ menu after the session title."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Choose whether the Browser keeps cookies after you quit Desktop with Keep cookies in the Browser pane's ⋯ menu."},
         {"url": "observed:remote-control-view", "quote": "Browser isn't available in remote control sessions. You can start a new SSH session or a session on this computer to use it."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋮ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-16 and again 2026-11-25 (the sidebar's list of sessions; the Browser, its key, and its button at the top of the session or in the ⋯ menu beside the buttons; Keep cookies); observed 2026-11-16 on a Mac: the chat's claude.ai link opened it as a Remote Control view, whose Browser pane showed the quoted message, and the same chat opened from the sidebar of the desktop app there showed the browser and the sign-in worked; code.claude.com/docs/en/deep-links and /desktop read 2026-11-16 name no link that opens an existing session; read again 2026-12-16 (Claude Code 2.1.348): the pane's menu is now ⋯; where the Browser has no button it is under View options (or More, then View options) in the ⋯ menu after the session title; Keep cookies is in the pane's ⋯ menu and keeps cookies after Desktop is quit; the profile is described as separate from the person's own browser, which Claude in Chrome shares",
       "ui_sensitive": true
     },
     {
       "id": "find-page",
-      "claim": "A page a chat publishes stays in the person's Claude account. claude.ai/code/artifacts lists every page they have made, and the page's own header links to it; claude.ai/artifacts holds them too, and in the Claude app the same pages are under Artifacts in its side menu, on a computer and on a phone. A chat can pin a page to that side menu with the Artifact tool's pin action, which the app offers once, after the first publish. Whether the phone app shows a page Claude Code published, and a pinned one, was not checked on a phone.",
+      "claim": "A page a chat publishes stays in the person's Claude account. claude.ai/code/artifacts lists every page they have made, claude.ai/artifacts holds them too, and in the Claude app the same pages are under Artifacts in its side menu, on a computer and on a phone. A chat can pin a page to that side menu with the Artifact tool's pin action, which the app offers once, after the first publish. Whether the phone app shows a page Claude Code published, and a pinned one, was not checked on a phone.",
       "goal": "open your job search page again",
       "how": "open claude.ai/code/artifacts signed in to Claude and choose your job search; in the Claude app, the same pages are under Artifacts in its side menu",
       "steps": [
@@ -1105,26 +1091,14 @@
       ],
       "ask": "Shall I pin your job search page to the side of Claude, so it is always one step away?",
       "sources": [
-        {
-          "url": "https://code.claude.com/docs/en/artifacts",
-          "quote": "The header also links to your gallery at claude.ai/code/artifacts, which lists every artifact you have created."
-        },
-        {
-          "url": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
-          "quote": "Everything you make is saved to Artifacts (claude.ai/artifacts), so you can find it again from any conversation."
-        },
-        {
-          "url": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them",
-          "quote": "Ask for a design, deck, or doc in any chat, view the result in the Artifacts tab, and edit the artifact."
-        },
-        {
-          "url": "tool:Artifact",
-          "quote": "adds the artifact to, or removes it from, the person's pinned list in their claude.ai sidebar"
-        }
+        {"url": "https://code.claude.com/docs/en/artifacts", "quote": "In a browser, your gallery at claude.ai/code/artifacts lists the artifacts you've created."},
+        {"url": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them", "quote": "Everything you make is saved to Artifacts (claude.ai/artifacts), so you can find it again from any conversation."},
+        {"url": "https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them", "quote": "Ask for a design, deck, or doc in any chat, view the result in the Artifacts tab, and edit the artifact."},
+        {"url": "tool:Artifact", "quote": "adds the artifact to, or removes it from, the person's pinned list in their claude.ai sidebar"}
       ],
       "status": "documented",
-      "verified_on": "2026-12-03",
-      "verified_against": "code.claude.com/docs/en/artifacts (\"Share an artifact\") and support.claude.com article 9487310 (\"Find your artifacts\", \"Where you can use artifacts\"), read 2026-10-25 and again 2026-11-11, unchanged; the pin from the Artifact tool's own description in Claude Code; not observed on a phone",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/artifacts (\"Share an artifact\") and support.claude.com article 9487310 (\"Find your artifacts\", \"Where you can use artifacts\"), read 2026-10-25 and again 2026-11-11, unchanged; the pin from the Artifact tool's own description in Claude Code; not observed on a phone; code.claude.com/docs/en/artifacts read again 2026-12-16: the gallery at claude.ai/code/artifacts lists the artifacts made; the page no longer says the artifact's header links to it",
       "ui_sensitive": true
     },
     {
@@ -1208,159 +1182,162 @@
     },
     {
       "id": "remote-control-settings",
-      "claim": "On the computer, the desktop app's settings for this are under Settings, then Claude Code, then Remote Control. The docs name one switch there, Connect new sessions to Remote Control. The screen seen on 2026-11-09 also had Let your phone and claude.ai start sessions here, which is what lets a cloud chat start a chat on the computer (the computer then shows in list_environments as a bridge environment); Keep this computer awake for Remote Control, marked Recommended; and a Folders list, with Add folder and Show folders, where a folder can be pinned. The docs do not name the second and third switches, the Folders list or pinning (not verified beyond what was seen). Each system has its own variant (remote-control-settings-mac, -windows, -linux): the update menu differs, and Linux has a way without the desktop app; this one says all three, for when the computer is not known.",
+      "claim": "On the computer, the desktop app's settings for this are in Settings > Code or Settings > Claude Code. The docs (read 2026-12-16) name a menu there, Use Remote Control from your phone and other devices, whose Continue and start new sessions both connects new sessions and offers the computer's folders to other devices for new sessions, which is what lets a cloud chat start a chat on the computer (the computer then shows in list_environments as a bridge environment); some versions show the Connect new sessions to Remote Control switch instead, and the screen seen on 2026-11-09 had that switch beside Let your phone and claude.ai start sessions here. The docs also name a Folders list in Desktop's settings, where a folder is added. The screen seen on 2026-11-09 also had Keep this computer awake for Remote Control, marked Recommended, and a way to pin a folder; the docs do not name those (not verified beyond what was seen). Each system has its own variant (remote-control-settings-mac, -windows, -linux): the update menu differs, and Linux has a way without the desktop app; this one says all three, for when the computer is not known.",
       "goal": "let Claude start its chats on your computer",
-      "how": "in the Claude desktop app on your computer, Settings, then Claude Code, then Remote Control",
+      "how": "in the Claude desktop app on your computer, Settings, then Claude Code (or Code), then Remote Control, with Use Remote Control from your phone and other devices set to Continue and start new sessions",
       "steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first (on a Mac: Claude, then Check for Updates; on Windows: Help, then Check for Updates; on Linux: your system's software updates), then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first (on a Mac: Claude, then Check for Updates; on Windows: Help, then Check for Updates; on Linux: your system's software updates), then look again.",
         "Say done here."
       ],
       "page_goal": "let Claude start its chats on your computer",
       "page_steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first (on a Mac: Claude, then Check for Updates; on Windows: Help, then Check for Updates; on Linux: your system's software updates), then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first (on a Mac: Claude, then Check for Updates; on Windows: Help, then Check for Updates; on Linux: your system's software updates), then look again.",
         "Come back to this page and tap Done."
       ],
       "sources": [
-        {
-          "url": "https://code.claude.com/docs/en/desktop",
-          "quote": "new sessions connect automatically while Connect new sessions to Remote Control is on in Settings > Code or Settings > Claude Code"
-        },
-        {
-          "url": "observed:desktop-app-settings",
-          "quote": "Let your phone and claude.ai start sessions here"
-        },
-        {
-          "url": "tool:list_environments",
-          "quote": "Returns environment IDs, names, kinds, and states."
-        }
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "To set which sessions connect and whether other devices can start one, open Settings > Code or Settings > Claude Code."},
+        {"url": "observed:desktop-app-settings", "quote": "Let your phone and claude.ai start sessions here"},
+        {"url": "tool:list_environments", "quote": "Returns environment IDs, names, kinds, and states."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Pick a choice in the Use Remote Control from your phone and other devices dropdown:"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you see the Connect new sessions to Remote Control switch instead, turn it on or off to set whether new sessions connect."},
+        {"url": "https://code.claude.com/docs/en/remote-control", "quote": "If your folder isn't in the Folders list in Desktop's settings and you trust it, add the folder to the list."}
       ],
       "status": "observed",
-      "verified_against": "code.claude.com/docs/en/desktop (Control which sessions appear on your other devices; Check your version) read 2026-11-11; the other switches, Folders and pinning observed on a Mac in the desktop app on 2026-11-09, where the computer then appeared in list_environments as kind bridge, state active, named <computer>:<folder>:<code>; the docs are silent on them, and on Windows and Linux (not verified there)",
+      "verified_against": "code.claude.com/docs/en/desktop (Control which sessions appear on your other devices; Check your version) read 2026-11-11; the other switches, Folders and pinning observed on a Mac in the desktop app on 2026-11-09, where the computer then appeared in list_environments as kind bridge, state active, named <computer>:<folder>:<code>; the docs are silent on them, and on Windows and Linux (not verified there); code.claude.com/docs/en/desktop and /remote-control read again 2026-12-16 (Claude Code 2.1.348): Settings > Code or Settings > Claude Code now has a Use Remote Control from your phone and other devices menu (Off, Only continue existing sessions, Only start new sessions, Continue and start new sessions), with the Connect new sessions to Remote Control switch shown instead on some versions, and the Folders list in Desktop's settings, where a trusted folder is added; Keep this computer awake and pinning are still not on the docs",
       "ui_sensitive": true,
-      "verified_on": "2026-11-11"
+      "verified_on": "2026-12-16"
     },
     {
       "id": "remote-control-settings-mac",
       "variant_of": "remote-control-settings",
       "system": "darwin",
-      "claim": "On a Mac, the desktop app's settings for letting Claude start its chats on the computer are under Settings, then Claude Code, then Remote Control (remote-control-settings). An older app is updated from Claude, then Check for Updates, in the menu bar.",
+      "claim": "On a Mac, the desktop app's settings for letting Claude start its chats on the computer are under Settings, then Claude Code (or Code), where Use Remote Control from your phone and other devices is set to Continue and start new sessions (remote-control-settings). An older app is updated from Claude, then Check for Updates, in the menu bar.",
       "goal": "let Claude start its chats on your computer",
-      "how": "in the Claude desktop app on your computer, Settings, then Claude Code, then Remote Control",
+      "how": "in the Claude desktop app on your computer, Settings, then Claude Code (or Code), then Remote Control, with Use Remote Control from your phone and other devices set to Continue and start new sessions",
       "steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first: Claude, then Check for Updates, in the menu bar. Then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first: Claude, then Check for Updates, in the menu bar. Then look again.",
         "Say done here."
       ],
       "page_goal": "let Claude start its chats on your computer",
       "page_steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first: Claude, then Check for Updates, in the menu bar. Then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first: Claude, then Check for Updates, in the menu bar. Then look again.",
         "Come back to this page and tap Done."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "new sessions connect automatically while Connect new sessions to Remote Control is on in Settings > Code or Settings > Claude Code"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "To set which sessions connect and whether other devices can start one, open Settings > Code or Settings > Claude Code."},
         {"url": "observed:desktop-app-settings", "quote": "Let your phone and claude.ai start sessions here"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Claude > Check for Updates"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Claude > Check for Updates"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Pick a choice in the Use Remote Control from your phone and other devices dropdown:"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you see the Connect new sessions to Remote Control switch instead, turn it on or off to set whether new sessions connect."},
+        {"url": "https://code.claude.com/docs/en/remote-control", "quote": "If your folder isn't in the Folders list in Desktop's settings and you trust it, add the folder to the list."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-11",
-      "verified_against": "the switches, Folders and pinning observed on a Mac in the desktop app on 2026-11-09; code.claude.com/docs/en/desktop read 2026-11-11 for Connect new sessions to Remote Control and Claude > Check for Updates",
+      "verified_on": "2026-12-16",
+      "verified_against": "the switches, Folders and pinning observed on a Mac in the desktop app on 2026-11-09; code.claude.com/docs/en/desktop read 2026-11-11 for Connect new sessions to Remote Control and Claude > Check for Updates; code.claude.com/docs/en/desktop and /remote-control read again 2026-12-16 (Claude Code 2.1.348): Settings > Code or Settings > Claude Code now has a Use Remote Control from your phone and other devices menu (Off, Only continue existing sessions, Only start new sessions, Continue and start new sessions), with the Connect new sessions to Remote Control switch shown instead on some versions, and the Folders list in Desktop's settings, where a trusted folder is added; Keep this computer awake and pinning are still not on the docs",
       "ui_sensitive": true
     },
     {
       "id": "remote-control-settings-windows",
       "variant_of": "remote-control-settings",
       "system": "win32",
-      "claim": "On Windows, the desktop app's settings for letting Claude start its chats on the computer are under Settings, then Claude Code, then Remote Control (remote-control-settings). An older app is updated from Help, then Check for Updates; only some versions on Windows can share a folder with a cloud chat (list_computer_folders).",
+      "claim": "On Windows, the desktop app's settings for letting Claude start its chats on the computer are under Settings, then Claude Code (or Code), where Use Remote Control from your phone and other devices is set to Continue and start new sessions (remote-control-settings). An older app is updated from Help, then Check for Updates; only some versions on Windows can share a folder with a cloud chat (list_computer_folders).",
       "goal": "let Claude start its chats on your computer",
-      "how": "in the Claude desktop app on your computer, Settings, then Claude Code, then Remote Control",
+      "how": "in the Claude desktop app on your computer, Settings, then Claude Code (or Code), then Remote Control, with Use Remote Control from your phone and other devices set to Continue and start new sessions",
       "steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first: Help, then Check for Updates. Not every version on Windows can share a folder. Then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first: Help, then Check for Updates. Not every version on Windows can share a folder. Then look again.",
         "Say done here."
       ],
       "page_goal": "let Claude start its chats on your computer",
       "page_steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first: Help, then Check for Updates. Not every version on Windows can share a folder. Then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first: Help, then Check for Updates. Not every version on Windows can share a folder. Then look again.",
         "Come back to this page and tap Done."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "new sessions connect automatically while Connect new sessions to Remote Control is on in Settings > Code or Settings > Claude Code"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "To set which sessions connect and whether other devices can start one, open Settings > Code or Settings > Claude Code."},
         {"url": "observed:desktop-app-settings", "quote": "Let your phone and claude.ai start sessions here"},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "Help > Check for Updates"},
-        {"url": "tool:list_computer_folders", "quote": "on Windows, not every version can"}
+        {"url": "tool:list_computer_folders", "quote": "on Windows, not every version can"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Pick a choice in the Use Remote Control from your phone and other devices dropdown:"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you see the Connect new sessions to Remote Control switch instead, turn it on or off to set whether new sessions connect."},
+        {"url": "https://code.claude.com/docs/en/remote-control", "quote": "If your folder isn't in the Folders list in Desktop's settings and you trust it, add the folder to the list."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-11 for Connect new sessions to Remote Control and Help > Check for Updates; the list_computer_folders tool's description that day for Windows versions; the other switches, Folders and pinning were seen on a Mac only and are not verified on Windows",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop read 2026-11-11 for Connect new sessions to Remote Control and Help > Check for Updates; the list_computer_folders tool's description that day for Windows versions; the other switches, Folders and pinning were seen on a Mac only and are not verified on Windows; code.claude.com/docs/en/desktop and /remote-control read again 2026-12-16 (Claude Code 2.1.348): Settings > Code or Settings > Claude Code now has a Use Remote Control from your phone and other devices menu (Off, Only continue existing sessions, Only start new sessions, Continue and start new sessions), with the Connect new sessions to Remote Control switch shown instead on some versions, and the Folders list in Desktop's settings, where a trusted folder is added; Keep this computer awake and pinning are still not on the docs",
       "ui_sensitive": true
     },
     {
       "id": "remote-control-settings-linux",
       "variant_of": "remote-control-settings",
       "system": "linux",
-      "claim": "On Linux, the desktop app's settings for letting Claude start its chats on the computer are under Settings, then Claude Code, then Remote Control (remote-control-settings). The Linux app is in beta for Ubuntu and Debian and updates with the system's own software updates; elsewhere there is no desktop app, and claude remote-control, run in a terminal in the folder and left running, takes the chats started from claude.ai there (with --chrome they have Chrome on). Whether such a computer shows in list_environments as a bridge is not verified.",
+      "claim": "On Linux, the desktop app's settings for letting Claude start its chats on the computer are under Settings, then Claude Code (or Code), where Use Remote Control from your phone and other devices is set to Continue and start new sessions (remote-control-settings). The Linux app is in beta for Ubuntu and Debian and updates with the system's own software updates; elsewhere there is no desktop app, and claude remote-control, run in a terminal in the folder and left running, takes the chats started from claude.ai there (with --chrome they have Chrome on). Whether such a computer shows in list_environments as a bridge is not verified.",
       "goal": "let Claude start its chats on your computer",
-      "how": "in the Claude desktop app on your computer, Settings, then Claude Code, then Remote Control",
+      "how": "in the Claude desktop app on your computer, Settings, then Claude Code (or Code), then Remote Control, with Use Remote Control from your phone and other devices set to Continue and start new sessions",
       "steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first with your system's software updates, then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first with your system's software updates, then look again.",
         "No Claude desktop app on this computer (it runs on Ubuntu and Debian): instead, in a terminal in the folder your job search is in, run claude remote-control --chrome and leave it running.",
         "Say done here."
       ],
       "page_goal": "let Claude start its chats on your computer",
       "page_steps": [
-        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control.",
-        "Turn on Connect new sessions to Remote Control.",
-        "Turn on Let your phone and claude.ai start sessions here.",
-        "Turn on Keep this computer awake for Remote Control.",
-        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it.",
-        "If a switch or Folders is not there, update the Claude app first with your system's software updates, then look again.",
+        "On your computer, open the Claude desktop app, then Settings, then Claude Code, then Remote Control (Code in place of Claude Code on some versions).",
+        "In Use Remote Control from your phone and other devices, choose Continue and start new sessions.",
+        "If you see switches there instead, turn on Connect new sessions to Remote Control and Let your phone and claude.ai start sessions here.",
+        "If Keep this computer awake for Remote Control is there, turn it on.",
+        "Under Folders, choose Add folder and pick the folder your job search is in, then pin it if it offers to.",
+        "If neither that menu nor the switches, or Folders, is there, update the Claude app first with your system's software updates, then look again.",
         "No Claude desktop app on this computer (it runs on Ubuntu and Debian): instead, in a terminal in the folder your job search is in, run claude remote-control --chrome and leave it running.",
         "Come back to this page and tap Done."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "new sessions connect automatically while Connect new sessions to Remote Control is on in Settings > Code or Settings > Claude Code"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "To set which sessions connect and whether other devices can start one, open Settings > Code or Settings > Claude Code."},
         {"url": "observed:desktop-app-settings", "quote": "Let your phone and claude.ai start sessions here"},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "The desktop app doesn't update itself on Linux."},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "On distributions that aren't Debian-based, such as Fedora or Arch, run the CLI instead."},
         {"url": "https://code.claude.com/docs/en/remote-control", "quote": "The process stays running in your terminal in server mode, waiting for remote connections."},
-        {"url": "https://code.claude.com/docs/en/remote-control", "quote": "any session you start yourself from claude.ai/code or the Claude app"}
+        {"url": "https://code.claude.com/docs/en/remote-control", "quote": "any session you start yourself from claude.ai/code or the Claude app"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Pick a choice in the Use Remote Control from your phone and other devices dropdown:"},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "If you see the Connect new sessions to Remote Control switch instead, turn it on or off to set whether new sessions connect."},
+        {"url": "https://code.claude.com/docs/en/remote-control", "quote": "If your folder isn't in the Folders list in Desktop's settings and you trust it, add the folder to the list."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/desktop-linux and /remote-control read 2026-11-11: the Linux app updates with the system's own updates, other distributions run the terminal version, and claude remote-control keeps running and takes chats started from claude.ai; the switches, Folders and pinning were seen on a Mac only and are not verified on Linux, nor whether a claude remote-control computer shows in list_environments as a bridge",
+      "verified_on": "2026-12-16",
+      "verified_against": "code.claude.com/docs/en/desktop-linux and /remote-control read 2026-11-11: the Linux app updates with the system's own updates, other distributions run the terminal version, and claude remote-control keeps running and takes chats started from claude.ai; the switches, Folders and pinning were seen on a Mac only and are not verified on Linux, nor whether a claude remote-control computer shows in list_environments as a bridge; code.claude.com/docs/en/desktop and /remote-control read again 2026-12-16 (Claude Code 2.1.348): Settings > Code or Settings > Claude Code now has a Use Remote Control from your phone and other devices menu (Off, Only continue existing sessions, Only start new sessions, Continue and start new sessions), with the Connect new sessions to Remote Control switch shown instead on some versions, and the Folders list in Desktop's settings, where a trusted folder is added; Keep this computer awake and pinning are still not on the docs",
       "ui_sensitive": true
     },
     {
@@ -1479,21 +1456,15 @@
     },
     {
       "id": "deep-links",
-      "claim": "No link opens the desktop app's Code tab in a local folder with a prompt. claude-cli://open takes cwd and q and opens a terminal chat, its prompt filled but not sent; claude://code/new opens the desktop app's new-session page and takes q, with a folder only for a connection to another machine. So the app never relies on a link to start a chat on the computer: it starts one from the cloud.",
+      "claim": "No link opens the desktop app's Code tab in a local folder with a prompt. claude-cli://open takes cwd and q and opens a terminal chat, its prompt filled but not sent; claude://code/new opens the desktop app's new-session page and takes q, with a folder only for a connection to another machine (code.claude.com/docs/en/desktop, read 2026-12-16, no longer describes a link that names an SSH connection; it lists SSH connections in the Other machines submenu of the environment menu). So the app never relies on a link to start a chat on the computer: it starts one from the cloud.",
       "sources": [
-        {
-          "url": "https://code.claude.com/docs/en/deep-links",
-          "quote": "The prompt is populated but not sent until you press Enter."
-        },
-        {
-          "url": "https://code.claude.com/docs/en/desktop",
-          "quote": "link opens Desktop's new-session page, and it can name an SSH connection."
-        }
+        {"url": "https://code.claude.com/docs/en/deep-links", "quote": "The prompt is populated but not sent until you press Enter."},
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "SSH connections and WSL distributions are in the Other machines submenu."}
       ],
       "status": "documented",
-      "verified_against": "code.claude.com/docs/en/deep-links and /desktop (Open an SSH session from a link) read 2026-11-09",
+      "verified_against": "code.claude.com/docs/en/deep-links and /desktop (Open an SSH session from a link) read 2026-11-09; /desktop read again 2026-12-16: its sentence on a link that opens the new-session page and names an SSH connection is gone; SSH connections are in the Other machines submenu",
       "ui_sensitive": false,
-      "verified_on": "2026-11-09"
+      "verified_on": "2026-12-16"
     },
     {
       "id": "computer-chat-archive",

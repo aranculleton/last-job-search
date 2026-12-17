@@ -1,16 +1,12 @@
 {
  "model": 1,
  "made_at": "2026-10-25T18:00:00Z",
- "rev": "52e9070df38b",
+ "rev": "e9292e370205",
  "app": {
-  "version": "4.19.0",
+  "version": "4.21.0",
   "url": null,
   "update_waiting": null,
-  "news": [
-   "Withdrawing from a process is one step.",
-   "An interview's time shows on both clocks.",
-   "A coach for one interview round."
-  ],
+  "news": [],
   "privacy": "Only you can open this page unless you share it. It holds first names, employers, your drafts and your setup answers, so keep it unshared.",
   "repo": "https://github.com/aranculleton/last-job-search",
   "page": 227,
@@ -77,7 +73,7 @@
  ],
  "jobs": {
   "round": "r9",
-  "made_at": "2026-12-03T12:38:04Z",
+  "made_at": "2026-12-16T23:43:02Z",
   "met": false,
   "summary": "3 roles from the last search to look at, 1 of them scoring 75 or more. 3 left out, each with its reason.",
   "rows": [
@@ -1013,7 +1009,7 @@
    "when": "2026-10-28",
    "prep": {
     "path": "documents/applications/thornbury_bank_risk_analyst_thornbury/interview_prep.md",
-    "updated": "2026-12-03T12:38:04Z"
+    "updated": "2026-12-16T23:43:02Z"
    },
    "questions": 2,
    "all_day": true,
@@ -2010,33 +2006,33 @@
   ]
  },
  "updates": {
-  "version": "4.19.0",
-  "newest": "4.19.0",
+  "version": "4.21.0",
+  "newest": "4.21.0",
   "mode": "auto",
   "waiting": null,
   "changed": [
    {
-    "version": "4.19.0",
-    "date": "2026-12-03",
+    "version": "4.21.0",
+    "date": "2026-12-16",
     "lines": [
-     "Withdrawing from a process is one step.",
-     "An interview's time shows on both clocks.",
-     "A coach for one interview round.",
-     "Your part on the project now shows on a round's screen.",
-     "A short debrief after every interview round.",
-     "A change to your interview prep reaches your page in one step."
+     "Your computer now needs one chat, \"Last Job Search · Your computer\", not two.",
+     "The computer's own chat renames itself to \"Last Job Search · Your computer\" even where an earlier try failed.",
+     "Your page no longer says your computer was \"not seen\" while its own chat is at work there.",
+     "Steps for the Claude app's screens follow its current help pages: the app's browser menu, a cloud chat's settings (now the ⋯ menu after its title, then Edit environment), where Auto is chosen, the Remote Control setting on your computer, and installing the plugin.",
+     "A \"Computer link\" chat whose bell was never confirmed is no longer rung for nothing.",
+     "After an update, the step that brings your own checks in line no longer says it is finished before your checks have run on the new version: it said so while two of them still failed (#392)."
     ]
    },
    {
-    "version": "4.18.0",
-    "date": "2026-11-25",
+    "version": "4.20.0",
+    "date": "2026-12-10",
     "lines": [
-     "Your interview has a screen of its own that gets you ready.",
-     "An interview in person comes with a plan for the day.",
-     "Practise with flashcards.",
-     "Your stories against the questions they answer.",
-     "A numbers card with a drill.",
-     "Cases to work through out loud, where you sit on the project, and a plan to the day."
+     "Your morning brief costs about a third of what it did.",
+     "You can choose what a first note leads with.",
+     "A shorter README.",
+     "The app maintainer's builder is one chat, named like the app's other chats.",
+     "`interview_round.brief_lines` is retired.",
+     "Old brief chats are put away."
     ]
    }
   ],
@@ -2188,7 +2184,7 @@
      "2. Choose the larger download, the whole archive, and request it. LinkedIn may ask for your password.",
      "3. LinkedIn emails you a link anything from about ten minutes to a day later, and it works for 72 hours. Attach the ZIP, or only the files you want me to read: messages.csv and Invitations.csv for your history; Profile.csv, Positions.csv, Education.csv, Skills.csv and Certifications.csv for your own profile."
     ],
-    "checked": "2026-11-11",
+    "checked": "2026-12-16",
     "link": "https://www.linkedin.com/help/linkedin/answer/50191"
    },
    "files": [

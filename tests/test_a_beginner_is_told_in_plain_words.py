@@ -20,13 +20,13 @@ import env_check  # noqa: E402
 import place  # noqa: E402
 import scrape_wide  # noqa: E402
 
-# Words a beginner cannot act on. "Edit cloud environment" is the button's own name, so it
-# is taken out before the check. CONNECT is the proxy's word in capitals; "connect GitHub"
+# Words a beginner cannot act on. "Edit environment" (earlier "Edit cloud environment") is
+# the button's own name, so it is taken out before the check. CONNECT is the proxy's word in capitals; "connect GitHub"
 # is the screen's own.
 JARGON = re.compile(r"\b(?:proxy|allow-?list(?:ed)?|egress|network polic\w*|domains?|hosts?|"
                     r"(?-i:CONNECT)|403|407|repository|repo|worktree|branch|CLI|config\w*|YAML|"
                     r"environment variables?|connect_rejected)\b", re.I)
-BUTTONS = ("Edit cloud environment", "Network access", "Setup script", "Create a new repository",
+BUTTONS = ("Edit cloud environment", "Edit environment", "Network access", "Setup script", "Create a new repository",
            "Create repository from template", "Create repository", "Only select repositories",
            "Change repository visibility", "Make this repository private")
 
