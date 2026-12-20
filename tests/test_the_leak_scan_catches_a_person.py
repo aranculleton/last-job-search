@@ -70,10 +70,11 @@ def test_a_number_written_the_national_way_with_no_plus_is_a_phone_too(tmp_path)
     # began with "+" (the maintainer's computer chat, 2026-12-09). Assembled at run time,
     # so this file passes the scan it tests.
     real = ["079" + "11 123456", "079" + "11123456", "079" + "11 123 456",
-            "016" + "1 496 0123", "020 " + "7946 0958",
+            "016" + "1 497 0123", "020 " + "7947 0958",
             "(415) " + "867-5309", "(415)" + "867-5309", "415-" + "867-5309"]
+    # Each of the drama ranges Ofcom keeps is fiction too, Manchester's and London's among them.
     fiction = ["07700 " + "900123", "07700 " + "900 123", "(415) " + "555-0123",
-               "415-" + "555-0142"]
+               "415-" + "555-0142", "016" + "1 496 0123", "020 " + "7946 0958"]
     # Digits that are not a phone: a version, a date, a time, an id, an amount, a hash.
     other = ["version 4.19.1", "2026-12-09", "10:30-11:45", "issue #2026", "£45,000-£55,000",
              "commit 0123456789ab", "row 0123456789", "v0.12.3456.7890", "123-456-7890",

@@ -86,9 +86,10 @@ def test_a_word_of_the_copys_stops_the_filing_and_is_never_printed(copy, capsys)
 
 
 def test_an_address_a_phone_or_a_profile_link_stops_it_too(copy, capsys):
-    # Leak-shaped words assembled at run time, so this file passes the scan it tests.
+    # Leak-shaped words assembled at run time, so this file passes the scan it tests. The
+    # phone is outside Ofcom's drama ranges, which the scan rightly lets through as fiction.
     for leak, what in (("write to a.person" + "@" + "realmail.net", "email address"),
-                       ("call +44 20 " + "7946 0958", "phone number"),
+                       ("call +44 20 " + "7123 0958", "phone number"),
                        ("see linkedin.com/in/" + "some-real-handle", "LinkedIn profile")):
         code, out = _check(copy, capsys, body=BODY + leak + "\n")
         assert code == 1 and what in out, leak

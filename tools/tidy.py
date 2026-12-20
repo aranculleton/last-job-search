@@ -28,8 +28,8 @@ and keeps every chat that is:
 - or holding work that is not on master yet: a branch it pushed that master does not hold.
   The day's update lands such a branch; the chat is archived once it has.
 
-The brief runs in a chat of its own, "Job search: morning brief", made with the person's copy
-attached (routines.own_chat_calls, 2026-11-10), and is never carried from helper to helper. A
+The brief runs in a chat of its own, "Last Job Search · Brief" (its task is "Job search:
+morning brief"), made with the person's copy attached (routines.own_chat_calls, 2026-11-10), and is never carried from helper to helper. A
 brief in a chat not made for it (the chat that answers the page, an old helper, a fresh chat
 each run) moves into one, and so does one whose own chat is gone, archived or approved
 computer access: a new chat, a task bound to it on the same days and time, the old task
@@ -1402,7 +1402,9 @@ def plan(chats: list[dict], triggers: list[dict], info: dict, reg: dict, listene
         live = next((t for t in triggers if t.get("id") == brief["trigger_id"]), None)
         prompt = str((live or {}).get("prompt") or "")
         fixed = routines.with_copy(prompt, repo)
-        if live and live.get("enabled") and routines._is_brief_prompt(prompt) and fixed != prompt:
+        # Matched by id, and never rebuilt from a prompt the listing shortened.
+        if live and live.get("enabled") and routines._is_brief_prompt(prompt) and fixed != prompt \
+                and not routines.shortened(prompt, routines.known_prompts(reg)):
             out["brief"] = [{"tool": "update_trigger", "args": {"trigger_id": brief["trigger_id"],
                                                                 "prompt": fixed},
                              "why": "the brief runs in any chat it lands in, getting the files "
@@ -1418,7 +1420,8 @@ def plan(chats: list[dict], triggers: list[dict], info: dict, reg: dict, listene
         if c["args"]["trigger_id"] not in moving | skip]
     cleaned = {c["args"]["trigger_id"] for c in out["clean"]}
     out["mend"] = [] if out["ask"] else [
-        c for c in routines.mend(triggers, repo, named=routines.named_ids(reg))
+        c for c in routines.mend(triggers, repo, named=routines.named_ids(reg),
+                                 known=routines.known_prompts(reg))
         if c["args"]["trigger_id"] not in skip | cleaned]
     return out
 

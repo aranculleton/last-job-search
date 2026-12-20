@@ -53,7 +53,7 @@ EOF
 
 `brief.py news` puts the news in the day's record, leaves out any link an earlier brief
 sent, and notes a freeze or layoffs at an employer with a live application on that row.
-With a page, bring it up to date as its FOR CLAUDE lines say (code older: republish it first),
+With a page, after any `--again`, bring it up to date once, as its FOR CLAUDE lines say (code older: republish it first),
 then, only where it published, stop this chat's watch. This chat never answers the page: a ring from the page here
 gets no reply.
 

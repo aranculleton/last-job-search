@@ -35,7 +35,10 @@ The rules, enforced here rather than remembered:
 - A sync never takes a repo back to an older version than it holds: drift is
   measured against the newest app commit already here.
 - Uncommitted changes stop it before anything happens. Anything the merge
-  cannot settle aborts it and leaves the repo exactly as it was.
+  cannot settle aborts it and leaves the repo exactly as it was. An update's own
+  merge left half made (a chat closed mid-merge) is undone and taken again whole.
+- No fetch waits on a network that has stopped sending: a transfer that moves almost
+  nothing for a minute is given up (`_git_env`), and the next check tries again.
 - In the app itself, a no-op.
 - After every sync and every look, "up to date" included, it lists the profile upgrades
   this repo still needs and runs the instant ones (`tools/profile_upgrades.py`): those of
@@ -188,7 +191,17 @@ def _git_env() -> dict:
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GCM_INTERACTIVE"] = "never"
+    # A transfer that has moved almost nothing for a minute is given up, where a network that
+    # answers and then sends nothing held every fetch for the whole GIT_TIMEOUT, at the start,
+    # a page's wake and the brief (the update audit, 2026-12-20). A slow fetch that moves goes
+    # on. https://git-scm.com/docs/git-config#Documentation/git-config.txt-httplowSpeedLimit
+    env.setdefault("GIT_HTTP_LOW_SPEED_LIMIT", str(LOW_SPEED_BYTES))
+    env.setdefault("GIT_HTTP_LOW_SPEED_TIME", str(LOW_SPEED_SECONDS))
     return env
+
+
+LOW_SPEED_BYTES = 1000
+LOW_SPEED_SECONDS = 60
 
 
 _GIT_ON: dict = {}
@@ -637,6 +650,46 @@ def _unsaved(update: bool = False) -> list[str]:
     return _dirty()
 
 
+def _app_commit(sha: str) -> bool:
+    """Is `sha` one of the app's own commits, as fetched here (its master or the release)?"""
+    for ref in (MASTER, STABLE, f"{REMOTE}/release-tag"):
+        have = git("rev-parse", "-q", "--verify", f"refs/remotes/{ref}^{{commit}}", check=False)
+        if have.returncode == 0 and git("merge-base", "--is-ancestor", sha, have.stdout.strip(),
+                                        check=False).returncode == 0:
+            return True
+    return False
+
+
+def _undo_stopped_update() -> bool:
+    """An update's own merge left half made (the chat closed, the computer slept or the check
+    was stopped mid-merge) is undone, so the update is taken again whole. Left as it was, every
+    later check stopped on it for good, naming every file the update brings, and a chat told to
+    commit them would save a half-made update (the update audit, 2026-12-20). Only a merge of
+    an app commit; a merge of anything else is left for whoever started it. A change of the
+    person's made since, to a file the merge holds, is kept aside first. Run under the
+    landing's lock, so it never undoes a merge another check is making. True when undone."""
+    merging = git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False)
+    if merging.returncode or not _app_commit(merging.stdout.strip()):
+        return False
+    edited = [p for p in git("diff", "--name-only").stdout.splitlines()
+              if p and not is_personal(p)]
+    kept = _keep_aside(edited) if edited else []
+    if kept is None:
+        return False
+    # Kept, so put back as the merge left them: git will not undo a merge over a change made
+    # since to a file it holds.
+    if edited and git("checkout", "--", *edited, check=False).returncode:
+        return False
+    if git("merge", "--abort", check=False).returncode:
+        return False
+    print("sync_app: an update stopped halfway last time was undone, so it is taken again "
+          "whole now.")
+    if kept:
+        _say_kept(kept, f"{len(kept)} file(s) the stopped update was bringing had been "
+                        "changed since.")
+    return True
+
+
 def _abort(why: str, paths: list[str]) -> int:
     git("merge", "--abort", check=False)
     print(f"sync_app: stopped, nothing changed. {why}")
@@ -779,6 +832,7 @@ def sync() -> int:
 
 
 def _sync() -> int:
+    _undo_stopped_update()
     dirty = _unsaved(update=True)
     if dirty:
         return _stop_dirty(dirty)
@@ -1229,6 +1283,7 @@ def look() -> int:
     """A plain run and --if-stale where updates wait for the person's word: the app looked
     at and nothing of it taken. When a newer version is waiting, one line for the person,
     once for that version."""
+    _apart_from_a_landing(lambda: (_undo_stopped_update(), 0)[1])
     dirty = _unsaved()
     if dirty:
         return _stop_dirty(dirty)   # the day's upkeep below commits; never over their work
@@ -1384,6 +1439,7 @@ def pull_master() -> int:
 
 def _pull_master() -> int:
     _driver()
+    _undo_stopped_update()
     before = git("rev-parse", "-q", "--verify", "refs/remotes/origin/master", check=False).stdout.strip()
     if git("fetch", "-q", "origin", "master", check=False).returncode:
         print("sync_app: master could not be fetched; carrying on with the app check.")
@@ -1771,6 +1827,7 @@ def _main(argv: list[str]) -> int:
             place_check(a.tools)
             return 0
         # The update follows: an edit to an app file is kept aside now, as it would be then.
+        _apart_from_a_landing(lambda: (_undo_stopped_update(), 0)[1])
         dirty = _unsaved(update=updates() == "auto")
         if dirty:
             return _stop_dirty(dirty)  # changing nothing

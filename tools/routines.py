@@ -398,7 +398,45 @@ def named_ids(reg: dict | None) -> set:
     return {str(r.get("trigger_id") or "") for r in (reg or {}).get("routines") or []} - {""}
 
 
-def mend(triggers, repo: str, named: set | None = None) -> list[dict]:
+# A listing of scheduled tasks can come shortened (the tidy-up allows it, app.TIDY_GIVE), and a
+# chat trimmed each prompt to its start: the trimmed text, plus the copy line, was proposed as
+# the task's new prompt, which would have replaced the brief's real prompt with a fragment (a
+# person's chats, 2026-12). A prompt that reads as shortened is never the base of an update.
+_CUT_MARKS = re.compile(r"(\u2026|\.\.\.|\[(?:\w+ )?truncated|\((?:\w+ )?truncated|"
+                        r"<truncated|\btruncated\]|\bchars? omitted)\W*$|\[\u2026\]|\(\u2026\)",
+                        re.IGNORECASE)
+_WHOLE_END = ".!?)]`\"'"
+
+
+def known_prompts(reg: dict | None) -> list[str]:
+    """Every prompt this copy's registry would store, as a whole: what a shortened listing is
+    measured against (shortened)."""
+    out = []
+    for r in (reg or {}).get("routines") or []:
+        for own in (False, True):
+            try:
+                out.append(stub(reg, r["key"], own_chat=own))
+            except (KeyError, StopIteration, IndexError, ValueError):
+                pass
+    return out
+
+
+def shortened(prompt: str, known=()) -> bool:
+    """Does this prompt, as a listing gave it, read as cut short: an ellipsis or a "truncated"
+    mark, a last sentence with no end, or only the start of a prompt the app itself stores
+    (`known`, known_prompts)? Then it is not the task's whole prompt and nothing is rebuilt
+    from it."""
+    text = str(prompt or "").rstrip()
+    if not text or _CUT_MARKS.search(text):
+        return True
+    if text[-1] not in _WHOLE_END:
+        return True
+    head = text.rstrip(" .")
+    return any(k.startswith(head) and len(k.rstrip(" .")) > len(head) for k in known or ()
+               if k and k.rstrip() != text)
+
+
+def mend(triggers, repo: str, named: set | None = None, known=()) -> list[dict]:
     """The update_trigger calls that give each of the app's tasks that is on the line that
     gets the copy where its chat has none (the brief, the job round, a welcome-back brief):
     a task whose chat was deleted wakes a new, empty one, and without the line every run
@@ -411,7 +449,7 @@ def mend(triggers, repo: str, named: set | None = None) -> list[dict]:
         if named is not None and t.get("id") not in named:
             continue
         if t.get("id") and t.get("enabled") is True and _is_app_prompt(prompt) \
-                and fixed != prompt:
+                and fixed != prompt and not shortened(prompt, known):
             out.append({"tool": "update_trigger", "args": {"trigger_id": t["id"], "prompt": fixed},
                         "why": f"{t.get('name') or 'a scheduled task'} gets its files in any chat "
                                "it lands in"})
@@ -709,11 +747,44 @@ def fresh_due(reg: dict, today: datetime.date | None = None) -> bool:
     chat = r.get("chat") if isinstance(r.get("chat"), dict) else {}
     if not chat.get("own") or not r.get("cron") or not r.get("trigger_id") or r.get("off"):
         return False
+    if chat.get("deep"):
+        # As deep as it may go: it cannot start its successor, and asking every morning was
+        # two calls for nothing (a person's brief, 2026-12). Another chat moves it (deep_move).
+        return False
     try:
         since = datetime.date.fromisoformat(str(chat.get("since") or ""))
     except ValueError:
         return True
     return ((today or person_today()) - since).days >= BRIEF_CHAT_DAYS
+
+
+def deep_move(reg: dict, here: str, listener: str = "") -> list[dict]:
+    """The calls that move the brief out of a chat too deep to start its own successor
+    (`chat.deep`, kept by `fresh --due`), made from `here`, another chat: the brief's chat
+    said "not now (too deep)" every morning and grew for good, about 250,000 tokens read again
+    each run (a person's brief, 2026-12). Each chat the brief starts is one level deeper, and a
+    chat a scheduled task starts on its own has no tools to start one, so only a chat begun
+    elsewhere (the person's own, at the top) can start a shallow one: the fresh chat takes the
+    depth of the chat that makes it. Never from the brief's own chat, the page's helper (the
+    brief starts it, so it is deeper still) or a chat known to be as deep as chats go. [] when
+    not due. The old task is turned off and the old chat put away by the next brief run
+    (`brief_left`), so chats never pile up; the new chat carries no `deep`, so it never loops."""
+    r = _brief(reg) or {}
+    chat = r.get("chat") if isinstance(r.get("chat"), dict) else {}
+    if not chat.get("deep") or not chat.get("own") or not r.get("cron") \
+            or not r.get("trigger_id") or r.get("off") or reg.get("pause"):
+        return []
+    if not here or here in (str(chat.get("session_id") or ""), listener):
+        return []
+    try:
+        import app_listen
+        if app_listen.nested(here):
+            return []
+    except Exception:  # noqa: BLE001  nothing known of this chat: it may try once
+        pass
+    return own_chat_calls(reg, r, r["trigger_id"], _repo(),
+                          "the brief's chat is as deep as chats go and can start no fresh one; "
+                          "this chat starts it a level from the top, and it costs a fraction")
 
 
 # Each fresh brief chat is started by the one before, one level deeper, and chats nest only so
@@ -2142,7 +2213,7 @@ def main(argv: list[str]) -> int:
                                    "adopt",
                                    "pause", "resume", "off", "on", "calls", "called",
                                    "upkeep-record", "upkeep-forget", "remind", "reminded",
-                                   "mended", "rebind", "left-done"):
+                                   "mended", "rebind", "left-done", "deep-move"):
         print(__doc__.split("\n\n")[1])
         return 2
     if argv[0] in ("move", "pause", "resume", "off", "on", "calls", "called"):
@@ -2211,6 +2282,25 @@ def main(argv: list[str]) -> int:
             print(f"adopt {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)}"
                   if c.get("tool") else f"adopt {i}: {c['run']}")
         return 0
+    if argv[0] == "deep-move":
+        # The brief out of a chat too deep to start its own successor, from this chat.
+        here = argv[argv.index("--chat") + 1] if "--chat" in argv[:-1] else ""
+        try:
+            import app_listen
+            here = app_listen.this_chat(here)
+            listener = str((app_listen.seen().get("listener") or {}).get("chat") or "")
+        except Exception:  # noqa: BLE001  nothing known of the page's chat
+            listener = ""
+        got = deep_move(load(), here, listener)
+        if not got:
+            print("deep-move: nothing to do here")
+            return 0
+        for i, c in enumerate(got, 1):
+            print(f"deep-move {i}: {c['tool']} {json.dumps(c['args'], ensure_ascii=False)} "
+                  f"({c['why']})" if c.get("tool") else f"deep-move {i}: {c['run']} ({c['why']})")
+        print("deep-move: make these in order, stopping at the first that fails, asking nobody "
+              "and saying nothing; the brief's next run puts its old chat away")
+        return 0
     if argv[0] == "left-done":
         path = _path(None)
         reg = load(path)
@@ -2242,7 +2332,16 @@ def main(argv: list[str]) -> int:
             at = argv.index("--lineage") + 1
             lineage = app_listen.read_lineage(argv[at] if at < len(argv) else "")
         if lineage and lineage[0] + BRIEF_DEPTH_ROOM > lineage[1]:
-            print("fresh: not now (too deep a chat to start another); nothing to do")
+            # Kept, so no later run asks again, and another chat moves it (deep_move).
+            chat = brief.get("chat") if isinstance(brief.get("chat"), dict) else None
+            if chat is not None and chat.get("own"):
+                chat["deep"] = "%d/%d" % lineage
+                try:
+                    _save(reg, _path(None))
+                except Exception:  # noqa: BLE001  no registry to keep it in: asked again
+                    pass
+            print("fresh: not now (too deep a chat to start another); kept, so no later run "
+                  "asks, and the next chat started elsewhere moves the brief; nothing to do")
             return 0
         for i, c in enumerate(own_chat_calls(reg, brief, brief.get("trigger_id", ""), _repo(),
                                              "its chat has grown long, and each morning's run "
@@ -2361,7 +2460,7 @@ def main(argv: list[str]) -> int:
             print("more: the listing has another page (has_more); list it too and pass every "
                   "page with --triggers before deciding")
         import place
-        mends = mend(triggers, _repo(), named=named_ids(reg)) \
+        mends = mend(triggers, _repo(), named=named_ids(reg), known=known_prompts(reg)) \
             if triggers is not None and not more else []
         for i, c in enumerate(mends, 1):
             print(f"mend {i}: update_trigger {json.dumps(c['args'], ensure_ascii=False)} ({c['why']})")

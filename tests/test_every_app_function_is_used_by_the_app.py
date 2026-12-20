@@ -28,7 +28,6 @@ import repo_files  # noqa: E402
 LEFT_FOR_ITS_AREA = {
     "tools/network/reading.py:asked_to_sign_in",     # LinkedIn sign-in (the computer chat)
     "tools/network/reading.py:browser_gate",         # the reading gate (audit NW-33)
-    "tools/followup_drafts.py:offer_words",          # referral offers in follow-ups
 }
 _TEXT = (".py", ".md", ".js", ".sh", ".json", ".yml", ".yaml", ".html", ".toml")
 _NOT_A_USE = ("docs/removed_names.json", "CHANGELOG.md")

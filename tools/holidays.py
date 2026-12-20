@@ -7,8 +7,9 @@ A follow-up "five to seven business days" later counted Canada's Thanksgiving as
 working day, so a nudge fell due a day early. The rules here cover the countries the
 app's people have so far and their usual regions, computed for any year (Easter by the
 Gregorian computus, "the second Monday of October" by the calendar), never a list of
-dates that runs out. The country is profile/person.json identity.country; the region
-is read from identity.location ("Toronto, ON, Canada", "Edinburgh, Scotland") unless
+dates that runs out (Matariki alone is a table, from the law that sets it). Australia's
+are its national days only: a state's own go in PUBLIC_HOLIDAYS. The country is
+profile/person.json identity.country; the region is read from identity.location ("Toronto, ON, Canada", "Edinburgh, Scotland") unless
 profile/search.py HOLIDAY_REGION names it. A country with no rules here, or a holiday
 the rules miss, is covered by profile/search.py PUBLIC_HOLIDAYS: ISO dates, kept
 for every year given.
@@ -167,6 +168,9 @@ def _us(y: int, region: str) -> dict:
 
 
 def _au(y: int, region: str) -> dict:
+    """Australia's national days only. Each state's own (Labour Day, the King's Birthday,
+    Melbourne Cup Day and the rest) differ by state and are not worked out here: a person
+    there lists theirs in profile/search.py PUBLIC_HOLIDAYS."""
     e = easter(y)
     return _shift({D(y, 1, 1): "New Year's Day", D(y, 1, 26): "Australia Day",
                    e - dt.timedelta(days=2): "Good Friday", e + dt.timedelta(days=1): "Easter Monday",
@@ -174,9 +178,19 @@ def _au(y: int, region: str) -> dict:
                    D(y, 12, 26): "Boxing Day"}, "next")
 
 
+# Matariki moves with the lunar calendar, so it is a table, not a rule: the Friday set in
+# the schedule of Te Kāhui o Matariki Public Holiday Act 2022, as MBIE publishes it. Past
+# 2035 it is not here yet; a person there adds the year's day in profile/search.py
+# PUBLIC_HOLIDAYS.
+MATARIKI = {2022: (6, 24), 2023: (7, 14), 2024: (6, 28), 2025: (6, 20), 2026: (7, 10),
+            2027: (6, 25), 2028: (7, 14), 2029: (7, 6), 2030: (6, 21), 2031: (7, 11),
+            2032: (7, 2), 2033: (6, 24), 2034: (7, 7), 2035: (6, 29)}
+
+
 def _nz(y: int, region: str) -> dict:
     e = easter(y)
-    return _shift({D(y, 1, 1): "New Year's Day", D(y, 1, 2): "Day after New Year's Day",
+    matariki = {D(y, *MATARIKI[y]): "Matariki"} if y in MATARIKI else {}
+    return _shift({**matariki, D(y, 1, 1): "New Year's Day", D(y, 1, 2): "Day after New Year's Day",
                    D(y, 2, 6): "Waitangi Day", e - dt.timedelta(days=2): "Good Friday",
                    e + dt.timedelta(days=1): "Easter Monday", D(y, 4, 25): "Anzac Day",
                    nth(y, 6, 0, 1): "King's Birthday", nth(y, 10, 0, 4): "Labour Day",

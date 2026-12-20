@@ -31,6 +31,12 @@ log changed only by these commands, a referral ask for one linked role only once
    draft where the person's card in Contacts shows it with Copy and "I sent it", prints step 7's line
    and the tip to end with, and with `--work` writes the page's finishing batch: send it.
 
+**A draft already written** (an email the person asked for, a message drafted elsewhere) goes
+on their card with step 3 alone: `finish <contact id> --draft-file -`. Prepare is only for a
+message of theirs, and refuses an empty one, so a blank message never reaches their log. An
+email keeps its lines: `Subject: ...`, a blank line, the greeting, each paragraph, the
+sign-off; finish refuses one run together on one line.
+
 The steps the two commands carry, for when one is done by hand:
 
 ## Run it

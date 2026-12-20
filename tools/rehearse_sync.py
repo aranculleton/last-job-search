@@ -445,6 +445,8 @@ def _seed_fresh(tag: str, tmp: str, env: dict) -> str:
 def _day_one(reh: Rehearsal, seed: str, tmp: str, env: dict) -> None:
     """Their page published on the old version, as its first chat did, recorded offline."""
     py = sys.executable
+    if not _has_start(seed):
+        return              # no page before 4.0.0: its first page is the new version's
     built = os.path.join(tmp, "page-day-one")
     ok, _ = reh.check("day one", "the page built on the old version",
                       [py, "tools/app.py", "page", "--out-dir", built], seed, env)
@@ -486,13 +488,36 @@ def _page_plan(reh: Rehearsal, chat: str, root: str, env: dict, scratch: str,
                  "the page is due, and no build of it was printed")
 
 
+def _has_start(root: str) -> bool:
+    """Does this copy's version have the one start command (`app.py start`, from 4.0.0)?"""
+    try:
+        with open(os.path.join(root, "tools", "app.py"), encoding="utf-8") as fh:
+            return '"start"' in fh.read()
+    except OSError:
+        return False
+
+
+def first_steps(root: str) -> list[tuple[str, list[str]]]:
+    """What a chat on this copy's version runs first, as its own CLAUDE.md says: the start
+    command, or before 4.0.0 a plain sync (`python3 tools/sync_app.py`) and then, with the new
+    CLAUDE.md the update brought, the start. Without the older way the rehearsal of a copy made
+    before 4.0.0 stopped at a start command it did not have, and never took the update at all
+    (the update audit, 2026-12-20)."""
+    py = sys.executable
+    start = [py, "tools/app.py", "start", "--on", "rehearsal", "--tools", "none"]
+    if _has_start(root):
+        return [("start (the old version's)", start)]
+    return [("the old version's update, as its CLAUDE.md says", [py, "tools/sync_app.py"]),
+            ("start, as the CLAUDE.md the update brought says", start)]
+
+
 def start_chat(reh: Rehearsal, chat: str, root: str, env: dict, sha: str,
                scratch: str) -> None:
     """A chat's first command, as every chat runs it, and the update check it prints."""
     py = sys.executable
-    ok, out = reh.check(chat, "start (the old version's)",
-                        [py, "tools/app.py", "start", "--on", "rehearsal", "--tools", "none"],
-                        root, env)
+    out = ""
+    for step, cmd in first_steps(root):
+        ok, out = reh.check(chat, step, cmd, root, env)
     said = ""
     printed = commands(out)
     for cmd in printed:

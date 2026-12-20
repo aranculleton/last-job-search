@@ -19,6 +19,10 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from robots_check import allowed, is_robots_body  # noqa: E402
 
+# This chat's own network, stood in for: the real probe asks the network, and in a chat
+# whose cloud settings refuse x.example every unconfirmed case read as blocked instead.
+OPEN = lambda url: ("ok", "")  # noqa: E731
+
 
 # Real body served by privatebank.barclays.com: blank lines sit between the
 # User-agent line and its rules. Python's robotparser treats those as record
@@ -131,7 +135,7 @@ class TestSoftTwoHundred(unittest.TestCase):
         original = robots_check._fetch
         robots_check._fetch = lambda url, ua: ("<html>404</html>", 200)
         try:
-            rc, msg = robots_check.gate("https://x.example/jobs")
+            rc, msg = robots_check.gate("https://x.example/jobs", probe=OPEN)
         finally:
             robots_check._fetch = original
         self.assertEqual(rc, 1)
@@ -146,7 +150,7 @@ class TestSoftTwoHundred(unittest.TestCase):
         original = robots_check._fetch
         robots_check._fetch = lambda url, ua: ("User-agent: *\nDisallow: /caf\ufffd/\n", 200)
         try:
-            rc, msg = robots_check.gate("https://x.example/caf\u00e9/jobs")
+            rc, msg = robots_check.gate("https://x.example/caf\u00e9/jobs", probe=OPEN)
         finally:
             robots_check._fetch = original
         self.assertEqual(rc, 1)
@@ -178,10 +182,10 @@ class TestSoftTwoHundred(unittest.TestCase):
         try:
             robots_check._fetch = lambda url, ua: (
                 "User-agent: *\nDisallow: /private/\nAllow: /private/caf\ufffd\n", 200)
-            self.assertEqual(robots_check.gate("https://x.example/jobs")[0], 0)
-            self.assertEqual(robots_check.gate("https://x.example/private/x")[0], 1)
+            self.assertEqual(robots_check.gate("https://x.example/jobs", probe=OPEN)[0], 0)
+            self.assertEqual(robots_check.gate("https://x.example/private/x", probe=OPEN)[0], 1)
             robots_check._fetch = lambda url, ua: ("User-agent: Claude\ufffdUser\nDisallow: /\n", 200)
-            rc, msg = robots_check.gate("https://x.example/jobs")
+            rc, msg = robots_check.gate("https://x.example/jobs", probe=OPEN)
             self.assertEqual(rc, 1)
             self.assertIn("cannot be read", msg)
         finally:
@@ -204,7 +208,7 @@ class TestSoftTwoHundred(unittest.TestCase):
 
         robots_check._fetch = waf
         try:
-            rc, msg = robots_check.gate("https://waf.example/jobs")
+            rc, msg = robots_check.gate("https://waf.example/jobs", probe=OPEN)
         finally:
             robots_check._fetch = original
         self.assertEqual(rc, 0)
@@ -224,7 +228,7 @@ class TestSoftTwoHundred(unittest.TestCase):
 
         robots_check._fetch = waf
         try:
-            rc, msg = robots_check.gate("https://waf.example/jobs")
+            rc, msg = robots_check.gate("https://waf.example/jobs", probe=OPEN)
         finally:
             robots_check._fetch = original
         self.assertEqual(rc, 1)
@@ -312,7 +316,7 @@ class TestArgumentHardening(unittest.TestCase):
 
         robots_check._fetch = spy
         try:
-            robots_check.gate("https://x.example/-o/evil?q=1")
+            robots_check.gate("https://x.example/-o/evil?q=1", probe=OPEN)
         finally:
             robots_check._fetch = original
         self.assertEqual(seen[0], "https://x.example/robots.txt")

@@ -2669,6 +2669,7 @@ VERIFY_WORDS = {
     "NUMBERS": "a number on it is not in your profile",
     "LETTERS": "the cover letter breaks one of the letter's rules",
     "VOICE": "the cover letter has wording it must never carry",
+    "CHECK_FAILED": "one of its checks could not run, so it is not checked yet",
 }
 VERIFY_PASSED = ("one page each", "jobs in date order", "text an applicant tracking system "
                  "reads cleanly", "your contact details in the text", "every line of the "

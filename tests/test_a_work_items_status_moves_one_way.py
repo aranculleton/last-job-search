@@ -194,7 +194,8 @@ def _work_card(id_):
 
 def test_the_pages_try_again_and_stop_write_what_the_engine_writes(run, tmp_path):
     """The review of 2026-11-11 (item 2): the page's Try again and Stop wrote field lists of
-    their own; now each is the engine's (page_db.retried, stop_tapped), field for field."""
+    their own; now each is the engine's (page_db.retried, and page_db.ended with the Stop
+    asked), field for field."""
     seed = {"work/draft~kestrel": FAILED_ITEM,
             "work/draft~oakmere": dict(FAILED_ITEM, title="Draft: Oakmere Foods", status="queued",
                                        error=None, finished_at=None, claimed_by=None, run_by=None,
@@ -214,7 +215,8 @@ def test_the_pages_try_again_and_stop_write_what_the_engine_writes(run, tmp_path
     for k, v in want.items():
         assert again.get(k) == v, (k, again.get(k), v)
     stopped = work["draft~oakmere"]
-    want = page_db.stop_tapped(seed["work/draft~oakmere"], stopped["finished_at"])
+    want = dict(page_db.ended(seed["work/draft~oakmere"], "stopped", stopped["finished_at"]),
+                stop_asked=True)
     for k, v in want.items():
         assert stopped.get(k) == v, (k, stopped.get(k), v)
 

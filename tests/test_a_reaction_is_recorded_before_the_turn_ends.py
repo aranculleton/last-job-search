@@ -391,6 +391,34 @@ def test_words_near_those_that_correct_nothing_are_no_reaction(said):
     assert learned.reaction(said) == "", said
 
 
+# A person's copy, 2026-12: a question about manners, and "make it more" about the search,
+# were held as reactions to a draft, and each turn ended only once the chat skipped them.
+@pytest.mark.parametrize("said", [
+    "Is it rude to follow up twice with a recruiter?",
+    "Would it be rude to message the hiring manager directly?",
+    "Is it rude?",
+    "Would that be rude?",
+    "The recruiter was rude to me on the phone",
+    "Would it be too pushy to follow up again?",
+    "Is it too rude to ask about salary in the first call?",
+    "Would it be creepy to message her on a Sunday?",
+    "How do I make it more likely they reply?",
+    "can you make it more",
+    "make it less of a hassle to apply",
+])
+def test_a_question_about_manners_or_the_search_is_no_reaction(said):
+    assert learned.reaction(said) == "", said
+
+
+@pytest.mark.parametrize("said", [
+    "that's rude", "rude", "this is rude, change it", "isn't that a bit rude?", "so rude",
+    "sounds creepy", "bit patronising tbh", "make it more upbeat", "make it less stiff",
+    "make it a bit more playful", "make it more formal", "way too pushy",
+])
+def test_a_reaction_to_a_draft_is_still_caught(said):
+    assert learned.reaction(said), said
+
+
 def test_a_probe_of_the_hook_is_cleared_without_touching_the_persons_record(profile):
     """Agents trying the hook out put three fake reactions on a chat's list, and skipping
     them wrote them into the person's learned file, reverted by hand twice (the page chat's

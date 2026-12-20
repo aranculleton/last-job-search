@@ -24,8 +24,8 @@ is wrong and how to mend it); nobody has to watch for it.
 ## Set it up
 
 **Nothing to do: it is on from the start.** Set-up turns it on, with or without a page, and a
-copy set up before 4.3 gets it by itself. It runs in a chat of its own, "Job search: morning
-brief", made with your copy attached, every day at 7:38 your time (5:38 on the US west coast
+copy set up before 4.3 gets it by itself. It runs in a chat of its own, "Last Job Search ·
+Brief" (its scheduled task is "Job search: morning brief"), made with your copy attached, every day at 7:38 your time (5:38 on the US west coast
 and in Mountain time, where 7:38 falls in the hours the scheduler runs late), and a first one
 runs a few minutes later so you see it work (`python3 tools/routines.py brief` prints the
 calls). Never in the chat that answers your page: a chat that approves access to your

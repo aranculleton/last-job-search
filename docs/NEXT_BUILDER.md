@@ -1,15 +1,18 @@
 # Notes for the next builder
 
-Written at the release of 4.21.0 (2026-12-16) by the builder. This is background, never a
+Written at the release of 4.22.0 (2026-12-20) by the builder. This is background, never a
 list of work: a builder starts only from the maintainer's notes (MAINTAINING.md, "Builder").
 
-4.21.0: a person's computer needs one chat (its own); "Computer link" is made only on demand.
+4.22.0: a full audit's 15 findings and 19 problems the maintainer's own chats reported, fixed.
 
 ## Not tested at this release
-- No real computer took the one-chat change: the setup chat becoming the computer's own chat,
-  its rename retries and its archiving of finished chats were tested only with fakes. Whether
-  a desktop chat can see chats the cloud started on it is not documented.
-- An existing "Computer link" chat cannot be archived by the app (an approved chat refuses
-  any request but the owner's trusted device); the page asks the person once instead.
-- Six LinkedIn help pages on two surfaces entries could not be confirmed by a web search;
-  their verified_against says so. Seven non-Claude pages the watch lists are unreachable here.
+- A save moving master with a plain git push was tried only against a local repo and a probe
+  branch on the app (a cloud chat may push any branch; REST ref writes are refused). Whether a
+  person's copy with a protected master falls back cleanly was tested with fakes only.
+- The brief's move out of a chat too deep to renew needs another chat the person opens; a
+  scheduled task cannot start a top-level chat with the tools it needs (probed 2026-12-20).
+- The Stop hook's "unpushed commits" line after a detached save is the cloud platform's own
+  hook (~/.claude/stop-hook-git-check.sh), not the app's; the app can only push before it.
+- Interview packs' "as decided" lines were built without real outcome records to compare.
+- Promotion: this session cannot post outside GitHub or enable Pages or Discussions posts
+  (the proxy refuses those API paths, and GraphQL).

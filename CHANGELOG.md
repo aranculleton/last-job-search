@@ -20,6 +20,46 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+## [4.22.0] - 2026-12-20
+
+### Changed
+
+- **Saves no longer wake your chats, updates never get stuck halfway, and the brief's news is back**
+- **Saving your work no longer wakes your page's chat, so saves cost nothing extra.** A save made in the background now moves your work in with a plain push wherever your copy allows it, with no pull request to open and merge, so your page's chat is no longer woken twice after every save.
+- **A wake shows a step for your computer only when one is needed,** and says plainly which steps are required.
+- **The full local check finishes sooner.** Its Python 3.9 test pass now runs in parallel.
+- **`followup_drafts.offer_words` (tools/followup_drafts.py) and `page_db.stop_tapped` (tools/page_db.py) are retired.** Only tests called them. `salary_lookup.match_score` is gone too.
+- **`tools/rehearse_sync.py --fresh` now rehearses copies made before 4.0.0** the way their own instructions said, so the oldest releases can be checked before an update goes out.
+
+### Fixed
+
+- **An update stopped halfway no longer stops every later update.** If a chat was closed while an update was coming in, the next check now takes it again whole instead of stopping every day. Anything you changed in the meantime is kept in `.set-aside/`.
+- **The update check gives up on a connection that has stopped sending** after about a minute instead of ten, so a start, the brief or the page is never held up by a stalled network.
+- **Once your own checks have run clean on the new version, they are no longer listed as waiting,** and chats no longer stop to start them again.
+- **The morning brief's scheduled run no longer runs the day's update check twice.**
+- **Your brief's news no longer comes back empty for small employers.** Every search round now includes news about your local job market, which has news every week, so one search round is enough. When it still finds nothing, only two quick searches are tried, never every search again.
+- **A news story about several employers is no longer dropped because one of them is an employer you turned down.** Only news about that employer itself is left out.
+- **Your page is brought up to date once each morning, after the news is final, not twice.**
+- **A brief chat that can no longer start a fresh one stops trying every morning.** The next chat you open moves your brief into a fresh chat, so it stays quick and cheap (Profile upgrade: `brief-out-of-a-deep-chat`).
+- **The instructions now say the brief runs in its own chat, "Last Job Search · Brief",** and which chats the app makes for itself.
+- **The daily tidy-up never overwrites your morning brief's instructions from a shortened list of scheduled tasks.**
+- **The computer checks never act on an old list of scheduled tasks.** An old list is said to be out of date and read again.
+- **A question about manners or about your search is no longer taken as a reaction to a draft.** "Is it rude to follow up twice?" or "how do I make it more likely they reply?" no longer stops the chat to ask about it.
+- **A long chat that answers your page no longer reads the whole page again when nothing on it has changed** and no fresh helper can take over yet.
+- **Answering your page no longer leaves its cost log unsaved,** which held the end of each turn for a save that was already under way.
+- **An application whose checks could not run is no longer shown as checked and clean.** It says one of its checks could not run.
+- **If a document fails to compile partway through a batch, the documents already fitted keep their changes.**
+- **A broken do-not-target list no longer quietly lets every employer on it back into your search.** The search stops and names the file.
+- **A job you set aside yourself stays set aside when a later search rules on it too.**
+- **A problem reading the people you know at an employer is now said,** and a job at an employer that interviewed you before still gets its lift.
+- **New Zealand's Matariki holiday is now skipped when follow-ups count working days** (2022 to 2035). For Australia only the national holidays are counted: add your state's own in your search settings.
+- **An email put on a contact's card keeps its subject and its lines.** One that arrives run together on one line is refused, and emails already on a card that way get their subject, greeting and sign-off back on their own lines (Profile upgrade: `email-drafts-lines`).
+- **Drafting a reply no longer accepts an empty message from them,** so a blank message can never reach a contact's history. A draft already written goes on their card in one step.
+- **An interview pack has its title once and one of each section.** A section written under another name ("Who you're meeting", "The day") or written twice is folded into the pack's own, and packs already made are made again this way.
+- **An interview pack's one screen never lists a story still to be written,** and a question that a newer decision in the interview record settles leads with that decision.
+- **Phone numbers reserved for TV and film are no longer reported as a leak of the public app:** all of Ofcom's drama ranges and US 555-01xx.
+- **`python3 tools/app_watch.py --all` stops at a time limit** and carries on where it stopped when run again, instead of being cut off with nothing said.
+
 ## [4.21.0] - 2026-12-16
 
 ### Changed
@@ -34,9 +74,6 @@ make sense to somebody whose repo just received it.
 ### Fixed
 
 - After an update, the step that brings your own checks in line no longer says it is finished before your checks have run on the new version: it said so while two of them still failed (#392).
-
-### Fixed
-
 - Your own checks no longer run twice at once when they take a long time: the second run waited only 15 minutes before taking the first as stopped.
 
 ## [4.20.0] - 2026-12-10

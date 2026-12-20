@@ -82,6 +82,28 @@ PHONE = re.compile(
     + "|" + _EDGE_L + r"[2-9]\d{2}-[2-9]\d{2}-\d{4}" + _EDGE_R)
 FICTION_PHONE = re.compile(r"^(?:\+?44\s*\(?0?\)?\s*|0)7700\s*900\s*\d{3}$|555[ .-]?01\d\d$|"
                            r"12345678")
+# Every range Ofcom reserves for drama (each a thousand numbers: the national number's first
+# eight digits, then any three), not only 07700 900: the app's invented examples use London's
+# and Manchester's, and the daily look at the public app called them a leak every day (a
+# person's chats, 2026-12).
+OFCOM_DRAMA = ("02079460", "01134960", "01144960", "01154960", "01164960", "01174960",
+               "01184960", "01214960", "01314960", "01414960", "01514960", "01614960",
+               "02896496", "02920180", "01632960", "07700900", "08081570", "09098790",
+               "03069990")
+
+
+def fiction_phone(written: str) -> bool:
+    """Is this number one reserved for fiction, however it is written: an Ofcom drama number,
+    or the US 555-0100 to 555-0199 block?"""
+    if FICTION_PHONE.search(written.strip()):
+        return True
+    digits = re.sub(r"\D", "", written)
+    uk = "0" + digits[2:] if digits.startswith("44") and written.strip().startswith("+") \
+        else digits
+    if len(uk) == 11 and uk.startswith(OFCOM_DRAMA):
+        return True
+    nanp = digits[1:] if len(digits) == 11 and digits.startswith("1") else digits
+    return len(nanp) == 10 and nanp[3:8] == "55501"
 
 LINKEDIN = re.compile(r"linkedin\.com/in/([A-Za-z0-9_%-]+)", re.I)
 # An example handle may carry an accented letter percent-encoded ("example-ren%C3%A9e"):
@@ -451,7 +473,7 @@ def _scan_text(rel: str, text: str, rules, keyed, show: bool) -> list[str]:
                 findings.append(f"{rel}:{ln}: email address" + (f" {m.group(0)}" if show else ""))
         for m in PHONE.finditer(line):
             digits = re.sub(r"\D", "", m.group(0))
-            if 10 <= len(digits) <= 15 and not FICTION_PHONE.search(m.group(0).strip()):
+            if 10 <= len(digits) <= 15 and not fiction_phone(m.group(0)):
                 findings.append(f"{rel}:{ln}: phone number" + (f" {m.group(0)}" if show else ""))
         for m in LINKEDIN.finditer(line):
             h = m.group(1)

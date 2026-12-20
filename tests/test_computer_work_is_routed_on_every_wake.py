@@ -53,7 +53,21 @@ def test_a_chat_on_the_computer_left_to_put_away_is_named_too(ring):
                    finished_at="2026-10-25T10:00:00Z"),
                 computer_session={"id": "session_mac1", "at": "2026-10-25T09:00:00Z"})
     ring.put("work", "network~read~1", done, version=4)
+    # Put away by the starter, rung from here, where the computer has no own chat that does it.
+    ring.put("meta", "computer_starter", {"chat": "session_EXAMPLESTARTER",
+                                          "bell": "https://claude.ai/code/artifact/example-bell"},
+             version=1)
     assert "put away" in _line(ring.wake(ring.read("wake1")))
+
+
+def test_no_step_is_printed_when_routing_would_do_nothing(ring):
+    # A finished chat on the computer with no starter to ring: route does nothing, so the wake
+    # prints no step (helpers learnt to skip a step that did nothing, the needed ones too).
+    done = dict(_w("network", "Harbourline Bank", to="computer", status="done",
+                   finished_at="2026-10-25T10:00:00Z"),
+                computer_session={"id": "session_mac1", "at": "2026-10-25T09:00:00Z"})
+    ring.put("work", "network~read~1", done, version=4)
+    assert _line(ring.wake(ring.read("wake1"))) == ""
 
 
 def test_nothing_is_said_when_nothing_waits_for_the_computer(ring):

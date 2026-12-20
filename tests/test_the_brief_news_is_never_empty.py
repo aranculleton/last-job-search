@@ -99,11 +99,42 @@ def test_wider_never_exceeds_the_reader_cap_and_needs_searches_to_widen():
     watch = [{"what": "Thing %d" % n, "every": "week"} for n in range(8)]
     today = dt.date(2026, 11, 12)
     qs = ["Thing %d November 2026" % n for n in range(6)]
-    got = brief.wider(today, [], watch, qs)
-    # A subject today's searches leave out comes first: a new subject brings new items.
-    assert got == ["Thing 6", "Thing 7"] and len(got) == brief.SEARCHES_MAX - 6
-    assert brief.wider(today, [], watch, qs[:2])[:2] == ["Thing 2", "Thing 3"]
-    assert brief.wider(today, [], watch, []) == []
+    import pytest
+    mp = pytest.MonkeyPatch()
+    mp.setattr(brief, "market_place", lambda: "")
+    try:
+        got = brief.wider(today, [], watch, qs)
+        # A subject today's searches leave out comes first: a new subject brings new items.
+        assert got == ["Thing 6", "Thing 7"] and len(got) == brief.SEARCHES_MAX - 6
+        assert brief.wider(today, [], watch, qs[:2])[:2] == ["Thing 2", "Thing 3"]
+        assert brief.wider(today, [], watch, []) == []
+        # With a market known, its two broad searches take the room first, always.
+        mp.setattr(brief, "market_place", lambda: "Leeds")
+        got = brief.wider(today, [], watch, qs)
+        assert got == ["Leeds job market news", "Leeds hiring layoffs this week"]
+    finally:
+        mp.undo()
+
+
+def test_one_reader_round_is_enough_for_a_small_employer(monkeypatch):
+    """The reader came back with nothing on four mornings of six: every search named a small
+    employer or the month, and the chat then ran all eight again by hand (a person's brief,
+    2026-12). Now every round carries the person's job market, which has news every week,
+    whatever the place is written as, and a reader that brought nothing has the chat search
+    only those two, never every search, and never when earlier news was carried."""
+    for loc, country, want in (("Toronto", "CA", "Toronto"), ("", "GB", "United Kingdom"),
+                               ("Leeds, UK", "GB", "UK")):
+        monkeypatch.setattr(brief.person, "get", lambda k, d=None, loc=loc: loc
+                            if k == "identity.location" else d)
+        monkeypatch.setattr(brief.person, "country", lambda country=country: country)
+        assert brief.fallback_searches()[0] == "%s job market news" % want
+    qs = ["Kestrel Tiny Ltd news December 2026"] * 1 + ["thing %d December 2026" % n
+                                                        for n in range(5)]
+    got = brief.wider(dt.date(2026, 12, 15), ["Kestrel Tiny Ltd"], [], qs)
+    assert got[:2] == ["UK job market news", "UK hiring layoffs this week"]
+    said = brief.again_line(0, dt.date(2026, 12, 15))
+    assert "only these 2: UK job market news | UK hiring layoffs this week" in said
+    assert "each of the brief's news searches" not in said and "only then the page" in said
 
 
 def test_a_reader_that_brought_nothing_carries_the_last_items_with_their_day(tmp_path):
@@ -121,6 +152,8 @@ def test_a_reader_that_brought_nothing_carries_the_last_items_with_their_day(tmp
     assert not re.search(r"nothing new|quiet week|searching:", news, re.I)
     assert "Carried from the brief of 2026-10-28." in news and "Leeds data hub" in news
     assert "carried 2 from the brief of 2026-10-28" in r.stdout
+    # With news carried, the chat searches nothing by hand (a person's brief, 2026-12).
+    assert "news: only " not in r.stdout
     # Older than four weeks is not news: nothing is carried, and nothing stands in for it.
     _run(state, "--today", "2026-12-30", "--write")
     _run(state, "news", "--today", "2026-12-30", stdin="Quiet week.\n")

@@ -2004,6 +2004,15 @@ def prepare(argv) -> int:
     text = _words(a.text_file, "prepare") if a.text_file else ""
     if text is None:
         return 2
+    if a.text_file and not text.strip():
+        # A message given with no words is never theirs: a blank one, run to open a contact
+        # for a draft already written, risked a blank message in their log. A draft written
+        # already goes on their card with finish alone (/reply, "A draft already written").
+        print("prepare: REFUSED, nothing logged: the message given is empty. Give their "
+              "message as it came, or leave out --text-file for their newest one logged. A "
+              "draft already written goes on their card with python3 tools/network/reply.py "
+              "finish <contact id> --draft-file - alone.")
+        return 2
     contacts = state.load_contacts(a.contacts)
     threads = state.load_threads(a.threads) if os.path.exists(a.threads) else []
     found = find_contact(contacts, a.who, a.company)
@@ -2442,6 +2451,14 @@ def finish(argv) -> int:
     # three lines, one apology at most (issue 371).
     short = "thank_you" if _work_kind(a.dump, a.work) == "thank_you" else (
         "withdrawal" if compose.is_withdrawal(draft) else "")
+    flat = state.flattened_email(draft, email=state.channel_of(c) == "email")
+    if flat:
+        # An email run together on one line (a person's page, 2026-12-20): the card showed it
+        # as one paragraph, its subject lost. Its lines are the writer's to give back.
+        print("finish: REFUSED, nothing saved: the email came as one line (" + flat + "). "
+              "Give it as written: \"Subject: <a few words>\", a blank line, the greeting, "
+              "each paragraph after a blank line, then the sign-off on its own lines.")
+        return 1
     if kind == "reply":
         by_email, theirs_subject = email_reply(c, rows)
         if by_email and not state.split_subject(draft)[0]:

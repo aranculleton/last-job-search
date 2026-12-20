@@ -104,3 +104,12 @@ def test_is_holiday_stays_and_agrees_with_the_count(monkeypatch):
                  and not H.is_holiday(start + dt.timedelta(days=n)))
     assert state.business_days_between(start, end) == walked
     H.for_year.cache_clear()
+
+
+def test_new_zealand_keeps_matariki_on_the_day_its_law_sets():
+    # Matariki is a public holiday in New Zealand since 2022, set by a schedule of dates:
+    # missing here, a follow-up counted it as a working day.
+    got = H.for_year(2026, "NZ", "", ())
+    assert got.get(dt.date(2026, 7, 10)) == "Matariki"
+    assert H.for_year(2030, "NZ", "", ()).get(dt.date(2030, 6, 21)) == "Matariki"
+    assert all(dt.date(y, *md).weekday() == 4 for y, md in H.MATARIKI.items())

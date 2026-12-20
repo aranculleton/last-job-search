@@ -193,7 +193,7 @@ again, fixes and releases everything at once, and no Actions workflow runs Claud
    (2026-12-03, issue 371 item 5, after #318 and #360: attaching the app needed a grant every new
    chat asked for again, which Auto refused, so page chats asked for permission and filed
    nothing). The builder, with both repositories attached, runs `python3 tools/app_bug.py collect
-   <the copy>` at the start of its twice-daily check and its weekly run: each held issue is
+   <the copy>` at the start of its daily check and its weekly run: each held issue is
    scanned again against the copy's denylist and filed with `gh api` (label `from-copy`) unless
    one with its key is open or closed in the last 30 days. A held file leaves the copy after 21
    days (`prune`). `check --now` prints the old filing steps, for a chat that has the app

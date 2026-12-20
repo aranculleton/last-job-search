@@ -2508,8 +2508,8 @@
       const how = await writeWork(db, id, (cur) => {
         if (!cur || cur.stop_asked || TERMINAL.has(txt(cur.status))) return null;
         waiting = cur.status === "queued";
-        // The engine's own Stop (tools/page_db.py stop_tapped): ended at once while nobody holds
-        // it, its question with it; else asked of the chat that holds it.
+        // The engine's own end (tools/page_db.py ended), with the Stop asked: ended at once
+        // while nobody holds it, its question with it; else asked of the chat that holds it.
         if (!waiting) return {stop_asked: true};
         const out = {status: "stopped", finished_at: iso(), lease_until: null, stop_asked: true};
         for (const k of ["note", "needs", "asked_you_at", "choices"]) if (cur[k] !== undefined && cur[k] !== null && cur[k] !== "" && !(Array.isArray(cur[k]) && !cur[k].length)) out[k] = null;

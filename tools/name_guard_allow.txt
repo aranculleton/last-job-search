@@ -834,3 +834,8 @@ Previously Polar        # a headline's past, invented employer, tests/test_a_con
 Previously Vault        # a headline's past, invented employer, tests/test_a_contact_is_kept_at_the_employer_they_were_found_at.py
 Polar Analytics         # invented employer, tests/test_a_contact_is_kept_at_the_employer_they_were_found_at.py
 Christopher Haldane     # invented person, tests/test_networking_messages.py
+Kestrel Tiny Ltd        # invented employer, tests/test_the_brief_news_is_never_empty.py
+Melbourne Cup Day       # a public holiday, not a person: tools/holidays.py
+Matariki Public Holiday Act  # a New Zealand law, not a person: tools/holidays.py
+Te Kāhui                # part of a holiday's Māori name, not a person: tools/holidays.py
+New Zealand's Matariki  # a public holiday, not a person: CHANGELOG.md

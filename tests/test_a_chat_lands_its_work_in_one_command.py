@@ -904,7 +904,7 @@ def test_the_merge_on_github_names_the_commit_it_checked():
         return R_(0, json.dumps({"number": 9} if "POST" in args else {"merged": True}))
     ok, _n = land.finish_on_github(".", {"owner": "o", "repo": "r", "head": "claude/x",
                                          "title": "t", "body": "b", "sha": "abc123"},
-                                   run=run, which=lambda name: "/usr/bin/gh")
+                                   run=run, which=lambda name: "/usr/bin/gh", push=NO_PUSH)
     put = next(c for c in calls if "PUT" in c)
     assert ok and "sha=abc123" in put, put
 
@@ -970,7 +970,7 @@ def test_the_github_step_never_deletes_a_branch_on_its_own():
         return R_(0, json.dumps({"number": 9} if "POST" in args else {"merged": True}))
     land.finish_on_github(".", {"owner": "o", "repo": "r", "head": "claude/x", "title": "t",
                                 "body": "b", "sha": "abc123"}, run=run,
-                          which=lambda name: "/usr/bin/gh")
+                          which=lambda name: "/usr/bin/gh", push=NO_PUSH)
     assert not [c for c in calls if "DELETE" in c], calls
 
 
@@ -990,3 +990,113 @@ def test_a_finished_landing_keeps_what_is_not_a_call_and_the_one_unsubscribe(cop
     assert "written while this ran" in out and "profile/late.md" in out, out
     assert "create_pull_request" not in out and "merge_pull_request" not in out, out
     assert "unsubscribe_pr_activity" in out and "pullNumber 7" in out, out
+
+
+# A person's chats, 2026-12: every save in the background opened a pull request, and the cloud
+# subscribes a chat to each pull request it opens, so each save woke the chat twice more
+# (subscription.created, then merged), each a re-read of the whole chat. A cloud chat's git
+# can push only its own branch, so master is moved through GitHub's REST interface instead:
+# a fast-forward to the commit the landing checked (force false), with no pull request and so
+# nothing to subscribe to. Where GitHub refuses it (master moved, or a protected master), the
+# pull request is opened as before.
+
+class _R:
+    def __init__(self, code, out):
+        self.returncode, self.stdout, self.stderr = code, out, ""
+
+
+def NO_PUSH(root, sha):
+    return False
+
+
+def test_a_cloud_save_moves_master_by_git_push_so_no_chat_is_woken():
+    """A cloud chat's proxy refuses REST writes to refs but lets git push: the fast-forward
+    push alone moves master, with no gh call at all."""
+    calls, pushed = [], []
+
+    def run(args, **kw):
+        calls.append(args)
+        return _R(1, json.dumps({"message": "Write access ... not permitted through this proxy"}))
+    ok, number = land.finish_on_github(".", {"owner": "o", "repo": "r", "head": "claude/x",
+                                             "title": "t", "body": "b", "sha": "abc123"},
+                                       run=run, which=lambda name: "/usr/bin/gh",
+                                       push=lambda root, sha: pushed.append(sha) or True)
+    assert ok and number == "" and pushed == ["abc123"] and not calls, (ok, number, calls)
+
+
+def test_the_fast_forward_push_moves_master_and_refuses_anything_else(copy):
+    origin, chat, _other = copy
+    git = lambda *a: subprocess.run(["git", "-C", str(chat), *a], capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace")
+    write(chat, "profile/notes.md", "work\n")
+    git("add", "-A")
+    git("commit", "-qm", "notes")
+    sha = git("rev-parse", "HEAD").stdout.strip()
+    assert land._push_master(str(chat), sha)
+    assert subprocess.run(["git", "-C", str(origin), "rev-parse", "master"],
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace").stdout.strip() == sha
+    git("reset", "-q", "--hard", "HEAD~1")
+    write(chat, "profile/other.md", "x\n")
+    git("add", "-A")
+    git("commit", "-qm", "diverged")
+    assert not land._push_master(str(chat), git("rev-parse", "HEAD").stdout.strip()), \
+        "a push that is not a fast-forward is refused, never forced"
+
+
+def test_a_fast_forward_push_is_never_forced(tmp_path):
+    import inspect
+    src = inspect.getsource(land._push_master)
+    assert "--force" not in src and "+" not in src.split("refs/heads/master")[0][-3:]
+
+
+def test_a_save_moves_master_with_no_pull_request_so_no_chat_is_woken():
+    calls = []
+
+    def run(args, **kw):
+        calls.append(args)
+        if "PATCH" in args:
+            return _R(0, json.dumps({"ref": "refs/heads/master", "object": {"sha": "abc123"}}))
+        return _R(0, json.dumps({"number": 9} if "POST" in args else {"merged": True}))
+    ok, number = land.finish_on_github(".", {"owner": "o", "repo": "r", "head": "claude/x",
+                                             "title": "t", "body": "b", "sha": "abc123"},
+                                       run=run, which=lambda name: "/usr/bin/gh", push=NO_PUSH)
+    assert ok and number == "", (ok, number)
+    patch = next(c for c in calls if "PATCH" in c)
+    assert "repos/o/r/git/refs/heads/master" in patch and "sha=abc123" in patch, patch
+    assert "force=false" in patch, "only ever a fast-forward"
+    assert not [c for c in calls if "POST" in c or "PUT" in c], calls
+
+
+def test_a_refused_fast_forward_falls_back_to_the_pull_request():
+    calls = []
+
+    def run(args, **kw):
+        calls.append(args)
+        if "PATCH" in args:
+            return _R(1, json.dumps({"message": "Update is not a fast forward"}))
+        return _R(0, json.dumps({"number": 9} if "POST" in args else {"merged": True}))
+    ok, number = land.finish_on_github(".", {"owner": "o", "repo": "r", "head": "claude/x",
+                                             "title": "t", "body": "b", "sha": "abc123"},
+                                       run=run, which=lambda name: "/usr/bin/gh", push=NO_PUSH)
+    assert ok and number == "9"
+    assert [c for c in calls if "POST" in c] and [c for c in calls if "PUT" in c]
+
+
+def test_a_save_with_no_pull_request_asks_for_no_unsubscribe(copy, capsys):
+    origin, chat, _other = copy
+    write(chat, "profile/notes.md", "work\n")
+
+    def moved(root, ready):
+        _merged_by(origin)(root, ready)
+        return True, ""
+    code = land.run_detached(str(chat), "Notes", check=GREEN, sleep=lambda s: None,
+                             finish=moved)
+    capsys.readouterr()
+    assert code == 0
+    assert "unsubscribe_pr_activity" not in land.github_waiting(str(chat))
+    write(chat, "profile/notes.md", "work\nmore\n")
+    code = land.main(["--message", "More"], root=str(chat), check=GREEN, sleep=lambda s: None,
+                     finish=moved)
+    out = capsys.readouterr().out
+    assert code == 0 and "unsubscribe_pr_activity" not in out and "pull request" not in out, out

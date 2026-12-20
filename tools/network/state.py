@@ -4214,6 +4214,85 @@ def split_subject(text: str) -> tuple[str, str]:
     return first[len(SUBJECT_LINE):].strip(), rest.strip()
 
 
+# An email run together on one line (a person's page, 2026-12-20): the card showed it as one
+# paragraph and its subject was lost in it. A greeting at its start and a sign-off and name at
+# its end are how such a draft is told apart from a short message written on one line.
+_GREETING = re.compile(r"^((?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))"
+                       r"(?:\s+[A-Z][\w'\u2019.-]*){0,3}\s*[,!])\s+(\S.*)$")
+_SIGN_OFF = re.compile(r"^(.*\S)\s+((?:Best(?: wishes| regards)?|Kind regards|Warm regards|"
+                       r"Many thanks|Regards|Thanks(?: again| so much)?|Thank you|Cheers|"
+                       r"All the best|Sincerely|Speak soon)\s*[,!]?)\s+([A-Z][\w'\u2019-]*"
+                       r"(?:\s+[A-Z][\w'\u2019-]*)?)$")
+
+
+def flattened_email(text: str, email: bool = False) -> str:
+    """What shows an email draft was run together on one line, or "": its subject and the
+    message on one line, or (for an email) a greeting and a sign-off with its name on one line.
+    A short message written on one line ("Hi Juno, Thursday suits me.") is not one."""
+    t = str(text or "").strip()
+    if not t or "\n" in t:
+        return ""
+    if t.startswith(SUBJECT_LINE) and len(t[len(SUBJECT_LINE):].split()) > 12:
+        return "its subject and the message on one line"
+    g = _GREETING.match(t)
+    if (email or t.startswith(SUBJECT_LINE)) and g and _SIGN_OFF.match(g.group(2)):
+        return "the greeting, the message and the sign-off on one line"
+    return ""
+
+
+def unflattened_email(text: str) -> str:
+    """An email draft run together on one line, given its lines back where they can be told
+    apart: the subject (before the greeting), the greeting, the message, and the sign-off and
+    name. "" where they cannot. Paragraphs inside the message cannot be told apart from
+    sentences, so the message stays one paragraph."""
+    t = str(text or "").strip()
+    if not t or "\n" in t:
+        return ""
+    subject = ""
+    if t.startswith(SUBJECT_LINE):
+        rest = t[len(SUBJECT_LINE):].strip()
+        m = re.search(r"\s((?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))\b)", rest)
+        if not m or not rest[:m.start()].strip():
+            return ""
+        subject, t = rest[:m.start()].strip(), rest[m.start():].strip()
+    g = _GREETING.match(t)
+    if not g:
+        return ""
+    greeting, body = g.group(1), g.group(2)
+    end = _SIGN_OFF.match(body)
+    lines = [greeting, end.group(1) if end else body]
+    if end:
+        lines.append(end.group(2) + "\n" + end.group(3))
+    if not subject and not end:
+        return ""
+    out = "\n\n".join(lines)
+    return f"{SUBJECT_LINE} {subject}\n\n{out}" if subject else out
+
+
+def flattened_drafts(contacts=None) -> list[tuple[str, str]]:
+    """(contact id, the draft with its lines back) for each draft waiting on a card
+    (documents/network/<id>/draft.md) that is an email run together on one line. A first
+    note under its WAITS ON A READ or CARD ONLY line is no email and is left as it is."""
+    import glob
+    book = {str(c.get("contact_id") or "").strip(): c
+            for c in (load_contacts() if contacts is None else contacts)}
+    out = []
+    for f in sorted(glob.glob(person.state("documents", "network", "*", "draft.md"))):
+        cid = os.path.basename(os.path.dirname(f))
+        try:
+            with open(f, encoding="utf-8") as fh:
+                raw = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        c = book.get(cid) or {}
+        if not flattened_email(raw, email=channel_of(c) == "email" if c else False):
+            continue
+        fixed = unflattened_email(raw)
+        if fixed:
+            out.append((cid, fixed))
+    return out
+
+
 def _first_out(threads, cid) -> int | None:
     """The index in `threads` of the latest message logged to them: by date, file order
     only for a tie. By file position alone, an older message the export import appended at
@@ -6528,6 +6607,10 @@ def platform_budget(contacts, threads, today, inmail_balance=None, index=None) -
 
 def _platform_budget(contacts, threads, today, inmail_balance=None, index=None) -> dict:
     today = _need_date(today, "today")
+    # The plan and limits as the person's settings say now: schema.PLAN was the plan read at
+    # import, so a plan changed on the page was reported as the old one in a process that
+    # ran on, beside limits already read afresh.
+    limits = schema.limits_now()
     index = by_contact(threads) if index is None else index
     week_start = today - datetime.timedelta(days=today.weekday())
     week_end = week_start + datetime.timedelta(days=6)
@@ -6537,7 +6620,7 @@ def _platform_budget(contacts, threads, today, inmail_balance=None, index=None) 
     requests = connection_requests(contacts, threads, index)
     connections = sum(1 for _, d in requests if week_start <= d <= week_end)
     connections_today = sum(1 for _, d in requests if d == today)
-    inmail_limit = schema.LIMITS["inmail_credits_per_month"]
+    inmail_limit = limits["inmail_credits_per_month"]
     inmail = _inmails_left(contacts, threads, today, month_start, month_end, inmail_limit,
                            recorded_inmails(today) if inmail_balance is None else inmail_balance,
                            index)
@@ -6549,7 +6632,7 @@ def _platform_budget(contacts, threads, today, inmail_balance=None, index=None) 
             queued[channel_of(contact)] += 1
     # A free account's personalised notes run out within the month; after that a
     # request goes without a note and the message follows the acceptance.
-    notes_limit = schema.LIMITS.get("personal_notes_per_month")
+    notes_limit = limits.get("personal_notes_per_month")
     # Only a request that carried a note spends one: five requests sent with no note said
     # "this month's personalised notes are used up" (2026-10-21). A request whose words were
     # not seen, or whose row the log has not reached yet, may have had one and counts.
@@ -6562,7 +6645,7 @@ def _platform_budget(contacts, threads, today, inmail_balance=None, index=None) 
     notes_left = None if notes_limit is None else max(notes_limit - notes_sent, 0)
     note = NO_NOTES_LEFT if notes_left == 0 else ""
     return {
-        "plan": schema.PLAN,
+        "plan": schema.plan(fresh=True),
         "queued_unsent": queued,
         "personal_notes_limit": notes_limit,
         "personal_notes_left": notes_left,
@@ -6577,8 +6660,8 @@ def _platform_budget(contacts, threads, today, inmail_balance=None, index=None) 
         "inmails_left": inmail["inmails_left"],
         "inmails_refunded": inmail["inmails_refunded"],
         "inmails_source": inmail["inmails_source"],
-        "connection_note_chars": schema.LIMITS["connection_note_chars"],
-        "inmail_words": schema.LIMITS["inmail_words"],
+        "connection_note_chars": limits["connection_note_chars"],
+        "inmail_words": limits["inmail_words"],
         "note": note,
         "inmail_note": "" if inmail_limit else NO_INMAIL,
     }
@@ -6770,6 +6853,23 @@ def main(argv=None) -> int:
               + ("given its proper name" if "--apply" in argv else "to put right; --apply"))
         for row, proper in fixed[:40]:
             print(f"  {row.get('contact_id')}: {proper}")
+        return 0
+    if argv[:1] == ["emails-unflattened"]:
+        # The one-off repair (Profile upgrade: email-drafts-lines): each email draft run
+        # together on one line gets its subject, greeting and sign-off on their own lines.
+        found = flattened_drafts()
+        if "--dry" in argv:
+            print(len(found))
+            return 0
+        if "--apply" in argv:
+            for cid, fixed in found:
+                path = person.state("documents", "network", cid, "draft.md")
+                with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(fixed + "\n")
+        print(f"emails-unflattened: {len(found)} email draft(s) run together on one line "
+              + ("given their lines back" if "--apply" in argv else "to put right; --apply"))
+        for cid, _fixed in found[:40]:
+            print(f"  {cid}")
         return 0
     if argv[:1] == ["linkedin-limits"]:
         return _cli_linkedin_limits(argv[1:])

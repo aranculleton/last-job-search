@@ -393,8 +393,18 @@ else
       && "$(floor_bin)" -m pip install -q pytest >/dev/null 2>&1
   fi
   FLOOR_ENV_PY="$(floor_bin)"
+  # The whole suite again, in the same parallel workers as the main run: in one process it
+  # was the longest leg of the maintainer's check, run after the suite had already passed.
+  # Nothing is left out, so the floor still catches what only 3.9 trips on.
+  FLOOR_PAR=""
+  if [ -n "$PAR" ]; then
+    "$FLOOR_ENV_PY" -c "import xdist" >/dev/null 2>&1 \
+      || "$FLOOR_ENV_PY" -m pip install -q pytest-xdist >/dev/null 2>&1 || true
+    "$FLOOR_ENV_PY" -c "import xdist" >/dev/null 2>&1 && FLOOR_PAR="$PAR"
+  fi
   if "$FLOOR_ENV_PY" -c "import pytest" >/dev/null 2>&1; then
-    app_check run "$FLOOR_NAME" "$FLOOR_ENV_PY" -m pytest tests -q -p no:cacheprovider
+    # shellcheck disable=SC2086
+    app_check run "$FLOOR_NAME" "$FLOOR_ENV_PY" -m pytest tests -q -p no:cacheprovider $FLOOR_PAR
     if [ -d profile/tests ] && { [ "$DATA_ONLY" = "0" ] || printf '%s\n' "$CHANGED" | grep -q '^profile/tests/'; }; then
       if [ "$QUICK" = "1" ]; then
         skip "$FLOOR_NAME, profile/tests" "--quick: your own tests ran once above"

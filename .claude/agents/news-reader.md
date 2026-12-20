@@ -16,8 +16,10 @@ only reason you exist: do the searches, return the lines, stop.
 - **The searches**, numbered (`[1] ... | [2] ...`), at most eight in all. Today's come first,
   from the person's own state: employers they are in process with or talking to, then what
   the person's brief watches, in their own words (a rule, a pay deal, their local market, an
-  employer group). Then **the wider ones** (after "the wider:"): the same subjects and their
-  local job market with no month on them, to reach back a week and a month.
+  employer group). Then **the wider ones** (after "the wider:"): their local job market
+  first, which has news every week, then the same subjects with no month on them, to reach
+  back a week and a month. A small employer often has no news at all: the market searches
+  are where your three items come from then.
 - **Today's date**, then **the since date**, then **two earlier dates**: a week back and a
   month back.
 - **The links already sent** in earlier briefs: never return one of them again.

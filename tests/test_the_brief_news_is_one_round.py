@@ -143,6 +143,23 @@ def test_news_about_an_employer_kind_the_person_ruled_out_is_left_out(state, mon
     assert len(carried) == 1 and "nursing seats" in carried[0]
 
 
+def test_a_declined_employer_named_among_others_leaves_the_story_in(state, monkeypatch):
+    """A story across several banks was left out because one of them was declined (a person's
+    brief, 2026-12): only an item about the declined employer itself is left out."""
+    monkeypatch.setattr(bar, "EXCLUDED_RULES", [])
+    monkeypatch.setattr(bar, "DECLINED", {"harrow bank": "declined by the candidate"})
+    src = " (Example Times, 2026-11-11, https://example.com/%s). A point for any interview."
+    wide = ("Big banks including Fernhill Bank, Harrow Bank and Oakmere Bank tighten office "
+            "rules" + src % "a")
+    wide2 = "Harrow Bank, Fernhill Bank and Oakmere Bank tighten office rules" + src % "b"
+    about = "Harrow Bank opens a hub in Leeds" + src % "c"
+    about2 = "The Harrow Bank board backs a new hub" + src % "d"
+    at = "Office rules tighten at Harrow Bank from January" + src % "e"
+    assert brief.ruled_out(wide) == "" and brief.ruled_out(wide2) == ""
+    for line in (about, about2, at):
+        assert brief.ruled_out(line) == "declined by the candidate", line
+
+
 def test_on_the_real_path_the_example_persons_excluded_sector_never_reaches_the_record(tmp_path):
     """The example person rules out gambling and tobacco employers (profile.example)."""
     state = str(tmp_path / "state")

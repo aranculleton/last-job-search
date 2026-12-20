@@ -1424,6 +1424,13 @@ def end_of_batch(chat: str, message: str, now) -> list[str]:
     import person
     out: list[str] = []
     root = person.state()
+    # The wake's cost first, so the save takes it: written after, it was left uncommitted, and
+    # the cloud's end-of-turn check held the turn for it every time (a person's copy, 2026-12).
+    try:
+        import helper_usage
+        helper_usage.record("wake", app_listen.this_chat("") or app_listen.this_chat(chat), now)
+    except Exception:  # noqa: BLE001  the log never stops a wake
+        pass
     try:
         import land
         if land.git_dir(root) and not land._the_app(root):
@@ -1435,11 +1442,6 @@ def end_of_batch(chat: str, message: str, now) -> list[str]:
             if code != 0:
                 out.append(buf.getvalue().strip())
     except Exception:  # noqa: BLE001  never a reason the page is not answered
-        pass
-    try:
-        import helper_usage
-        helper_usage.record("wake", app_listen.this_chat("") or app_listen.this_chat(chat), now)
-    except Exception:  # noqa: BLE001  the log never stops a wake
         pass
     return [ln for ln in out if ln]
 
@@ -2896,7 +2898,8 @@ TIDY_GIVE = ("list_sessions (mine: true; after_id until has_more is false) and l
              "any other it needs), each with "
              "id, title, origin, session_status and updated_at, and for each task id, name, "
              "enabled, persistent_session_id, cron_expression, run_once_at, created_at, "
-             "last_run and prompt: the plan reads nothing else. Do what it prints.")
+             "last_run and prompt (whole or left out, never cut short: a shortened prompt is "
+             "never mended): the plan reads nothing else. Do what it prints.")
 TIDY_COMPLETED = (" This week's sweep: list_triggers with include_completed: true, so the one-off "
                   "tasks that have fired are found and the app's own cleaned away.")
 TIDY_SAID = ("tidy: once today, after this wake's work and asking nobody: the app's own "
@@ -2994,7 +2997,8 @@ WAKE_READS = ("actions", "receipts", "work", "beats", "holds", "meta", "screen",
 # another chat took the page or holds something claimed in it, and a new read and wake leave
 # that to it. Nothing in the copy has changed before such a batch is accepted.
 SEND = {"move": "the page's records take their new names, once",
-        "listen": "the check-in: this chat answers the page",
+        "listen": "required, never skipped: the check-in that keeps this chat the one "
+                  "answering the page",
         "taps": "what the person did, claimed",
         "applied": "what the person did, applied, with its receipts",
         "work": "the work below, claimed"}
@@ -3579,6 +3583,11 @@ def asked_first_lines(items: list, dump: str, chat: str, url: str,
     return out
 
 
+# route() outcomes that need nothing of this chat: nothing waits, the computer's own chat
+# takes it or is taking one already, or was rung for it lately.
+NOTHING_TO_ROUTE = ("none", "computer chat", "computer busy", "computer chat rung")
+
+
 def computer_line(db: dict, chat: str, now, dump: str) -> str:
     """The `computer:` line a wake prints while work waits for the person's computer (queued,
     or a chat there to put away), with exactly what to do, or "" (local review 1)."""
@@ -3589,6 +3598,16 @@ def computer_line(db: dict, chat: str, now, dump: str) -> str:
         return ""
     if not w["queued"] and not w["finished"]:
         return ""
+    # Printed only where routing would do something: a step printed for work the computer's
+    # own chat was already taking (or for a chat its own chat puts away) did nothing, and
+    # helpers learnt to skip it, the needed ones too (a person's chats, 2026-12). Decided by
+    # route() itself, with no list of computers or tools, which none of these outcomes reads.
+    try:
+        r = computer.route(db, now, chat=chat, kind="cloud")
+    except Exception:  # noqa: BLE001  unsure: print the step
+        r = {}
+    if str(r.get("route") or "") in NOTHING_TO_ROUTE:
+        return ""
     what = []
     if w["queued"]:
         n = len(w["queued"])
@@ -3598,7 +3617,8 @@ def computer_line(db: dict, chat: str, now, dump: str) -> str:
     if w["finished"]:
         n = len(w["finished"])
         what.append(f"{n} chat{'s' if n != 1 else ''} there to put away")
-    return ("computer: " + "; ".join(what) + ". Once this wake's batches are sent, route it: "
+    return ("computer: " + "; ".join(what) + ". Required, once this wake's batches are sent "
+            "(this turn, never skipped): "
             f"python3 tools/computer.py route \"{dump}\" --chat {chat} --tools \"<this chat's "
             "tool names, comma separated>\" (with --envs <file> where this chat has "
             "list_environments, its answer saved to that file), and do what it prints: its "

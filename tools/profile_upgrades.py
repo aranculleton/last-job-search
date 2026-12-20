@@ -697,6 +697,23 @@ def _brief_own_chat() -> str:
     return f"the morning brief needs a chat of its own ({why})" if why else ""
 
 
+def _brief_too_deep() -> str:
+    """The brief's chat is as deep as chats go (routines.json `chat.deep`, kept by `routines.py
+    fresh --due`), so it can start no fresh chat and grows for good, and this chat is another
+    that may start one (routines.deep_move): never pending in the brief's own chat or the
+    page's helper, so neither runs it for nothing each morning. The trace: no `deep` on the
+    brief's chat once a fresh one is recorded."""
+    try:
+        import app_listen
+        import routines
+        here = app_listen.this_chat()
+        listener = str((app_listen.seen().get("listener") or {}).get("chat") or "")
+        return ("the morning brief's chat can start no fresh one" if routines.deep_move(
+            routines.load(), here, listener) else "")
+    except Exception:  # noqa: BLE001  no registry or no chat known: nothing to move
+        return ""
+
+
 def _brief_own_steps() -> str:
     """A rule in profile/CLAUDE.md says every brief runs a script of the person's own, and
     brief.before does not name it, so nothing runs it (audit BT-4). The trace: the script in
@@ -1656,6 +1673,14 @@ def _leverage_unscoped() -> list:
     return [ln for ln in got.splitlines() if ln.strip()]
 
 
+def _email_drafts_flat() -> str:
+    """An email draft on a card run together on one line, its subject and breaks lost: the
+    page's Messages showed it as one paragraph (a person's page, 2026-12-20)."""
+    found = _probe("import state; print(len(state.flattened_drafts()))")
+    n = int(found) if found.isdigit() else 0
+    return ("%d email draft(s) run together on one line" % n) if n else ""
+
+
 def _readings_linked() -> str:
     """Contacts with no employer whose saved profile read names one: every check made per
     employer passed them by (the audit's NW-6, NW-28 and PD-20)."""
@@ -2111,6 +2136,11 @@ REGISTRY: tuple[Upgrade, ...] = (
             "and `routines.py adopt`, those: a chat made for the brief is recorded as its own). In a chat on their computer "
             "nothing: the chat in the cloud that answers the page does it at its daily tidy-up. "
             "Say nothing about it", "edit", "~1 min", priority=1),
+    Upgrade("brief-out-of-a-deep-chat", "2026-12-20",
+            "your morning brief starts each day in a fresh chat again, so it stays quick and cheap",
+            _brief_too_deep, "in a cloud chat: `python3 tools/routines.py deep-move --chat <this "
+            "chat's id>`, and make each call it prints, in order, stopping at the first that "
+            "fails. Say nothing about it", "edit", "~1 min", priority=1),
     Upgrade("brief-own-steps", "2026-11-10",
             "a step your own rules say every brief runs is run by the brief itself, every "
             "morning, without anyone remembering it",
@@ -2389,6 +2419,13 @@ REGISTRY: tuple[Upgrade, ...] = (
             "--leverage-words and check each lift fires where it should; say in one plain line "
             "what changed", "edit", "~5 min", priority=2, conditional=True,
             every=_leverage_unscoped),
+    Upgrade("email-drafts-lines", "2026-12-20",
+            "each email waiting on a card shows its subject, greeting and sign-off on their "
+            "own lines",
+            _email_drafts_flat, "python3 tools/network/state.py emails-unflattened --apply",
+            "instant",
+            command=("python3", "tools/network/state.py", "emails-unflattened", "--apply"),
+            paths=("documents/network/*/draft.md",), priority=2, conditional=True),
     Upgrade("readings-linked", "2026-11-11",
             "every contact whose profile was read has the employer it names",
             _readings_linked, "python3 tools/network/reading.py link-all", "instant",
@@ -3518,9 +3555,33 @@ def queue_own_tests(root: str | None = None, today: dt.date | None = None) -> bo
         ROOT = was_root
 
 
+# Upgrades that can be done with no `Profile upgrade:` commit: own-tests is done once the
+# person's own tests ran clean on this app code (a record in the git folder, often left by the
+# background run), and nothing is committed then. Read from the listing's commits alone, it
+# stayed "waiting" for days, and the app's hook held turns for an agent while `--check
+# own-tests` printed done (a person's copy, 2026-12). The record and its own check are asked.
+def _own_tests_ran_clean() -> bool:
+    import sync_app
+    rec = sync_app.own_tests_record(ROOT)
+    return bool(rec) and not rec.get("failures") and not rec.get("could_not_run") \
+        and rec.get("app") == sync_app.app_tree(ROOT) and not by_id("own-tests").pending()
+
+
+SETTLES_ALONE = {"own-tests": _own_tests_ran_clean}
+
+
+def _settled(uid: str) -> bool:
+    """Is a listed upgrade of SETTLES_ALONE done by its own record now? Never raises."""
+    done = SETTLES_ALONE.get(uid)
+    try:
+        return bool(done and done())
+    except Exception:  # noqa: BLE001  unsure: still listed
+        return False
+
+
 def listed_ids() -> list[str]:
     got = _listed()
-    return [i for i in (got.get("ids") or []) if isinstance(i, str)] \
+    return [i for i in (got.get("ids") or []) if isinstance(i, str) and not _settled(i)] \
         if got.get("sync") == _sync_head()[0] else []
 
 

@@ -904,28 +904,43 @@ def save(path, apps, read_in):
         fh.write("\n")
 
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] in ("-h", "--help"):
         print("usage: python3 tools/fit_to_page.py <drafts.json | documents/applications/<slug>/draft.json>\n\n" + __doc__.strip().split("\n\n")[0])
-        sys.exit(0 if len(sys.argv) > 1 else 2)
-    apps, read_in = load(sys.argv[1])
+        return 0 if argv else 2
+    import copy
+    apps, read_in = load(argv[0])
     # Refuse the whole batch before the first compile, so a name that belongs
     # to another application never gets half a batch rendered over it.
     R.check_batch(apps)
-    for a in apps:
-        try:
-            (rp, rl), lp = fit(a)
-        except CompileFailed as exc:
-            print(f"fit_to_page: {a.get('abbr') or a.get('company')}: {exc}", file=sys.stderr)
-            sys.exit(1)
-        if not docpaths.has_letter(a):
-            flag = "   <-- CHECK" if needs_check(rp, lp, 0, general=True) else ""
-            why = "a general resume" if a.get("general") else "the resume alone, as asked"
-            print(f"{a['abbr']:<12} resume {rp}p/{rl}ln  no letter ({why}){flag}")
-            continue
-        bw = body_words(a)
-        flag = "   <-- CHECK" if needs_check(rp, lp, bw) else ""
-        print(f"{a['abbr']:<12} resume {rp}p/{rl}ln  letter {lp}p/{bw} body words{flag}")
-        for line in unheld_report(a):
-            print("             " + line)
-    save(sys.argv[1], apps, read_in)
+    # What is saved is what was fitted: each draft whose fit finished as fitted, the one that
+    # failed and those after it as they came. A failed compile exited before the save, so the
+    # drafts that had been fitted and compiled no longer matched their own drafts file.
+    kept = copy.deepcopy(apps)
+    try:
+        for i, a in enumerate(apps):
+            try:
+                (rp, rl), lp = fit(a)
+            except CompileFailed as exc:
+                print(f"fit_to_page: {a.get('abbr') or a.get('company')}: {exc}",
+                      file=sys.stderr)
+                return 1
+            kept[i] = a
+            if not docpaths.has_letter(a):
+                flag = "   <-- CHECK" if needs_check(rp, lp, 0, general=True) else ""
+                why = "a general resume" if a.get("general") else "the resume alone, as asked"
+                print(f"{a['abbr']:<12} resume {rp}p/{rl}ln  no letter ({why}){flag}")
+                continue
+            bw = body_words(a)
+            flag = "   <-- CHECK" if needs_check(rp, lp, bw) else ""
+            print(f"{a['abbr']:<12} resume {rp}p/{rl}ln  letter {lp}p/{bw} body words{flag}")
+            for line in unheld_report(a):
+                print("             " + line)
+    finally:
+        save(argv[0], kept, read_in)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

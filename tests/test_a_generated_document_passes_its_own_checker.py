@@ -114,7 +114,6 @@ def test_a_banned_phrase_said_another_way_and_an_employers_initials_are_refused(
 
 def test_a_follow_up_says_only_what_they_offered(prof):
     import compose
-    import followup_drafts
     _book([_contact("dunmore", "Rafe Dunmore", status="awaiting_reply")], [
         {"contact_id": "dunmore", "date": "2026-09-16", "direction": "in", "channel": "message",
          "scenario": "reply", "full_text": "Happy to connect you with a recruiter if "
@@ -127,11 +126,6 @@ def test_a_follow_up_says_only_what_they_offered(prof):
             "Quillon Networks, and I'd still be glad of that.")
     rules = {v.rule for v in compose.validate(said, "nudge", contact="dunmore", today=TODAY)}
     assert "not_in_their_messages" in rules
-    offer = {"full_text": "Happy to connect you with a recruiter if something appeals."}
-    reason, close = followup_drafts.offer_words(offer)
-    assert "refer" not in reason and "put me in touch" in reason
-    assert followup_drafts.offer_words({"full_text": "I can refer you if one opens."})[0] \
-        == followup_drafts.OFFER_REASON
 
 
 def test_a_connection_request_with_no_note_is_never_a_reply_owed(prof):

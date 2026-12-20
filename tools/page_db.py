@@ -1235,14 +1235,6 @@ def retried(item: dict, at: str, tab: str = "") -> dict:
             **{k: None for k in ASKED + HELD}}
 
 
-def stop_tapped(item: dict, at: str) -> dict:
-    """The person's Stop (the page's stopWork writes this): work nobody has taken stops at once,
-    ended as any work ends; work a chat holds is asked to stop, and that chat ends it."""
-    if str(item.get("status") or "queued") == "queued":
-        return dict(ended(item, "stopped", at), stop_asked=True)
-    return {"stop_asked": True}
-
-
 def applied(item: dict, fields: dict) -> dict:
     """`item` as the store holds it once `fields` are written: None and a delete clear a field.
     For a folder kept as the write will leave it (_keep_dump)."""

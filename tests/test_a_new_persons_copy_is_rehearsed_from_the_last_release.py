@@ -122,3 +122,16 @@ def test_a_page_that_is_due_with_no_build_printed_fails_the_rehearsal(tmp_path):
     rehearse_sync._page_plan(reh, "cloud", str(tmp_path), {}, str(tmp_path),
                              "app start: set up\nClaude, do this:\n1. Carry on.\n")
     assert reh.steps == []
+
+
+def test_a_copy_from_before_the_start_command_is_rehearsed_its_own_way(tmp_path):
+    """A copy made before 4.0.0 has no start command: its CLAUDE.md said to run the sync, and
+    the rehearsal of one stopped at a start it did not have and never took the update (the
+    update audit, 2026-12-20)."""
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "app.py").write_text('ap.add_parser("view")\n', encoding="utf-8")
+    steps = [cmd[1:3] for _step, cmd in rehearse_sync.first_steps(str(tmp_path))]
+    assert steps == [["tools/sync_app.py"], ["tools/app.py", "start"]]
+    (tmp_path / "tools" / "app.py").write_text('ap.add_parser("start")\n', encoding="utf-8")
+    steps = [cmd[1:3] for _step, cmd in rehearse_sync.first_steps(str(tmp_path))]
+    assert steps == [["tools/app.py", "start"]]

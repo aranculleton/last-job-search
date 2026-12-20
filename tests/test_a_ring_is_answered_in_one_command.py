@@ -145,7 +145,8 @@ def parts(said):
     return [why.split(". Refused")[0].split("; ") for _, why in sends(said)]
 
 
-CHECK_IN, TAPS, APPLIED, WORK = ("the check-in: this chat answers the page",
+CHECK_IN, TAPS, APPLIED, WORK = ("required, never skipped: the check-in that keeps this chat "
+                                 "the one answering the page",
                                  "what the person did, claimed",
                                  "what the person did, applied, with its receipts",
                                  "the work below, claimed")
