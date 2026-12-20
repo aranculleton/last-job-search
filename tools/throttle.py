@@ -952,13 +952,31 @@ def sightings(entries: dict, today: str = "", index: tuple | None = None):
 
 
 def _read_do_not_target(path: str = DO_NOT_TARGET) -> dict | None:
-    """do_not_target.json as read, or None when there is none or it cannot be read."""
+    """do_not_target.json as read, or None when there is none (or it is empty). One that is
+    there but cannot be read raises csv_store.Unreadable, naming it: read as no file, it
+    silently let through every employer it held back."""
+    import csv_store
     try:
         with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
+            text = fh.read()
+    except FileNotFoundError:
         return None
-    return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        text = None
+    data = None
+    if text is not None:
+        if not text.strip():
+            return None
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = None
+    if isinstance(data, dict):
+        return data
+    raise csv_store.Unreadable(
+        f"{os.path.basename(path)} cannot be read, so nothing was searched rather than let "
+        "through the employers it holds back. Put it right (or delete it to hold nobody "
+        "back), then run this again.")
 
 
 # An entry with no review_after is looked at again this long after the day it was recorded,

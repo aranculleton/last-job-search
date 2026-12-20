@@ -445,3 +445,14 @@ def test_a_reply_the_person_asked_for_is_saved_at_an_employer_they_turned_down(s
                     "--today", "2026-10-25")
     assert code == 0 and "check: passed" in out, out
     assert "turned down" not in out
+
+
+def test_prepare_refuses_an_empty_message_and_logs_nothing(search):
+    """A helper opening a contact for a draft already written ran prepare with an empty
+    message; a blank inbound line must never reach the log. finish alone puts the draft on."""
+    before = rows_for(search, LARKSPUR)
+    for empty in ("", "  \n\n"):
+        code, out = run(search, "tools/network/reply.py", "prepare", LARKSPUR, "--text-file",
+                        write(search, "empty.txt", empty), "--today", "2026-10-25")
+        assert code == 2 and "REFUSED, nothing logged" in out and "finish" in out, out
+    assert rows_for(search, LARKSPUR) == before

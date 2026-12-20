@@ -465,6 +465,12 @@ def _rule(data: dict, url: str, reason: str, title: str = "", company: str = "",
         index = {norm(u) or u: u for u in data["seen"]}
     k = index.setdefault(n, n)
     entry = data["seen"].get(k) or {}
+    # A person's own set-aside is theirs: a ruling on the rules never writes over it. Written
+    # over, it took basis "rules", was judged again against today's rules and could be back
+    # on Jobs at the next build.
+    if basis != "person" and entry.get("basis") == "person" and \
+            entry.get("status") == "excluded":
+        return entry
     day = today or person.today().isoformat()
     entry.update({"url": entry.get("url") or url, "title": title or entry.get("title", ""),
                   "company": company or entry.get("company", ""), "status": "excluded",

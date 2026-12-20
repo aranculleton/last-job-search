@@ -960,12 +960,59 @@ def grown_here(now: dt.datetime | None = None) -> str:
         pass
     if history_tokens() < RENEW_TOKENS and grown_tokens() < RENEW_GROWTH:
         return ""
+    # renewal()'s other gates this checkout can read: a chat refused new chats for nesting,
+    # and a hand-over asked for lately, make none however often the page is drawn.
+    if nested(chat) or _within(got.get("renewed_at"), now, RENEW_RETRY_S):
+        return ""
+    # Already grown at its last page update, which handed nothing on, and nothing the page
+    # draws from has changed since: another update would hand nothing on either. Each one
+    # this line asked for cost 100,000 to 150,000 tokens of reads for nothing (a person's
+    # copy, 2026-12). Keyed on the data (the copy's newest commit), never the time alone.
+    kept = got.get("grown_viewed") if isinstance(got.get("grown_viewed"), dict) else {}
+    key = page_data_key()
+    if key and kept.get("chat") == chat and kept.get("key") == key:
+        return ""
     told = _time(got.get("grown_told_at"))
     if told is not None and (now - told).total_seconds() < RENEW_RETRY_S:
         return ""
     got["grown_told_at"] = _stamp(now)
     _save_seen(got)
     return GROWN_LINE.format(chat=chat)
+
+
+def _within(stamp, now: dt.datetime, secs: float) -> bool:
+    t = _time(stamp)
+    return t is not None and (now - t).total_seconds() < secs
+
+
+def page_data_key() -> str:
+    """What the page is drawn from in this copy, as one key: its newest commit (every change
+    to the person's files and every finished piece of work is saved as one). "" where it
+    cannot be told: then nothing is taken as unchanged."""
+    import person
+    try:
+        r = subprocess.run(["git", "-C", person.state(), "rev-parse", "HEAD"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _grown_viewed(chat: str) -> None:
+    """A page update by this grown chat handed nothing on: kept with the data it drew, so
+    grown_here asks for no other until that data changes. Never raises."""
+    try:
+        if history_tokens() < RENEW_TOKENS and grown_tokens() < RENEW_GROWTH:
+            return
+        key = page_data_key()
+        if not key:
+            return
+        got = seen()
+        got["grown_viewed"] = {"chat": chat, "key": key}
+        _save_seen(got)
+    except Exception:  # noqa: BLE001  never a reason a page update stops
+        pass
 
 
 def retired_here(chat: str = "") -> bool:
@@ -1086,6 +1133,8 @@ def view_renewal(db: dict, chat: str, now: dt.datetime, queued: bool = False) ->
                         for_other=True)
         return [renew_line(renew, now)] if renew else []
     renew = renewal(rec, db, chat, now, scheduled=scheduled)
+    if not renew:
+        _grown_viewed(chat)
     return [renew_line(renew, now)] if renew else []
 
 

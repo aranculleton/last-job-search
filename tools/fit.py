@@ -681,33 +681,37 @@ def blend(jobs, tracker: str | None = None, contacts: str | None = None,
     # lottery ticket", and a referral is precisely what stops it being one: the
     # resume gets read by a person instead of a queue. So a warm route both adds
     # points and exempts the role from the floor's demotion.
+    import csv_store
+    import throttle
+    from company_key import key as _ckey
+    warm = {}
     try:
-        import throttle
-        from company_key import key as _ckey
         if contacts or threads:
             contacts = contacts or throttle.CONTACTS
             rows = throttle._contact_rows(contacts)
             tp = threads or throttle.threads_beside(contacts)
-            import csv_store
             log = csv_store.read_rows(tp) if tp and os.path.exists(tp) else []
             warm = throttle.warm_routes(contacts, rows=rows, live=throttle._derived_statuses(
                 rows, tp), threads=log) if rows else {}
         else:
             warm = throttle.warm_routes()
-    except Exception as e:
-        import csv_store
-        if isinstance(e, csv_store.Conflicted):
-            raise                       # refused, never read as contacts: say which file
-        warm, _ckey = {}, None
-    interviewed = ((interviewed_at(tracker) if tracker else interviewed_at())
-                   if _ckey else {})
+    except csv_store.Conflicted:
+        raise                           # refused, never read as contacts: say which file
+    except FileNotFoundError:
+        pass                            # no contact book yet: nobody to lift a job for
+    except Exception:  # noqa: BLE001  said, and the round goes on without the lift
+        # Swallowed, every referral lift dropped with nothing said, and the bonus for an
+        # employer that interviewed the person went with it (it waited on the same key).
+        print("fit: the people you know at each employer could not be read, so no job was "
+              "lifted for a live contact this time.", file=sys.stderr)
+    interviewed = interviewed_at(tracker) if tracker else interviewed_at()
 
     out = []
     for j in jobs:
-        route = warm.get(_ckey(j.get("company")), []) if _ckey else []
+        route = warm.get(_ckey(j.get("company")), [])
         # Known before scoring, so the gap-softening a live contact earns
         # (W_WARM) applies; attached only afterwards, it never did in a round.
-        before = interviewed.get(_ckey(j.get("company"))) if _ckey else None
+        before = interviewed.get(_ckey(j.get("company")))
         lifts = ([(REFERRAL_BONUS, "live contact at this employer (%s), so this is not a cold "
                                    "application" % route[0]["name"])] if route else []) \
             + ([(INTERVIEWED_BONUS, "they interviewed you before (%s)" % before)]

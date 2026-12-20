@@ -17,7 +17,8 @@ anywhere. A finding is printed for Claude to put in front of the person before a
 else; a clean check says so in one line.
 
     python3 tools/app_watch.py            # what sync_app.py runs; a no-op in anyone else's repo
-    python3 tools/app_watch.py --all      # everything again, and every match listed
+    python3 tools/app_watch.py --all      # everything again, and every match listed; bounded
+                                          # (ALL_BUDGET_S): run again, it carries on
 
 Exit 0 clean or not the maintainer's repo, 1 with findings, 2 when the app could not be
 reached. What it has scanned is remembered in .git/ljs-app-watch.json, never committed.
@@ -185,6 +186,12 @@ def _text_findings(label: str, text: str, tokens) -> list[str]:
 
 BUDGET_S = 200    # a look's own time, inside the sync's five minutes for it
 CARRIES_ON = "the next sync carries on"
+# `--all` is run by a chat in the foreground, whose commands are stopped at a minute or two:
+# it read every branch again in one go and was killed past 60 seconds with nothing said (a
+# person's chats, 2026-12). It stops between branches at ALL_BUDGET_S, keeps what it read and
+# found (all_partial in the state), and the same command carries on from there.
+ALL_BUDGET_S = 45
+ALL_CARRIES = "run the same command again: it carries on from there"
 PER_PAGE = 50     # API's per_page
 # Pages of pull requests read at most in one look: ten requests of the sixty an hour
 # GitHub allows a reader with no account, and five hundred pull requests.
@@ -254,6 +261,12 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     added = set() if fresh or state.get("tokens") == digest else \
         {n for n, h in enumerate(hashes, 1) if h not in known}
     seen = set() if fresh else set(state.get("blobs") or [])
+    partial = state.get("all_partial") if everything else None
+    carried: list[str] = []
+    found_before: set[str] = set()       # the files the carried findings are in
+    if isinstance(partial, dict) and partial.get("tokens") == digest:
+        seen, carried = set(partial.get("blobs") or []), list(partial.get("findings") or [])
+        found_before = set(partial.get("found") or [])
     # What was read before is read again for the entries the list gained, and only them.
     gained = [(p, n) for p, n in tokens if n in added]
     old_tips = [] if fresh or added else [s for s in state.get("tips") or []
@@ -292,8 +305,9 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
             hit = next((b for path, b in files.items() if f.startswith(path + ":")), "")
             source[findings[-1]] = "blob " + hit
     done_branches = set()
+    budget = ALL_BUDGET_S if everything else BUDGET_S
     for branch, files in sorted(by_branch.items()):
-        if time.monotonic() - began > BUDGET_S:
+        if time.monotonic() - began > budget:
             cut = True
             break
         done_branches.add(branch)
@@ -343,6 +357,16 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
                **({"tokens": digest, "entries": sorted(set(hashes)), "tips": [],
                    "prs_since": ""} if fresh else {})})
         findings, _aside = build_app.without_aside(findings, denylist, when, f"{REFS}master", ROOT)
+        if everything:
+            findings = list(dict.fromkeys(carried + findings))
+            # Every file read counts as read here, a finding's too: its finding is carried.
+            read = seen | {b for b, br in todo.values() if br in done_branches}
+            found = found_before | {source[f][5:] for f in source if f in findings
+                                    and source[f].startswith("blob ")}
+            _save({**_load(), "all_partial": {"tokens": digest, "blobs": sorted(read),
+                                              "findings": findings, "found": sorted(found)}})
+            return findings, (f"stopped at its time limit, {len(done_branches)} of "
+                              f"{len(by_branch)} branches checked so far; " + ALL_CARRIES)
         return findings, (f"{len(done_branches)} of {len(by_branch)} branches' new files checked "
                           "so far; " + CARRIES_ON)
     seen -= {b for files in again.values() for b in files.values() if "blob " + b in still}
@@ -353,6 +377,8 @@ def watch(everything: bool = False) -> tuple[list[str], str]:
     if leaky:
         newest = max([since] + [str(p.get("updated_at") or "") for p in prs
                                 if str(p.get("updated_at") or "") < leaky[0]])
+    findings = list(dict.fromkeys(carried + findings))
+    seen -= found_before             # read again by the next look while the finding stands
     _save({"tokens": digest, "entries": sorted(set(hashes)), "blobs": sorted(seen),
            "tips": sorted(set(heads.values())),
            "held_commits": sorted(k[7:] for k in still if k.startswith("commit ")),
@@ -416,6 +442,11 @@ def main(argv: list[str] | None = None) -> int:
     if summary.startswith("the app could not be reached"):
         print(f"App watch: {summary}; checked again on the next sync.")
         return 2
+    if everything and summary.endswith(ALL_CARRIES):
+        print(f"App watch --all: {summary}.")
+        for f in findings:
+            print(f"  - {f}")
+        return 3
     if findings:
         print(f"APP LEAK: {headline(findings)}. Claude: before anything else, tell the person "
               "this one line, and change nothing in the app without them.")

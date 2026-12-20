@@ -1906,9 +1906,15 @@ REACTION = re.compile("|".join([
     r"\bi\s+hate\s+(?:it|this|that|the|them|those|these|how|when)\b",
     r"\bnot (?:a )?fan\b",
     r"\b(?:too|way too)\s+(?:much|many)\b",
-    r"\b(?:too|so|very|really|way too)\s+(?:formal|long|short|wordy|stiff|robotic|generic|salesy"
+    r"(?<!\bis it )(?<!\bbe )\b(?:too|so|very|really|way too)\s+(?:formal|long|short|wordy|stiff|robotic|generic|salesy"
     r"|pushy|cringe\w*|rude|polite|indirect|vague|samey|stilted|corporate)\b",
-    r"\b(?:rude|cringe\w*|robotic|stilted|clunky|creepy|patroni[sz]ing)\b",
+    r"\b(?:cringe\w*|robotic|stilted|clunky)\b",
+    # Said of something shown, never asked about manners: "Is it rude to follow up twice?" and
+    # "would it be creepy to message her?" were held as reactions to a draft (a person's
+    # copy, 2026-12).
+    r"(?<!\bis it )(?<!\bit be )(?<!\bthat be )(?<!\bthis be )(?<!\bseem )(?<!\bseen as )"
+    r"(?<!\bconsidered )(?<!\bcome across as )\b(?:rude|creepy|patroni[sz]ing)\b"
+    r"(?!\s+(?:to|if|of|for|when|or)\b)",
     r"\b" + _ABOUT + r"(?:a bit |quite |pretty )?(?:awkward|weird|desperate|useless|pointless"
     r"|awful|terrible)\b",
     r"\breads? like\b",
@@ -1950,8 +1956,15 @@ REACTION = re.compile("|".join([
     # More ways of saying a draft is wrong, missed until they were said (the page chat's audit
     # of the maintainer's copy, 2026-12-09): "make it shorter", "not like that", "that was
     # wrong", "this is shit", "too cheesy", "cut the first line".
+    # "more" or "less" alone only with a word that says how it reads: "can you make it more
+    # likely I hear back?" and "make it more" asking about the search were held as reactions
+    # (a person's copy, 2026-12); "make it more upbeat" still counts.
     r"\bmake (?:it|this|that|them)\s+(?:a (?:bit|little)\s+)?(?:shorter|longer|simpler|clearer"
-    r"|warmer|softer|friendlier|punchier|tighter|crisper|plainer|less|more)\b",
+    r"|warmer|softer|friendlier|punchier|tighter|crisper|plainer)\b",
+    r"\bmake (?:it|this|that|them)\s+(?:a (?:bit|little)\s+)?(?:more|less)\s+(?!(?:likely|"
+    r"unlikely|of|than|often|money|time|interviews?|offers?|responses?|replies|chances?|jobs?|"
+    r"roles?|applications?|people|contacts?|matches|results?|visible|probable|possible|a|an|the"
+    r"|to|for|in|on|at|and|so|it|me|my|them|sense)\b)[a-z][\w-]*\b",
     r"^\W*(?:much\s+)?(?:shorter|simpler|punchier|tighter)\b[\s,.!]*(?:pls|please|plz)?\W*$",
     r"\bnot like (?:that|this)\b",
     r"\b(?:that|this|it)(?:'s| is| was) (?:just\s+)?(?:wrong|bad|awful|terrible|shit|crap|rubbish"
@@ -2994,6 +3007,10 @@ def _page_due(event: dict) -> str:
     return PAGE_DUE if owed else ""
 
 
+# A scheduled run the app made (routines._is_app_prompt): its prompt files take the update.
+_OWN_SYNC_RUN = re.compile(r"\s*Scheduled run:[^\n]*automation/prompts/")
+
+
 def _update_due(event: dict) -> str:
     """The day's update check, said beside the day's first message in any chat, a chat left
     open for weeks included: the line in CLAUDE.md asking for it was missed, and a copy
@@ -3006,6 +3023,13 @@ def _update_due(event: dict) -> str:
     if _WORK_CHAT.search(str(event.get("prompt") or "")) or _job_chat(event):
         # A chat started for one big job (tools/app.py child_prompt): the chat that answers
         # the page took the day's check, and a job must not take an update part way through.
+        return ""
+    if _scheduled_start(event) or _OWN_SYNC_RUN.match(str(event.get("prompt") or "")) \
+            or _wake_due(event):
+        # A scheduled run's own first steps take the day's update (app.py start --scheduled,
+        # or _common.md's step 2), as the Wake link's start does: said here too, the brief ran
+        # sync_app.py --if-stale a second time, a turn's step for nothing (a person's copy,
+        # 2026-12).
         return ""
     path = _path()
     if path is None or person.in_example(path):

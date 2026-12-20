@@ -8,8 +8,8 @@ example person the app's own tests run against.
 | Field | Value |
 |---|---|
 | **Name** | Morgan Ellis (they/them) |
-| **Location** | Manchester, UK |
-| **Right to work** | UK settled status. **No sponsorship required.** |
+| **Location** | Manchester, UK. Hybrid in Greater Manchester, remote in the UK; Leeds, Liverpool and Sheffield considered. |
+| **Right to work** | UK settled status (EU Settlement Scheme). **No sponsorship required**, now or in future. Not a British citizen. |
 | **Notice period** | **one month.** |
 | **Languages** | English (native) |
 
@@ -18,6 +18,16 @@ example person the app's own tests run against.
 > Operations analyst with seven years turning warehouse, transport and supplier data into
 > forecasts and decisions that move stock and vans, most recently cutting forecast error from
 > 22% to 14% across 2,400 SKUs. Works in Python, SQL and dbt, and reports in Power BI.
+
+## Technical Skills
+- **Primary:** SQL, Python (pandas, statsmodels), demand forecasting, inventory analytics
+- **Secondary:** dbt, Power BI, Tableau, Excel, Git
+
+## Deal-breakers
+- Roles requiring relocation outside the North West of England, other than remote UK roles
+- Roles requiring British nationality or a security clearance (settled status is neither)
+- Roles requiring Welsh as a job condition
+- Gambling and tobacco employers
 
 ## Personal Narrative (candidate's own words)
 

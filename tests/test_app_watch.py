@@ -318,3 +318,35 @@ def test_many_files_are_read_from_one_buffer_by_offset(tmp_path, monkeypatch):
     assert app_watch._files_findings(blobs, []) == []
     assert len(seen) == 300 and all(seen[f"d/f{i}.txt"].startswith(f"file {i}\n")
                                     for i in range(300))
+
+
+def test_all_is_bounded_and_carries_on_where_it_stopped(tmp_path, monkeypatch, capsys):
+    """`--all` read every branch again in one go and ran past a minute, so the chat's command
+    was stopped with nothing said (a person's chats, 2026-12). It now stops at ALL_BUDGET_S
+    between branches, says plainly how far it got and that the same command carries on, and
+    the next run starts where it stopped, so it finishes."""
+    app, _ = _setup(tmp_path, monkeypatch, "Thanks to Zorblax Quux.\n")
+    for n in range(3):
+        _git(app, "checkout", "-q", "-b", f"topic-{n}", "master")
+        (app / f"f{n}.md").write_text(f"Zorblax Quux, part {n}.\n")
+        _git(app, "add", "-A")
+        _git(app, "commit", "-qm", f"part {n}")
+    _git(app, "checkout", "-q", "master")
+    clock = iter(range(0, 10_000, 40))
+    monkeypatch.setattr(app_watch.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(app_watch, "ALL_BUDGET_S", 50)
+    code = app_watch.main(["--all"])
+    out = capsys.readouterr().out
+    assert "run the same command again" in out, out
+    seen = 0
+    for _ in range(6):
+        if code != 3 and "run the same command again" not in out:
+            break
+        code = app_watch.main(["--all"])
+        out = capsys.readouterr().out
+        seen += 1
+    assert code == 1 and "run the same command again" not in out, out
+    listed = [ln for ln in out.splitlines() if ln.startswith("  - ")]
+    assert len(listed) == 4, listed          # master's and each branch's, all in the end
+    # The finding's file is not marked read: the daily look still reports it while it stands.
+    assert app_watch.main([]) == 1

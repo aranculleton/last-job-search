@@ -169,17 +169,22 @@ def _batch_flags(abbr: str, entry: dict, general: bool, loaded: dict | None = No
     check_claims.py finds in its resume or letter, NUMBERS for a figure check_numbers.py
     cannot ground in its resume, letter or summary, LETTERS for a rule its letter breaks
     (tools/audit_letters.py) and VOICE for wording its letter must never carry. Read here,
-    in this process, so each application's record carries its own; a check that cannot
-    run says nothing."""
+    in this process, so each application's record carries its own. A check that crashes
+    raises CHECK_FAILED: an application whose check never ran is not passed (it once said
+    nothing, and verify.json read as clean)."""
     out = []
+
+    def failed():
+        if "CHECK_FAILED" not in out:
+            out.append("CHECK_FAILED")
     try:
         import check_claims
         paths = [docpaths.resume_tex(abbr)] + ([] if general else [docpaths.letter_tex(abbr)])
         if any(sev == "ERROR" for path in paths if os.path.isfile(path)
                for sev, *_rest in check_claims.check(path)):
             out.append("CLAIMS")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception:  # noqa: BLE001  a check that could not run is no pass
+        failed()
     try:
         import check_numbers
         found = check_numbers.check_draft(entry) if entry else []
@@ -189,8 +194,8 @@ def _batch_flags(abbr: str, entry: dict, general: bool, loaded: dict | None = No
                 found += check_numbers.check(fh.read(), tex)
         if found:
             out.append("NUMBERS")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception:  # noqa: BLE001  a check that could not run is no pass
+        failed()
     if general:
         return out
     # The letter's own checks, read for this letter: they failed the whole batch and left
@@ -202,8 +207,8 @@ def _batch_flags(abbr: str, entry: dict, general: bool, loaded: dict | None = No
         d = loaded if isinstance(loaded, dict) and loaded else entry
         if remake_drafts.letter_flags(d, batch):
             out.append("LETTERS")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception:  # noqa: BLE001  a check that could not run is no pass
+        failed()
     tex = docpaths.letter_tex(abbr)
     if os.path.isfile(tex) and _run([os.path.join(TOOLS, "voice_check.py"), "--soft-ok",
                                      tex])[0] != 0:

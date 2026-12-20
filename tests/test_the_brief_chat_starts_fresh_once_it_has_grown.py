@@ -161,17 +161,60 @@ def test_the_next_run_puts_away_the_brief_chat_it_left(tmp_path, monkeypatch, ca
     assert "brief_left" not in reg and brief.left_line(reg) == ""
 
 
+def test_a_brief_too_deep_to_renew_is_moved_by_another_chat_once(tmp_path, monkeypatch, capsys):
+    """At 8/8 `fresh --due` said "not now (too deep)" every morning, so the brief's chat grew
+    for good, about 250,000 tokens read again each run (a person's brief, 2026-12). A chat a
+    scheduled task starts on its own has no tool to start another (checked 2026-12-20), so the
+    one way to a shallow chat is a chat begun elsewhere. Now the depth is kept, the brief stops
+    asking, and the next other chat moves it: never the brief's own chat or the page's helper,
+    the old task turned off and the old chat put away, and the new chat never loops."""
+    import profile_upgrades
+    path = _write(tmp_path)
+    monkeypatch.setattr(routines, "_path", lambda p=None: path)
+    monkeypatch.setattr(routines, "load", lambda p=None: json.load(open(path, encoding="utf-8")))
+    monkeypatch.setattr(routines, "_repo", lambda: "example-owner/example-copy")
+    assert routines.fresh_due(routines.load())
+    assert routines.main(["fresh", "--due", "--lineage", "8/8"]) == 0
+    assert "create_session" not in capsys.readouterr().out
+    reg = routines.load()
+    assert reg["routines"][0]["chat"]["deep"] == "8/8"
+    # Asked once: the brief's next mornings spend no call on it.
+    assert not routines.fresh_due(reg)
+    # Never from the brief's own chat or the page's helper.
+    assert routines.deep_move(reg, "session_EXAMPLEBRIEFCHAT") == []
+    assert routines.deep_move(reg, "session_EXAMPLEHELPER", "session_EXAMPLEHELPER") == []
+    calls = routines.deep_move(reg, "session_EXAMPLEPERSONS", "session_EXAMPLEHELPER")
+    tools = [c.get("tool") or c.get("run", "").split()[2] for c in calls]
+    assert tools == ["create_session", "create_trigger", "record", "update_trigger"]
+    assert calls[-1]["args"] == {"trigger_id": "trig_EXAMPLEB", "enabled": False}
+    monkeypatch.setenv("LJS_CHAT", "session_EXAMPLEPERSONS")
+    assert routines.main(["deep-move"]) == 0
+    assert "deep-move 1: create_session" in capsys.readouterr().out
+    monkeypatch.setattr(profile_upgrades, "_brief_too_deep", profile_upgrades._brief_too_deep)
+    assert profile_upgrades._brief_too_deep()
+    monkeypatch.setenv("LJS_CHAT", "session_EXAMPLEBRIEFCHAT")
+    assert profile_upgrades._brief_too_deep() == ""
+    # The record of the new chat drops `deep` and puts the old chat away: no loop, no pile-up.
+    routines.record("session_EXAMPLENEWBRIEF", "trig_EXAMPLEC", CRON, path=path, own_chat=True)
+    reg = routines.load()
+    assert "deep" not in reg["routines"][0]["chat"]
+    assert reg["brief_left"] == ["session_EXAMPLEBRIEFCHAT"]
+    assert not routines.fresh_due(reg) and routines.deep_move(reg, "session_EXAMPLEPERSONS") == []
+
+
 def test_the_move_by_age_keeps_room_below_how_deep_chats_go(tmp_path, monkeypatch, capsys):
     """The step by age dropped the depth check: each fresh chat a level deeper every second
     day, until every run spent refused calls and the brief could no longer start the page's
     fresh helper (the review of 4.20.0)."""
     import brief
     path = _write(tmp_path)
+    monkeypatch.setattr(routines, "_path", lambda p=None: path)
     monkeypatch.setattr(routines, "load", lambda p=None: json.load(open(path, encoding="utf-8")))
     assert "get_session" in brief.FRESH_LINE and "--lineage" in brief.FRESH_LINE
     assert routines.main(["fresh", "--due", "--lineage", "6/8"]) == 0
     out = capsys.readouterr().out
     assert "create_session" not in out and "too deep" in out
+    path = _write(tmp_path)                 # a chat with room, not the one kept as too deep
     assert routines.main(["fresh", "--due", "--lineage", "2/8"]) == 0
     assert "create_session" in capsys.readouterr().out
 

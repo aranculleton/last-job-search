@@ -304,3 +304,20 @@ def test_the_rerun_checks_the_close_and_redrafts_it_alone(tmp_path):
     assert got["way"] == "redraft", got
     assert got["tweaks"] == [{"output": "letter", "changes": [{"p": "L4", "v": ["p4"]}]}]
     assert "the close" in got["why"]
+
+
+def test_a_check_that_crashes_is_never_recorded_as_a_pass(state, monkeypatch):
+    # A crash inside the claims, numbers or letters check said nothing, so verify.json read
+    # "passed": true for an application whose check never ran.
+    import check_claims
+    import check_numbers
+    d = _kept("Wexmoor Lending")
+
+    def boom(*_a, **_k):
+        raise RuntimeError("stand-in crash")
+
+    monkeypatch.setattr(check_claims, "check", boom)
+    monkeypatch.setattr(check_numbers, "check_draft", boom)
+    flags = verify_batch._batch_flags(d["abbr"], d, False)
+    assert flags.count("CHECK_FAILED") == 1
+    assert "CHECK_FAILED" in app_model.VERIFY_WORDS

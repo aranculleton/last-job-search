@@ -1,15 +1,14 @@
 # Notes for the next builder
 
-Written at the release of 4.21.0 (2026-12-16) by the builder. This is background, never a
+Written at the release of 4.22.0 (2026-12-20) by the builder. This is background, never a
 list of work: a builder starts only from the maintainer's notes (MAINTAINING.md, "Builder").
 
-4.21.0: a person's computer needs one chat (its own); "Computer link" is made only on demand.
+4.22.0: a full audit's 15 findings and 19 problems the maintainer's own chats reported, fixed.
 
 ## Not tested at this release
-- No real computer took the one-chat change: the setup chat becoming the computer's own chat,
-  its rename retries and its archiving of finished chats were tested only with fakes. Whether
-  a desktop chat can see chats the cloud started on it is not documented.
-- An existing "Computer link" chat cannot be archived by the app (an approved chat refuses
-  any request but the owner's trusted device); the page asks the person once instead.
-- Six LinkedIn help pages on two surfaces entries could not be confirmed by a web search;
-  their verified_against says so. Seven non-Claude pages the watch lists are unreachable here.
+- Saves moving master by a plain push: tried on a local repo and a probe branch only; a
+  protected master's fallback to a pull request was tested with fakes.
+- The brief's move out of a too-deep chat needs a chat the person opens (a scheduled task
+  cannot start a top-level chat with the tools it needs, probed 2026-12-20).
+- "Unpushed commits" after a detached save is the cloud's own Stop hook, not the app's.
+- Interview packs leading with a newer outcome record were built without real records.

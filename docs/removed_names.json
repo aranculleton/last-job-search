@@ -63,6 +63,8 @@
   {"module": "tools/page_db.py", "name": "PART_MIN_BYTES", "date": "2026-11-12", "announced": "4.16.1"},
   {"module": "tools/page_db.py", "name": "PART_CUT", "date": "2026-11-12", "announced": "4.16.1"},
   {"module": "tools/computer.py", "name": "listener_quiet", "date": "2026-11-17", "announced": "4.17.0"},
-  {"module": "tools/interview_round.py", "name": "brief_lines", "date": "2026-12-10", "announced": "4.20.0"}
+  {"module": "tools/interview_round.py", "name": "brief_lines", "date": "2026-12-10", "announced": "4.20.0"},
+  {"module": "tools/followup_drafts.py", "name": "offer_words", "date": "2026-12-20", "announced": "4.22.0"},
+  {"module": "tools/page_db.py", "name": "stop_tapped", "date": "2026-12-20", "announced": "4.22.0"}
  ]
 }

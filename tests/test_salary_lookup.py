@@ -1,4 +1,4 @@
-"""Tests for salary_lookup.py — format_entry, match_score, and search_company."""
+"""Tests for salary_lookup.py — format_entry, the match score, and search_company."""
 
 import io
 import tempfile
@@ -13,11 +13,21 @@ from salary_lookup import (
     normalize,
     anglicize,
     extract_core_words,
-    match_score,
+    match_score_optimized,
     search_company,
     validate_data,
     collect_validation_issues,
 )
+
+
+def match_score(query, entry_name):
+    """The score search_company gives `entry_name` for `query`, its query values worked out
+    as search_company works them out once a search (salary_lookup.match_score, which only
+    these tests called, is gone)."""
+    q_norm = normalize(query)
+    q_words = extract_core_words(query)
+    return match_score_optimized(q_norm, anglicize(q_norm), set(q_words),
+                                 {anglicize(w) for w in q_words}, query, entry_name)
 
 
 # ---------------------------------------------------------------------------

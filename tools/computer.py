@@ -3715,12 +3715,14 @@ def keep_alive(db: dict, now: dt.datetime, path: str) -> str:
 
 
 def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
-          tools=(), url: str = "", copy: str = "", works_on: str = "") -> dict:
+          tools=(), url: str = "", copy: str = "", works_on: str = "", kind: str = "") -> dict:
     """Where the work waiting for the computer is done now, the first that works of the
     chain in this module's notes: {route, line, call?, steps?, first?}. `envs`:
     list_environments' answer; `folders`: list_computer_folders'; `tools`: the tool names
-    this chat has (create_session, request_computer_folder, the computer's browser)."""
+    this chat has (create_session, request_computer_folder, the computer's browser); `kind`,
+    where this chat is (else app_listen.chat_kind()), as a wake that was told it says."""
     import app_listen
+    kind = kind or app_listen.chat_kind()
     w = waiting(db, now)
     tools = {t for x in ([tools] if isinstance(tools, str) else tools or ())
              for t in _TOOL_SPLIT.split(str(x or "")) if t}
@@ -3743,7 +3745,7 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
         # starter is never rung while it lives: two chats kept for one computer was one too
         # many (the maintainer, 2026-12-10).
         if w["finished"] and chat and starter(db).get("bell") and not is_starter(db, chat) \
-                and app_listen.chat_kind() == "cloud" and not listener_live(db, now) \
+                and kind == "cloud" and not listener_live(db, now) \
                 and not starter_put_away(db):
             return _hand_back(_starter_route(db, now, w["finished"][0]["work"], w, url, copy,
                                              ""), back, chat)
@@ -3758,7 +3760,7 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
     # person opened there, with no list of computers to ask and no heartbeat yet, was routed
     # to "paste", and its page said the computer was off while it sat open on it.
     import place
-    cloud = app_listen.chat_kind() == "cloud"
+    cloud = kind == "cloud"
     browser = place.browser_of(tools, cloud)
     here = not cloud and browser == "pane"
     if live or here:
@@ -3815,7 +3817,7 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
     # looking at it): it said the computer was off and that nothing in the cloud could start
     # it, while the person's list showed the Mac on (2026-11-11, local review 3).
     helper = bool(found) and bool(chat) and not is_starter(db, chat) \
-        and app_listen.chat_kind() == "cloud"
+        and kind == "cloud"
     beat_ = heartbeat(db)
     seen = _time(beat_.get("seen_at"))
     task_takes = bool(beat_.get("task") and seen and (now - seen).total_seconds() < OFF_S)
@@ -3855,9 +3857,9 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
         return _hand_back({"route": "computer session", "work": wid, "computer": b["computer"],
                 "line": runs_there(b["computer"]), "tool": "create_session", "call": call,
                 "then": (f"create_session with this call.{COMPUTER_MODE_REFUSED} Refused as "
-                         "elevated_session_untrusted_device: list_triggers, saved to a file, then "
-                         "python3 tools/computer.py trust-check --chat <your id> --triggers <that "
-                         "file>, and do what it prints: approving ties this chat to the person's "
+                         "elevated_session_untrusted_device: list_triggers, then python3 "
+                         "tools/computer.py trust-check --chat <your id> --triggers - with its "
+                         "answer on standard input, and do what it prints: approving ties this chat to the person's "
                          "own devices for good, and a scheduled task bound to it then fails, so "
                          "each is moved to a chat of its own with the copy attached first. Then "
                          "python3 tools/computer.py starter-waits <dump> --on allow and send its "
@@ -3902,7 +3904,7 @@ def route(db: dict, now: dt.datetime, chat: str = "", envs=None, folders=None,
     # that was on and listed read as off, and the work waited (a person's copy, 2026-11-10).
     # A chat with no list of its own (a subagent of the page's chat) hands the asking back to
     # the chat that started it, and the page's row says Claude is checking meanwhile.
-    if envs is None and (app_listen.chat_kind() == "cloud"
+    if envs is None and (kind == "cloud"
                          or had & {"create_session", "list_environments"}):
         return _hand_back({
             "route": "ask", "work": wid, "line": "", "tool": "list_environments", "call": {},
@@ -4597,7 +4599,8 @@ def check(db: dict, now: dt.datetime, envs=None, version: str = "", triggers=Non
     for t in bound_to(locked, triggers):
         out.append(f"computer: the scheduled task {t.get('name')!r} fires into a chat that "
                    "approved computer access, so it fails; move it: python3 tools/computer.py "
-                   f"trust-check --chat {locked} --triggers <list_triggers saved>, and do what "
+                   f"trust-check --chat {locked} --triggers - with list_triggers' answer, read "
+                   "now, on standard input, and do what "
                    "it prints.")
     if st["state"] == "signed_out":
         # First in the brief, whatever waits: a sign-out found only when a job stopped was
@@ -4956,6 +4959,59 @@ def _load_json(path: str):
         return None
 
 
+# list_triggers' answer, as a chat passes it: on standard input (`--triggers -`), or a file it
+# saved. Nothing else writes that file, so one saved days before, after the tasks had moved
+# to other chats, still said a task fired into the chat that approved computer access, and the
+# steps would have moved it a second time (a person's chats, 2026-12). A file saved over
+# STALE_LISTING_S ago, or a listing naming a run due more than STALE_RUN_S before now (it
+# has fired since, so the listing predates it), is out of date: said so, and never used.
+STALE_LISTING_S = 30 * 60
+STALE_RUN_S = 60 * 60
+LISTING_OLD = ("computer: the list of scheduled tasks given ({why}) is out of date, so nothing "
+               "about scheduled tasks was judged from it. Read list_triggers again now and pass "
+               "it straight in: --triggers - with its answer on standard input (a quoted "
+               "heredoc), never a file saved earlier.")
+
+
+def _listing_age(data, now: dt.datetime) -> str:
+    """Why a listing's own contents show it is old (a run it names as next is long past), or
+    "" when they do not."""
+    for t in _triggers(data):
+        if t.get("enabled") is False or not t.get("cron_expression"):
+            continue
+        at = t.get("next_run_at") or t.get("next_run")
+        try:
+            when = _time(str(at)) if at else None
+        except Exception:  # noqa: BLE001  unreadable: not evidence either way
+            when = None
+        if when is not None and (now - when).total_seconds() > STALE_RUN_S:
+            return f"it names a run due {when.isoformat(timespec='minutes')} as still to come"
+    return ""
+
+
+def load_listing(path: str, now: dt.datetime | None = None, stdin=None) -> tuple:
+    """(list_triggers' answer or None, why it is out of date or ""). `-` reads standard
+    input, which is always today's."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if not path:
+        return None, ""
+    if path == "-":
+        try:
+            data = json.loads((stdin or sys.stdin).read() or "null")
+        except ValueError:
+            return None, ""
+    else:
+        try:
+            age = dt.datetime.now(dt.timezone.utc).timestamp() - os.path.getmtime(path)
+        except OSError:
+            return None, ""
+        if age > STALE_LISTING_S:
+            return None, f"saved {int(age // 60)} minutes ago"
+        data = _load_json(path)
+    why = _listing_age(data, now)
+    return (None, why) if why else (data, "")
+
+
 def _works_on() -> str:
     try:
         import place
@@ -4983,7 +5039,8 @@ def main(argv=None) -> int:
         p.add_argument("dump")
         p.add_argument("--envs", default="", help="list_environments' answer, saved to a file")
         p.add_argument("--folders", default="", help="list_computer_folders' answer, saved")
-        p.add_argument("--triggers", default="", help="list_triggers' answer, saved to a file")
+        p.add_argument("--triggers", default="",
+                       help="list_triggers' answer: - for standard input, or a file just saved")
         p.add_argument("--now", default=None)
     p = sub.add_parser("route")
     p.add_argument("dump")
@@ -5159,12 +5216,18 @@ def main(argv=None) -> int:
                                                "be worked out (this_computer)")
     p = sub.add_parser("trust-check", help="before computer access is approved in this chat")
     p.add_argument("--chat", required=True)
-    p.add_argument("--triggers", required=True, help="list_triggers' answer, saved to a file")
+    p.add_argument("--triggers", required=True,
+                   help="list_triggers' answer: - for standard input, or a file just saved")
+    p.add_argument("--now", default=None)
     p = sub.add_parser("trusted", help="this chat approved computer access: kept, dated")
     p.add_argument("--chat", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "trust-check":
-        print("\n".join(trust_check(a.chat, _load_json(a.triggers))))
+        listing, old = load_listing(a.triggers, _now(a.now))
+        if old or listing is None:
+            print(LISTING_OLD.format(why=old or "none could be read"))
+            return 1
+        print("\n".join(trust_check(a.chat, listing)))
         return 0
     if a.cmd == "listener-wait":
         try:
@@ -5427,8 +5490,11 @@ def main(argv=None) -> int:
         except Exception:  # noqa: BLE001
             locked = ""
         envs = _load_json(a.envs)
+        listing, old = load_listing(a.triggers, now)
+        if old:
+            print(LISTING_OLD.format(why=old))
         for line in check(db, now, envs=envs, version=app_version(),
-                          triggers=_load_json(a.triggers), locked=locked):
+                          triggers=listing, locked=locked):
             print(line)
             if line == GONE_SAY_LINE:
                 try:

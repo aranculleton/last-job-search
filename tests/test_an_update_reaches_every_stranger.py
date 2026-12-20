@@ -217,6 +217,21 @@ def test_an_improvement_done_since_it_was_listed_is_never_started_again(copy, tm
     assert U.unstarted() == []
 
 
+def test_own_tests_done_by_their_own_check_hold_no_turn(copy, tmp_path):
+    """A person's copy, 2026-12: their own tests ran clean on this app code (a record, no
+    commit) and `--check own-tests` printed done, yet the start listed it as waiting for days
+    and the hook held turns for an agent. The record is read; one with failures still holds."""
+    _listed(("own-tests", "method-interview"))
+    both = ["own-tests", "method-interview"]
+    assert [i for i, _d in U.unstarted()] == both            # never run on this code: owed
+    sync_app.record_own_tests(str(copy), [])
+    assert [i for i, _d in U.unstarted()] == ["method-interview"]
+    assert "own-tests" not in U.listed_ids()
+    assert _stop(_transcript(tmp_path, TURN))["reason"].startswith("Not finished: 1 improvement")
+    sync_app.record_own_tests(str(copy), [("profile.tests.test_mine::test_shape", "assert")])
+    assert [i for i, _d in U.unstarted()] == both
+
+
 def test_the_day_is_the_persons_whoever_counts_it(copy, tmp_path, monkeypatch):
     """One clock: an evening in Toronto is past midnight in UTC, and on the computer's clock
     /upgrade's first step marked the improvements started tomorrow, so the next turn was held

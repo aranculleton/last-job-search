@@ -67,3 +67,13 @@ def test_ci_local_finds_the_floor_python_without_a_system_one():
     assert "uv python find $FLOOR_VERSION" in text and "uv python install $FLOOR_VERSION" in text
     job = _load("ci.yml")["jobs"]["python-floor"]
     assert any(str((s.get("with") or {}).get("python-version")) == floor for s in job["steps"])
+
+
+def test_the_floor_leg_runs_the_whole_suite_in_parallel_workers():
+    # In one process the floor leg was the longest part of the maintainer's local check,
+    # rerunning a suite that had just passed. It keeps every test and runs them in the main
+    # run's workers.
+    text = (ROOT / "tools" / "ci_local.sh").read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if 'app_check run "$FLOOR_NAME"' in x)
+    assert "-m pytest tests " in line and line.rstrip().endswith("$FLOOR_PAR")
+    assert 'FLOOR_PAR="$PAR"' in text

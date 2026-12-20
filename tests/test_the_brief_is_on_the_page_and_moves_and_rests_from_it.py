@@ -142,6 +142,9 @@ def test_a_page_left_behind_by_an_update_is_published_again_by_the_brief(monkeyp
     # The page, then the message, and only then the landing (morning_brief.md steps 4 to 6).
     data = next(i for i, ln in enumerate(lines) if "the page, once the news is recorded" in ln)
     assert first < data                               # the new code first, then today's data
+    # view runs once, after any --again: run before it as well, its output was stale and was
+    # run and sent twice (a person's brief, 2026-12).
+    assert "--again where that asks for one; never between them, so view runs once" in lines[data]
     assert "app.py page --out" in lines[first] and PAGE in lines[first]
     # The first brief after the update read the older prompt, which said never to: this wins.
     assert "whatever the prompt you read before this run's update says" in lines[first]

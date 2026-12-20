@@ -1246,6 +1246,15 @@ def test_the_records_upgrades_wait_only_on_what_they_put_right(profile):
     assert U.by_id("records-agree").pending() == ""
 
 
+def test_email_drafts_lines_waits_only_on_an_email_run_together_on_one_line(profile):
+    """email-drafts-lines (2026-12-20): pending only while an email on a card is one line.
+    The example has none; tests/test_an_email_draft_keeps_its_subject_and_lines.py makes one
+    and puts it right."""
+    u = U.by_id("email-drafts-lines")
+    assert u.cost == "instant" and u.paths == ("documents/network/*/draft.md",)
+    assert u.pending() == ""
+
+
 def test_employer_names_waits_only_on_a_contact_with_its_employer_in_lower_case(profile):
     """employer-names (2026-11-12): pending only while a contact's employer is written in lower
     case, as the people runs of that day wrote the employer lists' keys. The example's book

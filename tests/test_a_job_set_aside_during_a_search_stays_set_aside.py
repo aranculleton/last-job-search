@@ -137,3 +137,20 @@ def test_a_set_aside_still_waiting_on_the_page_is_passed_over_when_the_round_is_
     # file once applied, not in this test's), Kestrel's was taken back: both stay.
     assert _companies(summ) == ["Fernhill Freight", "Kestrel Mutual", "Brackenhollow Foods"]
     assert "Larkspur Retail (set aside on your page)" in capsys.readouterr().out
+
+
+def test_a_ruling_on_the_rules_never_writes_over_the_persons_own_set_aside(tmp_path):
+    # A round's cut on the same posting took the person's set-aside as its own (basis
+    # "rules"), and a ruling on the rules is judged again on every build.
+    seen = tmp_path / "seen_jobs.json"
+    seen.write_text('{"seen": {}}', encoding="utf-8")
+    url = "https://jobs.example.com/fernhill/1"
+    exclude.add(url, "not for me", title="Analyst", company="Fernhill Freight",
+                basis="person", today="2026-12-01", path=str(seen))
+    exclude.add_many([{"url": url, "reason": "the pay is under the floor"}],
+                     today="2026-12-02", path=str(seen))
+    exclude.add(url, "too far", basis="rules", today="2026-12-03", path=str(seen))
+    got = next(iter(json.loads(seen.read_text("utf-8"))["seen"].values()))
+    assert (got["basis"], got["exclusion_reason"], got["excluded_date"]) == \
+        ("person", "not for me", "2026-12-01")
+    assert "rules" not in got

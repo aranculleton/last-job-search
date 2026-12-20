@@ -619,16 +619,40 @@ def wider(today: dt.date, live_employers: list[str], watch: list[dict] | None = 
     watch = [w for w in watch if w["what"].lower() not in rest]
     due = {w["what"] for w in watch if _dated(w["what"], today) in qs}
     where = home_place()
-    out = [w["what"] for w in watch if w["what"] not in due]
+    # The local job market first, which has news every week: the fallback that makes one reader
+    # round enough. Widening only by the same employers and watched things found nothing new
+    # three mornings running (2026-11-03), and searches that named a small employer and the
+    # month found nothing on four mornings of six, so the chat searched everything again by
+    # hand (a person's brief, 2026-12).
+    out = fallback_searches()
+    out += [w["what"] for w in watch if w["what"] not in due]
     if "employers" not in set(setting("leave_out")):
         # "announces", not "news": the same words as today's search found the same pages.
         out += ["%s%s announces" % (n, " " + where if where else "") for n in live_employers[:2]]
-    # The local job market, which has news every week: widening only by the same employers
-    # and watched things found nothing new three mornings running (2026-11-03).
-    if where:
-        out += ["%s job market news" % where, "%s hiring layoffs this week" % where]
     out += [w["what"] for w in watch if w["what"] in due]
     return [q for q in dict.fromkeys(out) if q not in qs][:room]
+
+
+def market_place() -> str:
+    """Where the person's job market is, for the searches that always find something: their
+    home place, else their location as written ("Toronto"), else their country's name."""
+    where = home_place()
+    if where:
+        return where
+    loc = str(person.get("identity.location", "") or "").strip()
+    if loc and "," not in loc:
+        return loc[:40]
+    try:
+        return str(_market(person.country()).get("name") or "")[:40]
+    except Exception:  # noqa: BLE001  no country known: no place to name
+        return ""
+
+
+def fallback_searches() -> list[str]:
+    """The broad searches every round carries, with no employer and no month in them: the
+    person's job market has news every week, so the reader never needs a second round."""
+    where = market_place()
+    return ["%s job market news" % where, "%s hiring layoffs this week" % where] if where else []
 
 
 def in_play(tracker, contacts, threads, live_employers: list[str]) -> list[str]:
@@ -2004,8 +2028,9 @@ def _computer_lines(b: dict) -> list[str]:
         return []
     # The page's meta too: the list of computers the check is given is kept there for the
     # page's row (tools/computer.py envs_kept, local review 2), pinned to the version read.
+    # Kept short: the lines for Claude are never cut, so each one spends the message's room.
     out = ["computer: python3 tools/computer.py check <work+beats+meta> --envs "
-           "<list_environments saved> --triggers <list_triggers saved>; do each line"]
+           "<list_environments saved> --triggers - <list_triggers now, stdin>; do each line"]
     if trend:
         out.append(f"the computer's week, one line at the end of the message: \"{trend}\"")
     return out
@@ -2165,7 +2190,9 @@ def claude_lines(b: dict) -> list[str]:
         # Read to the end: a result can come in pages under its limit, and the brief's read
         # stopped at the first, so the screens it left out were written with no version and
         # refused for weeks (the maintainer's copy, 2026-12-09).
-        out.append("the page, once the news is recorded (step 4): ArtifactData query, url %s, "
+        out.append("the page, once the news is recorded and final (after step 4's brief.py "
+                   "news, or its --again where that asks for one; never between them, so view "
+                   "runs once): ArtifactData query, url %s, "
                    "collections screen, meta, addr, work and beats, out_dir <D>, limit 1000 "
                    "(where a result gives a next_cursor, read that collection again with it, "
                    "query.cursor, into the same folder until none comes); "
@@ -2499,14 +2526,32 @@ def ruled_out(line: str) -> str:
     for rx, why in bar.EXCLUDED_RULES:
         if rx.search(what):
             return why
-    low = " %s " % re.sub(r"\W+", " ", what.lower())
     for k, why in bar.DECLINED.items():
-        name = re.sub(r"\W+", " ", str(k).lower()).strip()
-        if name and " %s " % name in low:
+        if _subject_is(what, str(k)):
             return why
     if bar.NAMED_PUBLIC.search(what):
         return bar._NAMED_WHY
     return ""
+
+
+# A name in a list ("big banks including A, B and C") is a mention, not what the item is about.
+_LIST_BEFORE = re.compile(r"(?:,|\band|\bor|&|\bincluding|\bsuch as|\blike|\bplus)\s*$", re.I)
+_LIST_AFTER = re.compile(r"^\s*(?:,|and\b|or\b|&|plus\b)", re.I)
+
+
+def _subject_is(what: str, name: str) -> bool:
+    """Whether a news item is about `name` (a declined employer) rather than naming it among
+    others: it is named outside a list ("A, B and C"). "Office rules tighten across
+    big banks including A, B and C" was left out as about C, one declined bank of several (a
+    person's brief, 2026-12); "C expands its hub" and "Office rules tighten at C" are about C."""
+    words = [w for w in re.split(r"\W+", name.lower()) if w]
+    if not words:
+        return False
+    rx = re.compile(r"(?<![\w])" + r"\W+".join(map(re.escape, words)) + r"(?![\w])", re.I)
+    for m in rx.finditer(what):
+        if not (_LIST_BEFORE.search(what[:m.start()]) or _LIST_AFTER.search(what[m.end():])):
+            return True
+    return False
 
 
 NEWS_ALSO = "Also from earlier briefs."
@@ -2660,20 +2705,21 @@ def news_as_of(line: str, today: dt.date, found=None) -> str:
 
 
 def again_line(n: int, today: dt.date) -> str:
-    """Nothing came back from the news reader: the chat searches again itself, once. On 4
-    November it returned none, dropping every result whose date was not shown day by day,
-    while three ordinary searches straight after found a results miss and a funding round
-    from the week before (the maintainer, 2026-11-04)."""
+    """Nothing came back from the news reader and nothing earlier to carry: the chat searches
+    itself, once, only the broad searches (at most two), never every search again. On 4
+    November the reader returned none while ordinary searches found items (the maintainer,
+    2026-11-04); redoing all eight by hand on four mornings of six cost more than the reader
+    (a person's brief, 2026-12)."""
     month = today - dt.timedelta(days=WIDEN_DAYS[1])
-    return ("news: only %d came back, so search again yourself now, once (the one exception to "
-            "\"nothing else finds the news\"): WebSearch each of the brief's news searches, then "
-            "the wider ones; keep reporting dated back to %s, its "
-            "date read from its title, its text or its link (a path like /%s/ or %s), or an age "
-            "it states counted back from %s, never guessed; then python3 tools/brief.py news "
-            "--again with every line, the earlier ones and the new, each as \"- <what happened> "
-            "(<publisher>, <YYYY-MM-DD>, <link>). <how the person can use it>.\""
-            % (n, month.isoformat(), today.strftime("%Y/%m/%d"), today.isoformat(),
-               today.isoformat()))
+    qs = fallback_searches() or ["job market news this week"]
+    return ("news: only %d came back and nothing earlier to carry, so search yourself now, "
+            "once, only these %d: %s (WebSearch, both at once); keep reporting dated back to %s, "
+            "its date read from its title, its text or its link (a path like /%s/ or %s), or an "
+            "age it states counted back from %s, never guessed; then python3 tools/brief.py news "
+            "--again with every line, each as \"- <what happened> (<publisher>, <YYYY-MM-DD>, "
+            "<link>). <how the person can use it>.\", and only then the page's steps"
+            % (n, len(qs), " | ".join(qs), month.isoformat(), today.strftime("%Y/%m/%d"),
+               today.isoformat(), today.isoformat()))
 
 
 def message_news(line: str) -> str:
@@ -2838,7 +2884,9 @@ def main(argv=None) -> int:
                   "out" % len(got["ruled_out"]))
         # One search of the chat's own, only when the reader brought nothing at all: on 4 and
         # 10 November it came back empty while a plain search found three (2026-11-10).
-        if not got["kept"] and not got.get("ruled_out") and setting("news") and not a.again:
+        # Never when earlier news was carried: the page already has news to show.
+        if not got["kept"] and not got.get("ruled_out") and not got.get("carried") \
+                and setting("news") and not a.again:
             print(again_line(len(got["kept"]), _today(a.today)))
         return 0
     if argv[:1] == ["watch"]:

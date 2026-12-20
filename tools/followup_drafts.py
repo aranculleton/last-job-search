@@ -1178,16 +1178,6 @@ INTRO_REASON = ("in your last message you kindly offered to put me in touch with
 INTRO_CLOSE = "If a role there appeals, would it be all right to send you the link?"
 
 
-def offer_words(offer: dict) -> tuple[str, str]:
-    """(reason, close) for a follow-up on their offer, in what they offered: to refer the
-    person only where their own words say refer or referral, else to put them in touch."""
-    import compose
-    said = str((offer or {}).get("full_text") or (offer or {}).get("summary") or "")
-    if compose._REFER_WORDS.search(said):
-        return OFFER_REASON, OFFER_CLOSE
-    return INTRO_REASON, INTRO_CLOSE
-
-
 def their_offer(rows) -> dict | None:
     """Their latest message that offered to refer the person (reply.classify reads it as
     `referral_offered`, or it was logged so), or None."""

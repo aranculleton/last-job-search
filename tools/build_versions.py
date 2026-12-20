@@ -438,8 +438,9 @@ METHODS: dict[str, dict] = {
             (122, "2026-12-03", False, "a thank-you after an interview is checked as one (kind thank_you) and held to two or three lines, and a withdrawal email (kind withdrawal) to one short apology with no self-criticism; withdrawing is confirm.py withdraw, never a hand edit (issue 371)"),
             (123, "2026-12-03", False, "RUNBOOK says a question is answered and nothing more is done, the next step offered in one line and done only when asked; the request-interpreter reads a question that way and the result-checker fails a reply that acted on one (issue 371); nothing made changes"),
             (124, "2026-12-10", True, "a sponsorship answer reads every way of saying no (one said Yes); a text holding a placeholder is never ready; answers added to a form are kept; a letter is dated on the person's own day; the job's own chat states its one landing exception"),
+            (125, "2026-12-20", False, "a check that crashes on an application is recorded as not passed (CHECK_FAILED), never as clean; a compile that fails partway through a batch still saves the drafts fitted before it; RUNBOOK says a save in the background moves master with no pull request where GitHub allows it (a plain git push first), so nothing wakes the chat; nothing made before needs making again"),
         ),
-        "fingerprint": "29dbc0f923ed78c4",
+        "fingerprint": "b6d5aa9af82c18f9",
     },
     "interview": {
         # Only a process with a round still to come is prepared again: a prep for a round
@@ -525,8 +526,9 @@ METHODS: dict[str, dict] = {
             (68, "2026-12-03", True, "a pack a chat rewrote by hand over a build is kept whole, never merged into; an in-person case study is prepared as a case, not a take-home; a career-moves answer is never paired with a question about what was left out; the pay in a live prep is the range the employer stated or your own band; a prep written by hand is read against its record; a time with no zone for a round in another city is asked; the record is read in date order and settled notes retire; every method on the resume gets a follow-up; a debrief after every round; one command from an edited prep to the page"),
             (69, "2026-12-09", False, "a past or practice test, and a mock interview the person booked, are prep, helped with in full; an interviewer named with their role in brackets keeps the closing bracket"),
             (70, "2026-12-10", True, "a round's Format line is read however it is written, with its address, entrance, floor and who it is with; a near round not ready leads the brief; a prep written by hand is never rebuilt over"),
+            (71, "2026-12-20", True, "each interview pack has its title once and one of each section, a section written under another spelling or twice folded into the pack's own; its one screen lists only what can be said, never a story still to write, and a question a newer decision in outcome.md settles leads with that decision; packs already made are made again"),
         ),
-        "fingerprint": "f0c3fbba29656dff",
+        "fingerprint": "c0738a508a769ce7",
     },
     "research": {
         "by": "upgrade", "priority": 3, "applies": "live_applications", "time": "~5 min each",
@@ -737,8 +739,9 @@ METHODS: dict[str, dict] = {
             (142, "2026-12-03", False, "a thank-you (the page's Draft the thank-you) is held to two or three lines, and a message pulling out of a process to one short apology with no self-criticism or detail, unless the person's own length or rule says otherwise; withdrawing is confirm.py withdraw (issue 371)"),
             (143, "2026-12-09", False, "a message the person approved is shown as an example only while it says nothing they have since banned; the length a message must keep to is said before drafting; a reply the person asked for is never held by an employer they turned down; short corrections of a draft are recorded as reactions"),
             (144, "2026-12-10", False, "a stop holds every follow-up; an invitation or a no is never a resume or referral ask; a draft the conversation passed is never ready; a follow-up pointing at old times is refused; a moved-on headline never keeps someone; notes are counted as LinkedIn counts"),
+            (145, "2026-12-20", False, "an email put on a card keeps its subject and its lines, one run together on one line is refused, and those already on a card get them back; a message of theirs given empty is refused, never logged"),
         ),
-        "fingerprint": "20e31b4676dfa774",
+        "fingerprint": "6323dfc0adc6ca27",
     },
     "network-notes": {
         "by": "network", "priority": 2, "applies": "queued_notes", "time": "~10 min",
@@ -910,8 +913,9 @@ METHODS: dict[str, dict] = {
             (67, "2026-11-17", False, "a round writes a brief from which a small agent judges the employers nobody has judged against the bar (bar.judge_brief), and the round's cut keeps each judgement for good, marked as the round's; nothing ruled out needs looking at again"),
             (68, "2026-11-17", False, "a no the person said only ranks down (profile/wants.json, hard false, written only with --soft) takes 20 off a job's opportunity score and says why, and is never cut; every no written before stays a cut, so nothing scored before changes and nothing ruled out needs looking at again"),
             (69, "2026-11-17", False, "the do-not-target list is read against the person's day once a page build (remembered.day), and bar.judged_at gives the judgements file's state for a build to keep an answer by (issue 336); nothing is screened differently"),
+            (70, "2026-12-20", False, "a do-not-target list that cannot be read stops the round rather than letting every employer on it through; a ruling on the rules never writes over a set-aside of the person's own; a failed read of the people they know is said, and the lift for an employer that interviewed them stays; Matariki is a New Zealand holiday"),
         ),
-        "fingerprint": "ec0eb7922e48760d",
+        "fingerprint": "d24d13e809a467cc",
     },
     "routines": {
         "by": "you", "priority": 3, "applies": "routines",
@@ -1029,8 +1033,9 @@ METHODS: dict[str, dict] = {
             (107, "2026-12-09", False, "a brief east of UTC is judged on the person's own day; the move to a fresh chat keeps room below how deep chats go; the chats it left are archived only where no task, the page or computer access still uses them"),
             (108, "2026-12-10", False, "the brief's own time is said as set; no chat messages another to save; a job chat's lost work is said on its card"),
             (109, "2026-12-16", False, "the steps for the Claude app's screens follow its help pages as they read on 2026-12-16; nothing made before needs making again"),
+            (110, "2026-12-20", False, "RUNBOOK says the brief runs in its own chat and names the chats the app makes; the brief's chat is called by its own name; a task's prompt is never rewritten from a shortened listing; the computer's checks never act on an old list of tasks; a wake prints a step only when it is needed; a brief chat too deep to start its own fresh chat stops asking each morning, and the next other chat moves it into a fresh one (the brief-out-of-a-deep-chat upgrade); nothing made before needs making again"),
         ),
-        "fingerprint": "7aa7f75eec92ae69",
+        "fingerprint": "d228c17e44b5385a",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
@@ -1284,8 +1289,9 @@ METHODS: dict[str, dict] = {
             (225, "2026-12-03", False, "an interview booked on another zone's clock shows its time in the person's zone with the invite's beside it (their_clock) (issue 371)"),
             (226, "2026-12-03", False, "a round still to come offers A coach for this round, asked and answered under the interview's card (issue 371)"),
             (227, "2026-12-03", False, "an interview whose prep was written by hand says plainly it has no read-aloud prep, and counts where the prep disagrees with the record; a round in another city booked with no time zone shows its day alone"),
+            (228, "2026-12-20", False, "an application whose check could not run says so on the page; a Stop is written as the engine ends work, as before"),
         ),
-        "fingerprint": "1d14912e386b5893",
+        "fingerprint": "c0de16111ff46e75",
     },
     "upskill": {
         "by": "upgrade", "priority": 4, "applies": "upskill_plans", "time": "~10 min",

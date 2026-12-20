@@ -5280,6 +5280,67 @@ def _sentence(text, n=170) -> str:
     return got.rstrip(".") + "."
 
 
+# A line of outcome.md that records a decision ("Decided 2026-12-12: say I can start in one
+# month") is the newest word on what to say: a pack's one screen went on giving the older
+# answer it contradicted (a person's pack, 2026-12-20).
+_DECIDED = re.compile(r"\b(?:decided|decision|agreed|settled on|going with|from now on|"
+                      r"(?:will|we'll|I'll) say|say instead)\b", re.I)
+_TOPICS = (("pay", r"salary|\bpay\b|compensation|package|\bband\b|expectations?"),
+           ("notice", r"\bnotice\b|start date|(?:can|could) start|earliest start|"
+                       r"\bstart(?:ing)? (?:in|on|from)\b"),
+           ("place", r"\bbased\b|relocat\w*|\blocation\b|commut\w*|where (?:do|are) you live"),
+           ("visa", r"sponsor\w*|\bvisa\b|right to work"),
+           ("leaving", r"why (?:are you )?(?:leav|look|mov)\w*|reason for leaving"))
+
+
+def _topics(text) -> set:
+    return {name for name, rx in _TOPICS if re.search(rx, str(text or ""), re.I)}
+
+
+def _built_day(ctx) -> str:
+    m = re.search(r"^Last updated (\d{4}-\d{2}-\d{2})\.", ctx.get("living") or "", re.M)
+    return m.group(1) if m else ""
+
+
+def decision_for(question, ctx) -> str:
+    """The newest decision outcome.md records on what this question asks (pay, notice, where
+    they are based, sponsorship, why they are leaving), or "". One dated before the pack was
+    last built gives way to an answer the person wrote in it since."""
+    want = _topics(question)
+    if not want:
+        return ""
+    for heading, line in record_newest(ctx.get("outcome") or ""):
+        if not (_DECIDED.search(line) or _DECIDED.search(heading)):
+            continue
+        if not want & _topics(line):
+            continue
+        m = _RECORD_DAY.search(line) or _RECORD_DAY.search(heading)
+        mine = _answer_blocks(_owned(ctx.get("living")).get("Your answers")).get(
+            what_works._norm(question))
+        if m and mine and spoken(_own_words(mine[1])) and m.group(0) < _built_day(ctx):
+            return ""
+        return line
+    return ""
+
+
+def as_decided(item, answer, ctx) -> dict:
+    """`answer` with the newest decision outcome.md records for its question leading it."""
+    said = decision_for(item["question"], ctx)
+    if not said:
+        return answer
+    line = "Decided: %s (source: %s/outcome.md)" % (said.rstrip("."), _rel(ctx["folder"]))
+    return dict(answer, kind="say" if answer["kind"] == "none" else answer["kind"],
+                short="as decided: " + prep._short(said.rstrip("."), 70),
+                lines=[line] + [ln for ln in answer["lines"] if ln != line])
+
+
+def placeholder(answer) -> bool:
+    """An answer with nothing in it yet: no story or prepared answer, Claude still to write
+    one. A gap to settle and a reason only the person can give stay: they say what to do."""
+    return answer["kind"] == "none" and bool(re.search(r"^no story yet|\bClaude writes\b",
+                                                        answer["short"]))
+
+
 def say_these(ctx, answered, written=None) -> list:
     """Three to five things to get across, for the minutes before the call: the result to
     lead with, why this employer, the basics a screen checks, and the honest line on a gap.
@@ -5393,7 +5454,7 @@ def pack_markdown(ctx, never_say=None) -> str:
     questions = likely_questions(ctx)
     # The stories are chosen across the pack, not one question at a time.
     planned = dict(ctx, plan=plan_stories(questions, ctx))
-    answered = [(q, answer_for(q, planned)) for q in questions]
+    answered = [(q, as_decided(q, answer_for(q, planned), ctx)) for q in questions]
     one_money, money_lines = money(ctx)
     hook_facts = hooks(ctx)
     donts = do_not_say(ctx, never_say)
@@ -5427,11 +5488,18 @@ def pack_markdown(ctx, never_say=None) -> str:
 
     def _short(q, a):
         mine = written.get(what_works._norm(q["question"]))
+        if a["short"].startswith("as decided: "):
+            return a["short"]
         if a["kind"] == "ask" and mine and spoken(_own_words(mine[1])):
             return "your answer"
         return a["short"]
+    # Only what can be said: a question still waiting on Claude ("no story yet: Claude writes
+    # one") is a to-do, kept under Likely questions, never on the screen read before a call
+    # (a person's pack, 2026-12-20).
+    shown = [(q, a) for q, a in answered if _short(q, a) == "your answer"
+             or not placeholder(a)][:ONE_SCREEN_QUESTIONS]
     screen += ["%d. %s -> %s" % (i, q["question"], _short(q, a))
-               for i, (q, a) in enumerate(answered[:ONE_SCREEN_QUESTIONS], 1)]
+               for i, (q, a) in enumerate(shown, 1)]
     ask = ask_first(ctx)
     if ask:
         screen += ["", "**Ask them**"] + ["- " + x for x in ask]
@@ -5911,15 +5979,25 @@ def merge_living(old, new, base=None) -> tuple:
     o_lines, n_lines = old.splitlines(), new.splitlines()
     if hand_built(old, base):
         raise WouldLose(HAND_BUILT_SAID)
+    o_lines = one_title(o_lines)
     O, N = _doc_sections(o_lines), _doc_sections(n_lines)
     B = _doc_sections(base.splitlines()) if base is not None else None
     ko, kb = _known(O), (_known(B) if B is not None else {})
-    # The person's own sections, each after the section of the tool's it followed.
+    # The person's own sections, each after the section of the tool's it followed. One that
+    # is a section the tool writes under another spelling ("Who you're meeting", "The day")
+    # or a second copy of it is that section: its lines go into the tool's, once (a person's
+    # pack held each twice, 2026-12-20).
     after: dict = {}
+    into: dict = {}
     anchor = ""
+    written_now = {t for t, _l in N if t}
     for i, (title, lines) in enumerate(O):
         if ko.get(title) == i:
             anchor = title
+            continue
+        same = same_section(title)
+        if same and same in written_now:
+            into.setdefault(same, []).extend(lines[1:])
         else:
             after.setdefault(anchor, []).append(lines)
     new_doc = Counter(ln.rstrip() for ln in n_lines)
@@ -5935,6 +6013,16 @@ def merge_living(old, new, base=None) -> tuple:
                 left = _legacy(ours, new_doc, title, lines)
                 leftovers += left
                 mine += left
+        extra = [ln for ln in _not_in(into.get(title, []), merged)]
+        while extra and not extra[0].strip():
+            extra.pop(0)
+        while extra and not extra[-1].strip():
+            extra.pop()
+        if extra:
+            mine += extra
+            while merged and not merged[-1].strip():
+                merged.pop()
+            merged += extra + [""]
         if title == "Notes" and leftovers:
             # Notes now holds something: its placeholder goes, as the next build drops it.
             merged = [ln for ln in merged if ln.strip() != NOTES_EMPTY]
@@ -5954,6 +6042,33 @@ def merge_living(old, new, base=None) -> tuple:
                         "the document is kept as it was and nothing was written"
                         % (len(lost), clip_line(lost[0])))
     return text, leftovers
+
+
+def _section_key(title) -> str:
+    t = str(title or "").lower().replace("\u2019", "'").replace("you're", "you are")
+    return " ".join(w for w in re.findall(r"[a-z']+", t) if w not in ("the", "on"))
+
+
+_SECTION_KEYS = {_section_key(t): t for t in SECTIONS}
+
+
+def same_section(title) -> str:
+    """The pack's section a heading names, under any spelling ("Who you're meeting" is Who
+    you are meeting, "The day" is On the day), or ""."""
+    return _SECTION_KEYS.get(_section_key(title), "")
+
+
+def one_title(lines) -> list:
+    """The document's lines with its title once: a second "# Interview prep: ..." line, which
+    a pack made the old way could carry, goes."""
+    out, seen = [], False
+    for ln in lines:
+        if _TITLE.match(ln):
+            if seen:
+                continue
+            seen = True
+        out.append(ln)
+    return out
 
 
 def clip_line(line, n=70) -> str:

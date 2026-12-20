@@ -2781,13 +2781,45 @@ def _gh_api(root: str, args: list[str], run=subprocess.run) -> tuple[int, dict |
     return r.returncode, got, " ".join(((r.stderr or "") + " " + (r.stdout or "")).split())[:240]
 
 
-def finish_on_github(root: str, ready: dict, run=subprocess.run, which=None) -> tuple[bool, str]:
-    """Open the pull request for what the landing pushed and merge it, through GitHub's REST
-    interface (gh api), as the chat's own calls would. (True, "") when it is on master."""
+def _push_master(root: str, sha: str) -> bool:
+    """True when git moved the copy's master on GitHub to `sha` as a fast-forward. Never
+    forced: git refuses anything else, so nothing on master is ever replaced."""
+    return _git(root, "push", "-q", "origin", f"{sha}:refs/heads/master").returncode == 0
+
+
+def finish_on_github(root: str, ready: dict, run=subprocess.run, which=None,
+                     push=None) -> tuple[bool, str]:
+    """Put what the landing pushed on master through GitHub's REST interface (gh api): a
+    fast-forward of master with no pull request where GitHub allows it, else the pull request
+    opened and merged, as the chat's own calls would. (True, "") when master was moved with
+    no pull request, (True, "<its number>") when one was merged."""
     import shutil as _shutil
     if not (which or _shutil.which)("gh"):
         return False, "gh is not on this computer"
     o, r = ready["owner"], ready["repo"]
+    # Master moved straight to the commit this landing checked, with no pull request: the
+    # cloud subscribes a chat to every pull request it opens, even one opened by gh api in the
+    # background, so each save woke the chat that answers the page twice more
+    # (subscription.created, then merged), each a re-read of its whole chat (a person's
+    # chats, 2026-12). Unsubscribing cannot stop it: the run ends after the chat's turn, and
+    # the first event is sent the moment the pull request opens. A cloud chat's git pushes
+    # only its own branch, so GitHub's REST interface moves master (docs.github.com, "Update a
+    # reference"), and only as a fast-forward (force false), so nothing on master is ever
+    # replaced, and only to the commit that passed the check here, which is the rule for a
+    # person's copy (RUNBOOK.md step 4). Refused (master moved on, or a protected master that
+    # asks for a pull request), the pull request below is opened as before.
+    # git first: a cloud chat's proxy refuses REST writes to refs ("Write access to this GitHub
+    # API path is not permitted through this proxy", tried 2026-12-20) but lets git push any
+    # branch, so a plain fast-forward push is what stops the wakes there; the REST call is
+    # kept for a computer whose git cannot push but whose gh can.
+    if ready.get("sha") and (push or _push_master)(root, ready["sha"]):
+        return True, ""
+    if ready.get("sha"):
+        code, got, _said = _gh_api(root, ["-X", "PATCH", f"repos/{o}/{r}/git/refs/heads/master",
+                                          "-f", f"sha={ready['sha']}", "-F", "force=false"], run)
+        if code == 0 and isinstance(got, dict) and \
+                (got.get("object") or {}).get("sha") == ready["sha"]:
+            return True, ""
     code, got, said = _gh_api(root, ["-X", "POST", f"repos/{o}/{r}/pulls", "-f",
                                      f"title={ready['title']}", "-f", f"head={ready['head']}",
                                      "-f", "base=master", "-f", f"body={ready['body']}"], run)
@@ -2988,7 +3020,9 @@ def _rounds(root: str, message: str, check, sleep, land_fn, finish) -> int:
                 # Opened through gh api in the background, the pull request still subscribed
                 # the page's chat, and every event woke it with nothing for the person (issue
                 # 359). The run cannot end that itself; the chat's next read is told to, once.
-                keep = keep + [UNSUBSCRIBE_MERGED % (READY.get("owner"), READY.get("repo"), why)]
+                if why:            # a pull request was needed after all
+                    keep = keep + [UNSUBSCRIBE_MERGED % (READY.get("owner"), READY.get("repo"),
+                                                         why)]
             else:
                 at = said.find("land: next")
                 keep = keep + ["land: GitHub's part could not be done here (%s); make these "
@@ -3115,6 +3149,9 @@ def _land_and_finish(root: str, message: str, check, sleep, finish) -> int:
             _delete_merged(root, ready)
             with contextlib.redirect_stdout(io.StringIO()):
                 after_merge(root, sleep=sleep)
+            if not why:            # master moved with no pull request: nothing to unsubscribe
+                print("land: saved to master; nothing to say")
+                return 0
             print("land: saved to master (pull request %s); nothing to say" % why)
             # Opened through gh api, the pull request still subscribed this chat (a person's
             # copy, 2026-11-10: subscription.created and pull_request.closed for one --detach

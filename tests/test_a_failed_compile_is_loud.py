@@ -144,3 +144,33 @@ class BothEntryPointsGoThroughIt(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AFailedCompileStillSavesWhatWasFitted(unittest.TestCase):
+    """A compile that failed partway through a batch exited before the save, so the drafts
+    already fitted and compiled no longer matched drafts.json."""
+
+    def test_the_fitted_drafts_are_saved_and_the_failed_one_is_kept_as_it_came(self):
+        import json
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "drafts.json")
+        apps = [{"abbr": "WL", "company": "Wexmoor Lending", "general": True},
+                {"abbr": "OF", "company": "Ottergate Foods", "general": True}]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(apps, fh)
+
+        def fake_fit(a):
+            a["trimmed"] = True
+            if a["abbr"] == "OF":
+                raise F.CompileFailed("no document came out")
+            return (1, 40), 0
+
+        with mock.patch.object(F, "fit", side_effect=fake_fit), \
+                mock.patch.object(F.R, "check_batch"), \
+                mock.patch.object(F.docpaths, "has_letter", return_value=False):
+            self.assertEqual(F.main([path]), 1)
+        with open(path, encoding="utf-8") as fh:
+            saved = json.load(fh)
+        self.assertTrue(saved[0].get("trimmed"))
+        self.assertNotIn("trimmed", saved[1])

@@ -244,3 +244,25 @@ def test_the_prefilter_keeps_a_role_the_given_books_referral_can_carry(tmp_path,
     assert [r["company"] for r in json.loads(kept.read_text())] == ["Kestrel Mutual"]
     assert not any("referral in progress" in str(r.get("prefilter_reason"))
                    for r in json.loads(dropped.read_text()))
+
+
+def test_a_contact_book_that_breaks_the_read_is_said_and_keeps_the_interview_lift(
+        tmp_path, monkeypatch, capsys):
+    # Every error in reading the people was swallowed: the referral lift went with nothing
+    # said, and the lift for an employer that interviewed the person went with it.
+    import fit
+    import throttle
+    tracker = tmp_path / "tracker.csv"
+    tracker.write_text("date,company,role,status,fit_rating\n"
+                       "2026-08-01,Kestrel Mutual,Supply Chain Analyst,interview,80\n")
+    (tmp_path / "network_contacts.csv").write_text(_BOOK.format(status="awaiting_reply"))
+
+    def boom(*_a, **_k):
+        raise RuntimeError("stand-in crash")
+
+    monkeypatch.setattr(throttle, "warm_routes", boom)
+    (row,) = fit.blend([{"title": "Data Analyst", "company": "Kestrel Mutual",
+                         "desc": "SQL and Python."}], tracker=str(tracker),
+                       contacts=str(tmp_path / "network_contacts.csv"))
+    assert any("interviewed you before" in w for w in row["fit_why"]), row["fit_why"]
+    assert "could not be read" in capsys.readouterr().err

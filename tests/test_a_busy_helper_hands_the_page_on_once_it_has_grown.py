@@ -226,3 +226,51 @@ def test_a_ring_a_small_chat_or_the_persons_own_chat_is_never_told(tmp_path, mon
     app_listen._remember({"chat": CHAT, "kind": "cloud", "helper": True,
                           "since": "2026-11-16T14:30:00Z"}, NOW)
     assert app_listen.grown_here(NOW) == ""
+
+
+def test_a_page_update_that_handed_nothing_on_is_not_asked_for_again_until_the_data_moves(
+        tmp_path, monkeypatch):
+    """A person's copy, 2026-12: a long chat that answers the page was told at its prompts to
+    bring the whole page up to date (100,000 to 150,000 tokens of reads each time), though the
+    last update had handed nothing on and nothing the page draws had changed. Keyed on the
+    copy's newest commit: a new commit asks again; a hand-over already asked for, or a chat
+    refused new chats, is never asked for at all."""
+    import subprocess
+    _setup(monkeypatch)
+    _session(tmp_path, monkeypatch, [82_000, 110_000, 130_000], [150_000, 210_000, 300_000])
+    _person_writes(tmp_path, monkeypatch)
+    state = tmp_path / "state"
+    env = dict(os.environ, GIT_AUTHOR_NAME="Ex", GIT_AUTHOR_EMAIL="ex@example.com",
+               GIT_COMMITTER_NAME="Ex", GIT_COMMITTER_EMAIL="ex@example.com")
+
+    def commit(msg):
+        subprocess.run(["git", "-C", str(state), "commit", "-q", "--allow-empty", "-m", msg],
+                       check=True, env=env)
+    subprocess.run(["git", "init", "-q", str(state)], check=True)
+    commit("one")
+    # What this checkout saw now lives in its git folder.
+    app_listen._remember({"chat": CHAT, "kind": "cloud", "helper": True,
+                          "since": "2026-11-16T08:20:00Z"}, NOW)
+    monkeypatch.setattr(app_listen, "RENEW_RETRY_S", 0)
+    assert _said_to("what is next?")
+    # The page brought up to date, with small work of its own in hand: nothing handed on.
+    db = _db()
+    db["work"] = {"talk~a": {"data": {
+        "kind": "talk", "status": "running", "title": "Is my letter ok?",
+        "claimed_by": CHAT, "claimed_at": "2026-11-16T14:58:00Z",
+        "lease_until": "2026-11-16T15:20:00Z"}, "version": 3}}
+    monkeypatch.setattr(app_listen, "this_chat", lambda *_a: CHAT)
+    assert app_listen.view_renewal(db, CHAT, NOW) == []
+    assert _said_to("and then?") == ""
+    commit("the letter, finished")
+    assert _said_to("and then?")
+    # A chat refused new chats for nesting, or one whose hand-over was asked for lately: never.
+    got = app_listen.seen()
+    got["nested"] = {CHAT: "2026-11-16T10:00:00Z"}
+    app_listen._save_seen(got)
+    assert _said_to("and then?") == ""
+    got.pop("nested")
+    got["renewed_at"] = "2026-11-16T14:59:00Z"
+    app_listen._save_seen(got)
+    monkeypatch.setattr(app_listen, "RENEW_RETRY_S", 2 * 3600)
+    assert app_listen.grown_here(NOW) == ""

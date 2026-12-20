@@ -75,12 +75,14 @@ day's check is five steps, before anything else:
    asked, least of all a resume.
    **One chat answers the page**: the one that published it, or the helper the person
    started from Settings ("Claude's helper, in the cloud", which works with their computer
-   off). It is the only chat the app needs: the brief runs in it, long work on another model
-   runs as an agent inside it, and once a day it tidies away the app's own old chats
-   (tools/tidy.py; never the person's own, never unsaved work). The app never starts a chat
-   by itself. Every other chat neither publishes nor watches the page, and says so once, in
-   one line, the first time it starts; when the page's own code changed it asks that chat to
-   republish (`app.py republish`).
+   off), and once a day it tidies away the app's own old chats (tools/tidy.py; never the
+   person's own, never unsaved work). The app makes a chat of its own, named "Last Job
+   Search · <what it is for>", only where a tool says to: the brief, which runs in its own
+   chat and never in this one (`routines.py brief`); a big job such as a search or a
+   networking run (`app.py` CHILD_TITLE); and the one that starts Claude on the person's
+   computer (`computer.py`). Every other chat neither publishes nor watches the page, and
+   says so once, in one line, the first time it starts; when the page's own code changed it
+   asks that chat to republish (`app.py republish`).
    Start prints which this chat is (tools/app_listen.py).
 4. **If the sync brought changes**, say in one plain line what changed for them, from the
    lines it printed under "What changed": never a file, a command, a version or a git word.
@@ -591,6 +593,10 @@ master cannot see work sitting on another chat's branch, and builds it a second 
    the chat that answers the page is itself on the computer, no cloud chat would, so the save
    is checked as any landing is and prints the calls below; a call Claude's safety check
    refuses is left, and the work waits on its branch. In the turn its ending wakes:
+   - `land: saved to master; nothing to say`: master was moved to the checked commit with
+     no pull request (a fast-forward only: a plain git push, or GitHub's REST interface where
+     git cannot push), so nothing subscribes this chat and no event wakes it. Nothing to do. Where GitHub refuses that
+     (master moved on, or a master that asks for a pull request), it falls back to:
    - `land: saved to master (pull request N)`: it opened and merged the pull request itself
      (through `gh api`) and started this branch from master; make the one call it gives,
      `unsubscribe_pr_activity`, where this chat has the tool, and nothing else.

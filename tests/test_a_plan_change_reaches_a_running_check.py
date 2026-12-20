@@ -87,3 +87,25 @@ def test_the_length_check_a_draft_is_saved_with_reads_the_plan_now(monkeypatch):
     note = "Hi Wren, hope you're well. I plan inbound loads for a regional grocer and keep its forecasts honest. Would be great to hear how the team works."
     assert 60 < len(note) <= compose.schema.limits_now()["connection_note_chars"]
     assert compose.length_findings(note, "connection") == []
+
+
+def test_the_budget_reports_the_plan_as_it_is_now(tmp_path, monkeypatch):
+    """The budget said schema.PLAN, the plan read at import, beside limits read afresh: a
+    person who moved to a free plan was told the old plan with the new limits."""
+    import datetime
+    import state
+    prof = tmp_path / "profile"
+    shutil.copytree(os.path.join(ROOT, "profile.example"), prof)
+    monkeypatch.setenv(person.ENV, str(prof))
+    person.reset()
+    try:
+        path = prof / "networking.py"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            'LINKEDIN_PLAN = "premium"', 'LINKEDIN_PLAN = "free"'), encoding="utf-8")
+        got = state._platform_budget([], [], datetime.date(2026, 12, 1))
+        assert got["plan"] == "free"
+        assert got["connection_note_chars"] == 200
+    finally:
+        monkeypatch.undo()
+        person.reset()
+        schema.limits_now()

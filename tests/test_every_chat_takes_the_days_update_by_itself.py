@@ -78,3 +78,20 @@ def test_the_chat_that_answers_the_page_checks_on_every_wake():
     skill = app_skill.text()
     step1 = skill[skill.index("## 1. Read, in one go"):skill.index("## 2.")]
     assert "python3 tools/sync_app.py --if-stale" in step1 and "on every wake" in step1
+
+
+def test_a_scheduled_run_that_takes_the_update_itself_is_not_told_to_again(monkeypatch, tmp_path):
+    """A person's copy, 2026-12: the brief's scheduled run was told to run sync_app.py
+    --if-stale, though its own start (app.py start --scheduled) had just taken the update."""
+    monkeypatch.setattr(learned, "_path", lambda: str(tmp_path / "learned.json"))
+    monkeypatch.setattr(sync_app, "stale", lambda: True)
+    monkeypatch.setattr(sync_app, "retry_due", lambda: True)
+    for prompt in ("Scheduled run: morning brief. Run `git fetch origin master`, then read "
+                   "`automation/prompts/_common.md` and `automation/prompts/morning_brief.md`",
+                   "Scheduled run: job round. Run `git fetch origin master`, then read "
+                   "`automation/prompts/_common.md` and `automation/prompts/job_round.md`",
+                   "Look after my job search page from now on."):
+        ev = {"hook_event_name": "UserPromptSubmit", "prompt": prompt}
+        assert learned._update_due(ev) == "", prompt
+    # A person's own message still carries it.
+    assert learned._update_due(PROMPT) == sync_app.HOOK_LINE
