@@ -11,4 +11,4 @@ list of work: a builder starts only from the maintainer's notes (MAINTAINING.md,
 - The brief's move out of a too-deep chat needs a chat the person opens (a scheduled task
   cannot start a top-level chat with the tools it needs, probed 2026-12-20).
 - "Unpushed commits" after a detached save is the cloud's own Stop hook, not the app's.
-- Interview packs' "as decided" lines were built without real outcome records.
+- Interview packs leading with a newer outcome record were built without real records.
