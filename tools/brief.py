@@ -923,6 +923,7 @@ def page_first(url: str, argv: list[str]) -> str:
     """What a run with a page does before the brief is gathered: the ticks made on the page
     are applied (code, exactly once, with receipts), so the brief never lists as owed what
     the person already marked done there. Then the brief itself."""
+    import page_db
     keep = []
     for flag in ("--write", "--today"):
         if flag in argv:
@@ -939,6 +940,7 @@ def page_first(url: str, argv: list[str]) -> str:
     since = (last - dt.timedelta(days=2)).isoformat() + "T00:00:00Z"
     return "\n".join([
         "PAGE FIRST, FOR CLAUDE (the person's ticks on their page change what is owed):",
+        page_db.NEW_TOOLS,
         ("1. ArtifactData query, url %s, collection actions, then collection receipts, each "
          "with out_dir <D> (a new folder in your scratchpad): actions with query {\"limit\": "
          "1000, \"where\": [[\"at\", \">=\", \"%s\"]]}, receipts with query {\"limit\": 1000, "

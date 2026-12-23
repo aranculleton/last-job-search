@@ -227,7 +227,9 @@ def no_screen(dump: str, db: dict) -> str:
     exist, and all 43 were refused (the maintainer's live run, 2026-11-05: a dump of the old
     `view` collection, left at version 3, and meta)."""
     import glob
+    import page_db
     import page_reads
+    page_db.take_exports(dump)
     if glob.glob(os.path.join(dump, "screen", "*.json")):
         return ""
     cur = (db.get("meta") or {}).get("current") or {}
@@ -2639,6 +2641,10 @@ def cmd_start(a) -> int:
         # runs the start again: the chat's own history may still hold an older one (the
         # maintainer, 2026-11-11). Never a job's chat, which takes no update part way through.
         lines.append(setting)
+    if code == 0:
+        import page_db
+        # The page's tools by either name, said once where every chat starts (issue 396).
+        lines.append("FOR CLAUDE: " + page_db.NEW_TOOLS)
     print("\n".join(lines))
     return code
 

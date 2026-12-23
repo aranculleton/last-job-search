@@ -20,6 +20,14 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Your page keeps working with Claude's new page tools.** Cloud chats (and the desktop app)
+  now read and write the page's saved data with different tools, which save a read as one file
+  of lines. The app reads those files directly with their versions, every chat is told the new
+  tools when it starts, and each batch it prints is ready for the new write tool, so the brief
+  no longer converts anything by hand (issue 396).
+
 ## [4.22.0] - 2026-12-20
 
 ### Changed

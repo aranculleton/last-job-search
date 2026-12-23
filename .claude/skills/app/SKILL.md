@@ -4,7 +4,7 @@ description: >
   The chat's side of the person's job-search page: what to do when the page rings. Triggers
   on: [app], a doorbell from the page, "Artifact comment sent to Claude" on the job-search
   page, a work item, [work:<id>], the app page, the page's actions or receipts.
-allowed-tools: Read, Bash(python3 tools/app.py *), Bash(python3 tools/computer.py *), mcp__claude-code-remote__list_environments, Bash(python3 tools/routines.py *), Bash(python3 tools/tidy.py *), ArtifactData, Artifact, ArtifactComments, Agent, mcp__claude-code-remote__create_session, mcp__claude-code-remote__send_message, mcp__claude-code-remote__list_sessions, mcp__claude-code-remote__get_session, mcp__claude-code-remote__archive_session, mcp__claude-code-remote__list_triggers, mcp__claude-code-remote__create_trigger, mcp__claude-code-remote__update_trigger, mcp__claude-code-remote__set_session_title
+allowed-tools: Read, Bash(python3 tools/app.py *), Bash(python3 tools/computer.py *), mcp__claude-code-remote__list_environments, Bash(python3 tools/routines.py *), Bash(python3 tools/tidy.py *), ArtifactData, Artifact, ArtifactComments, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_list, mcp__claude-artifacts__db_query, mcp__claude-artifacts__db_write, mcp__claude-artifacts__db_write_files, mcp__claude-artifacts__read_comments, mcp__claude-artifacts__resolve_comment, Agent, mcp__claude-code-remote__create_session, mcp__claude-code-remote__send_message, mcp__claude-code-remote__list_sessions, mcp__claude-code-remote__get_session, mcp__claude-code-remote__archive_session, mcp__claude-code-remote__list_triggers, mcp__claude-code-remote__create_trigger, mcp__claude-code-remote__update_trigger, mcp__claude-code-remote__set_session_title
 ---
 
 # The page's inbox
@@ -19,6 +19,11 @@ app for ever.
 
 In a cloud chat, ArtifactData and ArtifactComments may be listed by name only, with no
 schema: load both once, first, with ToolSearch `select:ArtifactData,ArtifactComments`.
+Where neither is offered and the page's tools are db_query, db_write_files and the rest
+(the claude-artifacts server), every step below that names ArtifactData is done with those,
+as `app.py start` says on its last line (`page_db.NEW_TOOLS`): a query saved with `as_file`
+and copied into the folder under its collection's path, a batch file sent with
+db_write_files, a thread resolved with resolve_comment.
 
 `<url>` is the page (`profile/app.json` `url`). `$D` is a fresh folder in your scratchpad
 for the work in hand, never one used before: for a wake, the one `app.py reads --in` makes and
