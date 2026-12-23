@@ -602,8 +602,7 @@ def take_exports(dump_dir: str) -> int:
         for name in sorted(files):
             if not name.endswith(EXPORT_EXT):
                 continue
-            rel = os.path.relpath(here, root)
-            if rel == ".":
+            if os.path.normcase(here) == os.path.normcase(root):
                 coll = name[:-len(EXPORT_EXT)].split(".")[0]
                 if not re.fullmatch(r"[A-Za-z0-9_\-]+", coll):
                     continue

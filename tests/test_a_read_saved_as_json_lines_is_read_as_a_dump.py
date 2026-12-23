@@ -43,7 +43,7 @@ def test_a_saved_collection_reads_back_with_the_stores_versions_and_its_ids(tmp_
     assert page_db.unkept(str(tmp_path)) == 0
     assert page_db.after_read(str(tmp_path), cloud=True) == ""
     # Taken once: a write of the folder's own is never overwritten by the export again.
-    assert not list(tmp_path.rglob("*.jsonl"))
+    assert not [n for _, _, names in os.walk(tmp_path) for n in names if n.endswith(".jsonl")]
     assert page_db.load(str(tmp_path))["view"]["due"]["version"] == 12
 
 
