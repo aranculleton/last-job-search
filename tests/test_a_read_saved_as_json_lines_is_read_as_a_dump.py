@@ -6,8 +6,8 @@ save one text file of their own naming, one JSON object a line, {notice, data, i
 version} (checked against the store itself, 2026-12-23). Every brief converted the export by
 hand before apply, view or tidy would run, and view warned the read's versions were not kept.
 The chat now copies each file into the read's folder under its collection's path, the app lays
-it out as a dump with the store's own versions, and each batch entry also carries the path and
-ifVersion that db_write_files takes.
+it out as a dump with the store's own versions, and every chat is told how a batch goes to
+db_write_files.
 """
 import json
 import os
@@ -60,20 +60,10 @@ def test_a_nested_collection_and_a_bad_line_are_read_safely(tmp_path):
     assert not (tmp_path / "talk" / "t1" / "x.json").exists()
 
 
-def test_a_batch_entry_carries_what_the_new_write_tools_take(tmp_path):
-    w = page_db.Writes(str(tmp_path / "out"), db={"view": {"due": {"data": {}, "version": 12}}})
-    w.add("set", "view", "due", {"a": 2})
-    w.add("set", "work", "new~1", {"status": "queued"})
-    [path] = w.save()
-    entries = json.loads(open(path, encoding="utf-8").read())
-    assert entries[0]["path"] == "screen/due" and entries[0]["ifVersion"] == 12
-    assert entries[1]["path"] == "work/new~1" and "ifVersion" not in entries[1]
-    assert all(os.path.isabs(e["file_path"]) for e in entries)
-
-
 def test_every_chat_is_told_the_new_tools_where_it_starts():
     said = page_db.NEW_TOOLS
-    for name in ("db_query", "as_file", "db_write_files", "ifVersion", "resolve_comment"):
+    for name in ("db_query", "as_file", "db_write_files", "ifVersion", "<collection>/<doc_id>",
+                 "resolve_comment"):
         assert name in said
     src = open(os.path.join(ROOT, "tools", "app.py"), encoding="utf-8").read()
     assert "page_db.NEW_TOOLS" in src

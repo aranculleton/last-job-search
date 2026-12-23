@@ -555,9 +555,10 @@ NEW_TOOLS = (
     "that folder under the collection's path (mkdir -p \"<folder>/<collection>\" and cp "
     "the file there; a page each, the names do not matter). Their versions come with them: "
     "skip any step that keeps the read's versions. An ArtifactData batch file is sent with "
-    "db_write_files: each entry's op, path, file_path and ifVersion as the file gives them "
-    "(an entry whose op is delete goes in one db_write instead: op delete, its path and "
-    "ifVersion); one call at a time, at most 50 entries. ArtifactComments resolve is "
+    "db_write_files: for each entry its op and file_path, path \"<collection>/<doc_id>\" and "
+    "ifVersion its if_version where it has one (an entry whose op is delete goes in one "
+    "db_write instead: op delete, that path and ifVersion); one call at a time, at most 50 "
+    "entries. ArtifactComments resolve is "
     "resolve_comment, and reading a thread is read_comments.")
 
 
@@ -1094,9 +1095,6 @@ class Writes:
             entry["file_path"] = os.path.abspath(path)
         if if_version is not None:
             entry["if_version"] = int(if_version)
-            entry["ifVersion"] = int(if_version)
-        # The same entry as db_write_files and db_write take it (NEW_TOOLS): the record's path.
-        entry["path"] = f"{collection}/{doc_id}"
         self.entries.append(entry)
         return entry
 

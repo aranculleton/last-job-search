@@ -2636,15 +2636,15 @@ def cmd_start(a) -> int:
             f"tools/sync_app.py --if-stale; {app_setup.SYNC_DO}{app_setup.SYNC_PAGE}). What it "
             "printed:"] + ["  " + ln for ln in said] + [
             "(end of what the update check printed)"] + lines[2:]
+    if code == 0:
+        import page_db
+        # The page's tools by either name, said once where every chat starts (issue 396).
+        lines.append("FOR CLAUDE: " + page_db.NEW_TOOLS)
     if setting and code == 0 and not a.work:
         # The person's setting as the rule that wins, in every new chat and every chat that
         # runs the start again: the chat's own history may still hold an older one (the
         # maintainer, 2026-11-11). Never a job's chat, which takes no update part way through.
         lines.append(setting)
-    if code == 0:
-        import page_db
-        # The page's tools by either name, said once where every chat starts (issue 396).
-        lines.append("FOR CLAUDE: " + page_db.NEW_TOOLS)
     print("\n".join(lines))
     return code
 

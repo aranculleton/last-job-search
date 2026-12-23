@@ -940,7 +940,6 @@ def page_first(url: str, argv: list[str]) -> str:
     since = (last - dt.timedelta(days=2)).isoformat() + "T00:00:00Z"
     return "\n".join([
         "PAGE FIRST, FOR CLAUDE (the person's ticks on their page change what is owed):",
-        page_db.NEW_TOOLS,
         ("1. ArtifactData query, url %s, collection actions, then collection receipts, each "
          "with out_dir <D> (a new folder in your scratchpad): actions with query {\"limit\": "
          "1000, \"where\": [[\"at\", \">=\", \"%s\"]]}, receipts with query {\"limit\": 1000, "
@@ -950,6 +949,7 @@ def page_first(url: str, argv: list[str]) -> str:
         "3. python3 tools/app.py apply <D> --chat brief, then send every batch it prints.",
         "4. python3 tools/brief.py %s (the brief itself), and carry on with the prompt's "
         "step 1 from what it prints. Keep <D> for the page's refresh in step 4." % rest,
+        page_db.NEW_TOOLS,
         ""])
 
 

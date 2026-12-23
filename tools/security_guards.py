@@ -102,6 +102,12 @@ ALLOWED_PERMISSIONS = {
     # and its comments only: publishing or deleting a page (Artifact) still asks.
     "ArtifactData",
     "ArtifactComments",
+    # The same data and comments under the tools that replaced them (issue 396, 2026-12-23):
+    # still no publish or delete.
+    "mcp__claude-artifacts__db_get", "mcp__claude-artifacts__db_list",
+    "mcp__claude-artifacts__db_query", "mcp__claude-artifacts__db_write",
+    "mcp__claude-artifacts__db_write_files", "mcp__claude-artifacts__read_comments",
+    "mcp__claude-artifacts__resolve_comment",
     "WebSearch",
     # The weekly builder runs in Auto with nobody watching and attaches the maintainer's copy
     # itself; Auto's own check refused it on 2026-11-12. GitHub still attaches only what the
