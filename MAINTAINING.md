@@ -78,11 +78,6 @@ the app's address in full (`aranculleton/last-job-search`). A touched portal CLI
 `bun run typecheck` and `bun test`; a document-generation change compiles and reads the PDFs
 (`tools/fit_to_page.py`, `tools/verify_batch.sh`).
 
-- **Merge and label each with one command of its own, never chained**: `gh api -X PUT
-  repos/aranculleton/last-job-search/pulls/<n>/merge -f merge_method=squash` and `gh api -X
-  POST repos/aranculleton/last-job-search/issues/<n>/labels -f "labels[]=..."`. Both are
-  pre-approved in `.claude/settings.json`, so Auto never stops for the maintainer; chained
-  with anything else, the chain has no rule and Auto stops (2026-12-24).
 - **`Fast checks` is the one check a merge waits for**: master's ruleset requires it and
   nothing else (set by the maintainer on 2026-11-11). A job renamed, split or added changes
   `Fast checks`' `needs:`, never the ruleset. What it waits for: "How CI runs".
@@ -390,6 +385,12 @@ is pushed and merged is in "Builder", above.
 Every rule below follows from that.
 
 ## Master is the trunk
+
+- **Merge and label each with one command of its own, never chained**: `gh api -X PUT
+  repos/aranculleton/last-job-search/pulls/<n>/merge -f merge_method=squash` and `gh api -X
+  POST repos/aranculleton/last-job-search/issues/<n>/labels -f "labels[]=..."`. Both are
+  pre-approved in `.claude/settings.json`, so Auto never stops for the maintainer; chained
+  with anything else, the chain has no rule and Auto stops (2026-12-24).
 
 The rules are in RUNBOOK.md, "4. Record and persist, then land on master", which CLAUDE.md's
 "Saving" sends every session to. In short: start with `python3 tools/sync_app.py --pull`
