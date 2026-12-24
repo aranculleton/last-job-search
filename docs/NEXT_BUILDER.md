@@ -1,14 +1,15 @@
 # Notes for the next builder
 
-Written at the release of 4.22.0 (2026-12-20) by the builder. This is background, never a
+Written at the release of 4.22.1 (2026-12-24) by the builder. This is background, never a
 list of work: a builder starts only from the maintainer's notes (MAINTAINING.md, "Builder").
 
-4.22.0: a full audit's 15 findings and 19 problems the maintainer's own chats reported, fixed.
+4.22.1: the page's new database tools (issue 396). Cloud chats lost ArtifactData and
+ArtifactComments for the claude-artifacts server (db_query, db_write_files, read_comments,
+resolve_comment). A read saved with `as_file` is one JSON-lines file of the tool's naming;
+`page_db.take_exports` lays it out as a dump; `page_db.NEW_TOOLS`, printed at every start and
+brief, translates the steps, which still name ArtifactData.
 
 ## Not tested at this release
-- Saves moving master by a plain push: tried on a local repo and a probe branch only; a
-  protected master's fallback to a pull request was tested with fakes.
-- The brief's move out of a too-deep chat needs a chat the person opens (a scheduled task
-  cannot start a top-level chat with the tools it needs, probed 2026-12-20).
-- "Unpushed commits" after a detached save is the cloud's own Stop hook, not the app's.
-- Interview packs leading with a newer outcome record were built without real records.
+- The export format was checked on a throwaway page in a cloud chat only, never on a computer.
+- No real brief or wake ran end to end on the new tools after the change.
+- Batches still go out as ArtifactData files; the chat builds each db_write_files call itself.

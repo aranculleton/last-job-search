@@ -20,6 +20,12 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+## [4.22.1] - 2026-12-24
+
+### Changed
+
+- **Your page keeps working with the new tools Claude uses to read and save it**
+
 ### Fixed
 
 - **Your page keeps working with Claude's new page tools.** Cloud chats (and the desktop app)
