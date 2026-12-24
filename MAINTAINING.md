@@ -386,6 +386,12 @@ Every rule below follows from that.
 
 ## Master is the trunk
 
+- **Merge and label each with one command of its own, never chained**: `gh api -X PUT
+  repos/aranculleton/last-job-search/pulls/<n>/merge -f merge_method=squash` and `gh api -X
+  POST repos/aranculleton/last-job-search/issues/<n>/labels -f "labels[]=..."`. Both are
+  pre-approved in `.claude/settings.json`, so Auto never stops for the maintainer; chained
+  with anything else, the chain has no rule and Auto stops (2026-12-24).
+
 The rules are in RUNBOOK.md, "4. Record and persist, then land on master", which CLAUDE.md's
 "Saving" sends every session to. In short: start with `python3 tools/sync_app.py --pull`
 (RUNBOOK.md, "Start of a session", step 1), never a bare `git merge`, because the sync refuses

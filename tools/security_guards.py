@@ -82,6 +82,12 @@ ALLOWED_PERMISSIONS = {
     "Bash(git push -u origin HEAD)",
     "Bash(gh pr create:*)",
     "Bash(gh pr merge:*)",
+    # The builder's merge and label in a cloud chat, where `gh pr` is refused and only
+    # `gh api` works: with no rule, Auto stopped every builder's merge for the maintainer's
+    # approval (2026-12-24, "ALL BUILDER CHATS SHOULD HAVE RELEVANT PERMS"). The app's own
+    # repository only; a person's copy has another name, so it never matches there.
+    "Bash(gh api -X PUT repos/aranculleton/last-job-search/pulls/*/merge *)",
+    "Bash(gh api -X POST repos/aranculleton/last-job-search/issues/*/labels *)",
     "Bash(gh pr view:*)",
     "Bash(git switch --detach origin/master)",
     "Bash(python3 tools/sync_app.py:*)",

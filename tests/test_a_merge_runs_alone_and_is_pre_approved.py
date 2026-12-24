@@ -87,3 +87,21 @@ def test_writing_to_the_persons_own_page_never_stops_at_an_approval_box():
     allow = json.loads(_read(".claude", "settings.json"))["permissions"]["allow"]
     assert "ArtifactData" in allow and "ArtifactComments" in allow
     assert "Artifact" not in allow
+
+
+def test_the_builders_merge_and_label_in_a_cloud_chat_are_pre_approved():
+    # A cloud chat refuses `gh pr`, so a builder merges and labels with `gh api`, each alone;
+    # with no rule for them, Auto stopped every merge for the maintainer (2026-12-24).
+    import fnmatch
+    rules = _rules()
+
+    def glob_allowed(cmd):
+        return any("*" in r and not r.endswith(":*") and fnmatch.fnmatchcase(cmd, r) for r in rules)
+
+    merge = ('gh api -X PUT repos/aranculleton/last-job-search/pulls/399/merge '
+             '-f merge_method=squash -f commit_title="Release 4.22.1: x (#399)" --jq .merged')
+    label = ('gh api -X POST repos/aranculleton/last-job-search/issues/396/labels '
+             '-f "labels[]=fixed-unreleased" --jq \'.[].name\'')
+    assert glob_allowed(merge) and glob_allowed(label)
+    assert not glob_allowed(merge.replace("last-job-search/", "someone-else/"))
+    assert "pulls/<n>/merge" in _read("MAINTAINING.md")
