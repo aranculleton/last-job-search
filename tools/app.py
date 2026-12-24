@@ -227,7 +227,9 @@ def no_screen(dump: str, db: dict) -> str:
     exist, and all 43 were refused (the maintainer's live run, 2026-11-05: a dump of the old
     `view` collection, left at version 3, and meta)."""
     import glob
+    import page_db
     import page_reads
+    page_db.take_exports(dump)
     if glob.glob(os.path.join(dump, "screen", "*.json")):
         return ""
     cur = (db.get("meta") or {}).get("current") or {}
@@ -2634,6 +2636,10 @@ def cmd_start(a) -> int:
             f"tools/sync_app.py --if-stale; {app_setup.SYNC_DO}{app_setup.SYNC_PAGE}). What it "
             "printed:"] + ["  " + ln for ln in said] + [
             "(end of what the update check printed)"] + lines[2:]
+    if code == 0:
+        import page_db
+        # The page's tools by either name, said once where every chat starts (issue 396).
+        lines.append("FOR CLAUDE: " + page_db.NEW_TOOLS)
     if setting and code == 0 and not a.work:
         # The person's setting as the rule that wins, in every new chat and every chat that
         # runs the start again: the chat's own history may still hold an older one (the

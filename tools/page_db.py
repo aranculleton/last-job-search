@@ -234,7 +234,7 @@ SHORT = re.compile(r"^\s*([A-Za-z0-9_\-.~:@+]+(?:/[A-Za-z0-9_\-.~:@+]+)*)/([A-Za
 STORE_VERSION = "__version__"
 LISTED_MARK = ".versions.json"      # in a dump folder: the read's versions were kept here
 # What a chat is told to do after its reads where the app's hook does not keep the versions.
-VERSIONS_STEP = ("then keep the page's own version of each record: python3 tools/app.py versions "
+VERSIONS_STEP = ("(a read saved by db_query as_file carries its versions: skip this) then keep the page's own version of each record: python3 tools/app.py versions "
                  "\"{dump}\" with the lines those reads printed on its input (a heredoc), each "
                  "`- \"<id>\"  N bytes  version V  \"<file>\"` as printed, or typed short, "
                  "`<collection>/<doc id> V` a line")
@@ -307,6 +307,7 @@ def versions_step(dump: str) -> str:
 def kept_by_hook(dump_dir: str) -> bool:
     """Did the app's hook keep a read's versions in this folder (keep_listed_event)? Then it
     runs in this chat, and keeps every later read's too."""
+    take_exports(dump_dir)
     got = _read_json(os.path.join(dump_dir, LISTED_MARK))
     return isinstance(got, dict) and bool(got.get("hook"))
 
@@ -526,7 +527,110 @@ def _saved_files(obj, depth: int = 0) -> list[tuple[str, int]]:
 
 def listed_here(dump_dir: str) -> bool:
     """Were the store's own versions kept in this folder by a read (`keep_listed`)?"""
+    take_exports(dump_dir)
     return os.path.isfile(os.path.join(dump_dir, LISTED_MARK))
+
+
+# ------------------------------------------------------------------ a read saved as JSON lines
+#
+# The page's database tools changed (a cloud chat, 2026-12-23; the desktop app's too): the
+# claude-artifacts server's db_query, db_list and db_get have no `out_dir`. With `as_file` they
+# save one text file of their own naming, one JSON object a line ({id, data, version,
+# updatedAt}), and the version on each line is the store's own. A chat copies each file into
+# the read's folder under its collection's path (`$D/screen/`, `$D/talk/<id>/messages/`, or
+# `$D/screen.jsonl` for a top-level one) and every command over the folder reads it as it
+# reads a dump: each line becomes `<collection>/<id>.json` with its version, and the file is
+# set aside as taken, so a later write of the folder's own is never overwritten by it. Before
+# this every brief converted the export by hand (issue 396).
+EXPORT_EXT = ".jsonl"
+TAKEN_EXT = ".taken"
+# What a chat is told where its tools are the server's (db_query, db_write_files): the one
+# translation of every step that names ArtifactData, printed where a chat starts work.
+NEW_TOOLS = (
+    "Where this chat's page tools are db_query, db_list, db_get, db_write and db_write_files "
+    "(ArtifactData and ArtifactComments are not offered): an ArtifactData query of a "
+    "collection with out_dir a folder is db_query (slug <the page>, that collection, "
+    "as_file true, limit 1000; next page with cursor; a query's where [[field, op, value]] "
+    "is where [{field, op, value}]), then the file it saved copied into "
+    "that folder under the collection's path (mkdir -p \"<folder>/<collection>\" and cp "
+    "the file there; a page each, the names do not matter). Their versions come with them: "
+    "skip any step that keeps the read's versions. An ArtifactData batch file is sent with "
+    "db_write_files: for each entry its op and file_path, path \"<collection>/<doc_id>\" and "
+    "ifVersion its if_version where it has one (an entry whose op is delete goes in one "
+    "db_write instead: op delete, that path and ifVersion); one call at a time, at most 50 "
+    "entries. ArtifactComments resolve is "
+    "resolve_comment, and reading a thread is read_comments.")
+
+
+def _export_lines(path: str) -> list[dict]:
+    """The records one saved file holds, each {id, data, version}; a line that is not one is
+    skipped, never a failure (a record too large to be sent whole comes with no data)."""
+    out = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line.startswith("{"):
+                    continue
+                try:
+                    got = json.loads(line)
+                except ValueError:
+                    continue
+                doc_id = got.get("id") if isinstance(got, dict) else None
+                if not isinstance(doc_id, str) or not doc_id or doc_id in (".", "..") \
+                        or "/" in doc_id or "\\" in doc_id or not isinstance(got.get("data"), dict):
+                    continue
+                v = got.get("version")
+                out.append({"id": doc_id, "data": got["data"],
+                            "version": v if isinstance(v, int) and not isinstance(v, bool) else None})
+    except OSError:
+        return []
+    return out
+
+
+def take_exports(dump_dir: str) -> int:
+    """Every JSON-lines file a read saved into `dump_dir`, laid out as a dump: each record
+    `<collection>/<id>.json` ({id, version, data}, "~" spelled "@" in its name as load reads
+    it), the versions kept in the folder's index, and the file renamed `.taken`. Returns how
+    many records were laid out."""
+    if not dump_dir or not os.path.isdir(dump_dir):
+        return 0
+    root = os.path.realpath(dump_dir)
+    found = []
+    for here, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in sorted(files):
+            if not name.endswith(EXPORT_EXT):
+                continue
+            if os.path.normcase(here) == os.path.normcase(root):
+                coll = name[:-len(EXPORT_EXT)].split(".")[0]
+                if not re.fullmatch(r"[A-Za-z0-9_\-]+", coll):
+                    continue
+                folder = os.path.join(root, coll)
+            else:
+                folder = here
+            found.append((os.path.join(here, name), folder))
+    n = 0
+    versions: dict = {}
+    for path, folder in found:
+        for rec in _export_lines(path):
+            os.makedirs(folder, exist_ok=True)
+            target = os.path.join(folder, rec["id"].replace("~", "@") + ".json")
+            body = {"id": rec["id"], "data": rec["data"]}
+            if rec["version"] is not None:
+                body["version"] = rec["version"]
+                versions[_index_key(root, target)] = rec["version"]
+            with open(target, "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(body, fh, ensure_ascii=False, indent=1)
+                fh.write("\n")
+            n += 1
+        try:
+            os.replace(path, path + TAKEN_EXT)
+        except OSError:
+            pass
+    if found:
+        mark_listed(dump_dir, n, hook=True, versions=versions)
+    return n
 
 
 def load(dump_dir: str) -> dict:
@@ -537,6 +641,7 @@ def load(dump_dir: str) -> dict:
     only while the new one does not exist, and then with no version and `"old": True`: its
     version is the old record's, which the new name never had, so a write pinned to it was
     refused (2026-10-29). The first write makes the new record, and `move()` makes them all."""
+    take_exports(dump_dir)
     out: dict = {c: {} for c in COLLECTIONS}
     known = None
     listed = listed_versions(dump_dir)

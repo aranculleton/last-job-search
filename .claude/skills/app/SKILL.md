@@ -17,8 +17,9 @@ page cannot read it. **Resolve it instead**, last, once the wake's work is done 
 that woke you names (`thread=...`), with no reply. An open thread stays unread in the Claude
 app for ever.
 
-In a cloud chat, ArtifactData and ArtifactComments may be listed by name only, with no
-schema: load both once, first, with ToolSearch `select:ArtifactData,ArtifactComments`.
+ArtifactData and ArtifactComments listed by name only: load both first, with ToolSearch
+`select:ArtifactData,ArtifactComments`. Neither offered: the db_ tools, as `app.py start`'s
+last FOR CLAUDE line says.
 
 `<url>` is the page (`profile/app.json` `url`). `$D` is a fresh folder in your scratchpad
 for the work in hand, never one used before: for a wake, the one `app.py reads --in` makes and

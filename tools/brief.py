@@ -923,6 +923,7 @@ def page_first(url: str, argv: list[str]) -> str:
     """What a run with a page does before the brief is gathered: the ticks made on the page
     are applied (code, exactly once, with receipts), so the brief never lists as owed what
     the person already marked done there. Then the brief itself."""
+    import page_db
     keep = []
     for flag in ("--write", "--today"):
         if flag in argv:
@@ -948,6 +949,7 @@ def page_first(url: str, argv: list[str]) -> str:
         "3. python3 tools/app.py apply <D> --chat brief, then send every batch it prints.",
         "4. python3 tools/brief.py %s (the brief itself), and carry on with the prompt's "
         "step 1 from what it prints. Keep <D> for the page's refresh in step 4." % rest,
+        page_db.NEW_TOOLS,
         ""])
 
 

@@ -632,6 +632,8 @@ def assemble(dump: str, now: dt.datetime | None = None) -> dict:
     p = _read(path)
     if not isinstance(p, dict):
         return {}
+    import page_db
+    page_db.take_exports(dump)
     read = sum(len([n for n in os.listdir(os.path.join(dump, c)) if n.endswith(".json")])
                for c in os.listdir(dump) if os.path.isdir(os.path.join(dump, c)))
     if p.get("assembled"):
