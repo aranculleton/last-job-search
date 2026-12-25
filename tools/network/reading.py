@@ -3959,10 +3959,29 @@ def draft_text(contact_id: str, note: str, name: str = "", card_only: bool = Fal
             f"python3 tools/network/reading.py draft {contact_id} <file>.\n\n{note}\n")
 
 
+def _lines_back(contact_id: str, note) -> str:
+    """An email run together on one line, given its subject, greeting and sign-off lines back
+    before it is written. Fixed only on disk by its upgrade (email-drafts-lines), the next
+    morning's draft was written on one line again and the upgrade came back each day (issue
+    401): every draft is written here, so none is saved run together."""
+    text = str(note or "")
+    try:
+        import state
+        row = next((c for c in state.load_contacts()
+                    if str(c.get("contact_id") or "").strip() == str(contact_id).strip()), None)
+        email = state.channel_of(row) == "email" if row else False
+        if state.flattened_email(text, email=email):
+            return state.unflattened_email(text) or text
+    except Exception:  # noqa: BLE001  the note as given, never a failure
+        pass
+    return text
+
+
 def write_draft(contact_id: str, note: str, name: str = "", card_only: bool = False) -> str:
     """Write documents/network/<contact_id>/draft.md (draft_text) and return its path."""
     p = draft_path(contact_id)
     os.makedirs(os.path.dirname(p), exist_ok=True)
+    note = _lines_back(contact_id, note)
     with open(p, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(draft_text(contact_id, note, name, card_only=card_only))
     try:

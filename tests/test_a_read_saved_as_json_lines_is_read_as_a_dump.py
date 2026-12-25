@@ -29,11 +29,11 @@ def _line(doc_id, data, version):
 def test_a_saved_collection_reads_back_with_the_stores_versions_and_its_ids(tmp_path):
     # As db_query as_file saves it, copied in under the collection's folder.
     (tmp_path / "screen").mkdir()
-    (tmp_path / "screen" / "mcp-claude-artifacts-blob-1.txt.jsonl").write_text(
+    (tmp_path / "screen" / "mcp-claude-artifacts-blob-1798055084193-nt5ixc.txt").write_text(
         _line("due", {"a": 1, "_v": 1}, 12) + "\n" + _line("jobs~2", {"b": "x"}, 4) + "\n",
         encoding="utf-8")
     # A top-level collection may be copied in beside the folder, named by its collection.
-    (tmp_path / "meta.jsonl").write_text(_line("now", {"c": True}, 28) + "\n",
+    (tmp_path / "meta.txt").write_text(_line("now", {"c": True}, 28) + "\n",
                                          encoding="utf-8")
     db = page_db.load(str(tmp_path))
     assert db["view"]["due"] == {"data": {"a": 1}, "version": 12}
@@ -43,7 +43,7 @@ def test_a_saved_collection_reads_back_with_the_stores_versions_and_its_ids(tmp_
     assert page_db.unkept(str(tmp_path)) == 0
     assert page_db.after_read(str(tmp_path), cloud=True) == ""
     # Taken once: a write of the folder's own is never overwritten by the export again.
-    assert not [n for _, _, names in os.walk(tmp_path) for n in names if n.endswith(".jsonl")]
+    assert not [n for _, _, names in os.walk(tmp_path) for n in names if n.endswith(".txt")]
     assert page_db.load(str(tmp_path))["view"]["due"]["version"] == 12
 
 
@@ -69,3 +69,11 @@ def test_every_chat_is_told_the_new_tools_where_it_starts():
     assert "page_db.NEW_TOOLS" in src
     brief = open(os.path.join(ROOT, "tools", "brief.py"), encoding="utf-8").read()
     assert "page_db.NEW_TOOLS" in brief
+
+
+def test_a_file_that_is_no_export_is_left_alone(tmp_path):
+    # Only what parses as the tool's lines is taken: a note of the chat's own stays as it was.
+    (tmp_path / "screen").mkdir()
+    (tmp_path / "screen" / "notes.txt").write_text("hello\n", encoding="utf-8")
+    assert page_db.take_exports(str(tmp_path)) == 0
+    assert (tmp_path / "screen" / "notes.txt").exists()

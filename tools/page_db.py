@@ -600,16 +600,20 @@ def take_exports(dump_dir: str) -> int:
     for here, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         for name in sorted(files):
-            if not name.endswith(EXPORT_EXT):
+            # Copied in as the tool saved it, whatever its name (a `.txt` of the tool's own
+            # naming, issue 402): any file that is not a record, a mark or one already taken.
+            if name.startswith(".") or name.endswith((".json", TAKEN_EXT)):
                 continue
             if os.path.normcase(here) == os.path.normcase(root):
-                coll = name[:-len(EXPORT_EXT)].split(".")[0]
+                coll = name.split(".")[0]
                 if not re.fullmatch(r"[A-Za-z0-9_\-]+", coll):
                     continue
                 folder = os.path.join(root, coll)
             else:
                 folder = here
-            found.append((os.path.join(here, name), folder))
+            path = os.path.join(here, name)
+            if _export_lines(path):
+                found.append((path, folder))
     n = 0
     versions: dict = {}
     for path, folder in found:
