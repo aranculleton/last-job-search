@@ -828,8 +828,9 @@ METHODS: dict[str, dict] = {
             (69, "2026-11-17", False, "each networking module is one module whether it is imported by its own name or from network (issue 339); notes are written as before"),
             (70, "2026-12-09", False, "an approved note that says what the person has since banned is no recipe for new notes; discovery finds its sibling modules however it is imported"),
             (71, "2026-12-10", False, "the voice check reads curly apostrophes and the person's own opener; NOTE_ORDER chooses what a first note leads with"),
+            (72, "2026-12-25", False, "an email draft written on one line is saved with its subject, greeting and sign-off on their own lines (issue 401); notes already waiting are put right by the email-drafts-lines upgrade"),
         ),
-        "fingerprint": "fa772998179e3834",
+        "fingerprint": "ae4b0688dd4cb109",
     },
     "screening": {
         "by": "round", "priority": 2,

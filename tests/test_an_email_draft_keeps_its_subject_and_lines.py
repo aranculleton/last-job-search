@@ -108,3 +108,15 @@ def test_a_note_on_one_line_is_left_as_it_is():
     assert state.flattened_email("Hi Juno, Thursday at 2pm suits me. Best, Morgan") == ""
     assert state.flattened_email("Hi Juno, Thursday at 2pm suits me. Best, Morgan", email=True)
     assert state.unflattened_email("Thanks, that works for me.") == ""
+
+
+def test_a_draft_written_on_one_line_is_saved_with_its_lines(search):  # noqa: F811
+    # The upgrade put the file right, and the next morning's draft was written on one line
+    # again, so it came back every day (issue 401): the one writer of a draft gives it back.
+    code, out = run(search, "-c", "import sys; sys.path[:0] = ['tools', 'tools/network']; "
+                    "import reading; reading.write_draft(sys.argv[1], sys.argv[2])", JUNO, FLAT)
+    assert code == 0, out
+    got = _draft(search, JUNO)
+    assert "\n\nHi Juno,\n\n" in got and got.endswith("Best,\nMorgan\n"), got
+    code, out = run(search, "tools/network/state.py", "emails-unflattened", "--dry")
+    assert out.strip() == "0", out

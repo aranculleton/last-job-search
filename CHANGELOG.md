@@ -20,6 +20,16 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A page read saved by Claude's new page tools is read whatever the file is called.** The
+  new tools save a read as a `.txt` file; copied in as told, it was ignored and a page
+  refresh rewrote every screen as if the page were empty (issue 402).
+- **An email draft never comes back run together on one line.** The upgrade that gave a
+  draft its lines back said done, and the next morning's draft was written on one line
+  again; every draft is now saved with its subject, greeting and sign-off on their own
+  lines (issue 401).
+
 ## [4.22.1] - 2026-12-24
 
 ### Changed
