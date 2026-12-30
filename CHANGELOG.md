@@ -20,6 +20,15 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+## [4.22.2] - 2026-12-30
+
+### Changed
+
+- **A refresh of your page and your email drafts now come out right every time**
+- **The steps the app gives for Claude's own screens were checked again.** Making a scheduled
+  task in the Claude app now follows the screen as it is today, Chrome help names the other
+  browsers it works with, and the words for Claude's memory match what it now does.
+
 ### Fixed
 
 - **A page read saved by Claude's new page tools is read whatever the file is called.** The
