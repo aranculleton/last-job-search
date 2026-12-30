@@ -29,7 +29,7 @@ Screens change: if yours looks different, tell Claude what you see.
 ## 2. Let Claude see it
 
 <!-- claude-surface: connect-github -->
-<!-- checked 2026-12-03; https://code.claude.com/docs/en/web-quickstart -->
+<!-- checked 2026-12-30; https://code.claude.com/docs/en/web-quickstart -->
 To let Claude see your copy:
 1. Open https://claude.ai/code and sign in. When it asks to connect GitHub, follow it and
    approve.

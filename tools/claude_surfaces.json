@@ -2,7 +2,7 @@
   "_about": "Every statement the app makes about the Claude app, Claude Code and where a chat runs: what each surface can do, how to reach it, and how a cloud task is made from a computer. Messages read their words from here (tools/claude_surfaces.py say), docs carry them in marked blocks (sync-docs), and tests/test_claude_surfaces.py fails on a statement outside it. Each entry is dated and sourced; `watch` (the maintainer's, run by .github/workflows/claude-surfaces-watch.yml in the app only) checks each quote is still on its page and flags entries after a new Claude Code release. A path a person follows is written as a destination or as numbered steps and never tells them to press, click, tap or find anything; the day it was checked and its official page are for Claude (`source`), never the person.",
   "stale_after_days": 60,
   "hand_check_days": 30,
-  "checked_version": "2.1.348",
+  "checked_version": "2.1.358",
   "release_notes": "https://code.claude.com/docs/en/changelog",
   "vocabulary": [
     "Code tab", "Routines screen", "New routine", "New task", "claude --cloud",
@@ -55,15 +55,15 @@
         "Back at https://claude.ai/code (or the Code tab in the Claude app), choose your copy under the message box."
       ],
       "sources": [
-        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "claude.ai/code prompts you to connect GitHub."},
+        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "When claude.ai/code asks you to connect GitHub, continue to GitHub and approve the authorization request."},
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "Until then, you might see \"GitHub access is required for Claude Code cloud sessions\" instead of a sign-in button."},
-        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "can work in a private repository only when the Claude GitHub App is installed on it."},
+        {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "To work in private repositories, install the Claude GitHub App on each GitHub account or organization that owns them."},
         {"url": "https://code.claude.com/docs/en/web-quickstart", "quote": "click the repository selector below the input box and choose a repository for Claude to work in."},
         {"url": "https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party", "quote": "If the app requires repository permissions, select All repositories or Only select repositories."}
       ],
       "status": "documented",
-      "verified_on": "2026-12-03",
-      "verified_against": "code.claude.com/docs/en/web-quickstart read 2026-11-11 (Connect GitHub, its Team and Enterprise note: the GitHub connector an Owner turns on), and docs.github.com's page on installing a GitHub App, read 2026-11-11; nothing it describes changed in Claude Code 2.1.303 to 2.1.322",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com/docs/en/web-quickstart read 2026-11-11 (Connect GitHub, its Team and Enterprise note: the GitHub connector an Owner turns on), and docs.github.com's page on installing a GitHub App, read 2026-11-11; nothing it describes changed in Claude Code 2.1.303 to 2.1.322; read again 2026-12-30: connecting GitHub (continue to GitHub and approve) and installing the Claude GitHub App for private repositories unchanged, quotes updated to the page's new wording; nothing in Claude Code 2.1.349 to 2.1.358 changed it (docs.github.com could not be loaded from the session that day)",
       "ui_sensitive": true
     },
     {
@@ -102,11 +102,11 @@
         {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "select the top entry in the Local group"},
         {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "You need a Pro, Max, Ultra, Team, or Enterprise subscription to follow along."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "The mode selector in the row under the prompt box"},
-        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Claude runs without routine prompts"}
+        {"url": "https://code.claude.com/docs/en/desktop", "quote": "Claude runs without routine permission prompts"}
       ],
       "status": "documented",
-      "verified_on": "2026-12-16",
-      "verified_against": "code.claude.com/docs/en/desktop-quickstart and /desktop read 2026-11-11, which now names Ultra among the plans; the Code tab, Local and Open folder are unchanged; read again 2026-12-16: the plan line now reads \"You need a ... subscription to follow along\", and modes switch from the mode selector in the row under the prompt box or Permission mode in its + menu",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com/docs/en/desktop-quickstart and /desktop read 2026-11-11, which now names Ultra among the plans; the Code tab, Local and Open folder are unchanged; read again 2026-12-16: the plan line now reads \"You need a ... subscription to follow along\", and modes switch from the mode selector in the row under the prompt box or Permission mode in its + menu; read again 2026-12-30: Auto now reads \"runs without routine permission prompts\"; the mode selector, Local and the plan line unchanged",
       "ui_sensitive": true
     },
     {
@@ -139,12 +139,12 @@
       "sources": [
         {"url": "https://code.claude.com/docs/en/desktop-quickstart", "quote": "Launch Claude from your Applications folder on macOS, the Start menu on Windows, or your application launcher on Linux, then sign in with your Anthropic account."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "press Cmd+Shift+B on macOS or Ctrl+Shift+B on Windows"},
-        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Chrome integration works with Google Chrome and Microsoft Edge."},
+        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Google Chrome, Microsoft Edge, or another Chromium-based browser such as Brave, Arc, Vivaldi, or Opera"},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "On Windows, Desktop doesn't read PowerShell profiles, so set PATH in your user or system environment variables, then quit and reopen Desktop."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/desktop-quickstart, /desktop and /chrome read 2026-11-11, unchanged since 2026-10-25 (the x64 and ARM64 installers, the Start menu, Ctrl+Shift+B and the Browser button)",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com/docs/en/desktop-quickstart, /desktop and /chrome read 2026-11-11, unchanged since 2026-10-25 (the x64 and ARM64 installers, the Start menu, Ctrl+Shift+B and the Browser button); read again 2026-12-30: /chrome now lists Google Chrome, Microsoft Edge or another Chromium-based browser among its prerequisites; the Start menu, Ctrl+Shift+B and the PowerShell note unchanged",
       "ui_sensitive": true
     },
     {
@@ -156,14 +156,15 @@
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "A Debian-based distribution: Ubuntu 22.04 or later, or Debian 12 or later"},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "On distributions that aren't Debian-based, such as Fedora or Arch, run the CLI instead."},
         {"url": "https://code.claude.com/docs/en/setup", "quote": "curl -fsSL https://claude.ai/install.sh | bash"},
-        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Chrome integration isn't supported in Windows Subsystem for Linux (WSL)."},
+        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Chrome integration isn't supported in these setups"},
+        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Windows Subsystem for Linux (WSL)"},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "The desktop app on Linux gives you Chat, Cowork, and Claude Code."},
         {"url": "https://code.claude.com/docs/en/desktop-linux", "quote": "See Use Claude Code Desktop for the feature reference."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "Cmd: press Ctrl"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "code.claude.com/docs/en/desktop-linux, /desktop, /setup and /chrome read 2026-11-11 and again 2026-11-25: the Linux page now says the app gives Chat, Cowork and Claude Code and points to the desktop feature reference, instead of the same experience as on macOS and Windows; what the beta lacks is still Computer Use and dictation",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com/docs/en/desktop-linux, /desktop, /setup and /chrome read 2026-11-11 and again 2026-11-25: the Linux page now says the app gives Chat, Cowork and Claude Code and points to the desktop feature reference, instead of the same experience as on macOS and Windows; what the beta lacks is still Computer Use and dictation; read again 2026-12-30: /chrome now lists WSL under \"Chrome integration isn't supported in these setups\"; the Linux page and install line unchanged",
       "ui_sensitive": true
     },
     {
@@ -186,24 +187,24 @@
         {"url": "skill:anthropic-skills:built-in-browser", "quote": "when the session runs in the cloud (started from the web, a phone, or the desktop app) and is linked to the person's computer"}
       ],
       "status": "skill only",
-      "verified_on": "2026-10-18",
-      "verified_against": "the built-in-browser skill as installed 2026-10-18; not found in code.claude.com",
+      "verified_on": "2026-12-30",
+      "verified_against": "the built-in-browser skill as installed 2026-10-18; not found in code.claude.com; the skill read again 2026-12-30, unchanged",
       "ui_sensitive": false
     },
     {
       "id": "chrome",
-      "claim": "Claude in Chrome lets a chat in a terminal or in VS Code use the person's own browser, with its sign-ins. For Claude Code it works with Google Chrome and Microsoft Edge, and Claude Code also detects it in Brave, Arc, Vivaldi and Opera; it is not supported in WSL; it needs the extension, a paid plan and a claude.ai sign-in (/login). Anthropic's support article on the extension itself says Chrome only, with no other Chromium browser: for Claude Code the Code docs are followed. It is offered only to someone who already uses one of those browsers and wants their own sign-in; nobody is told to install Chrome, because the desktop app's own browser works whatever browser they use.",
+      "claim": "Claude in Chrome lets a chat in a terminal or in VS Code use the person's own browser, with its sign-ins. For Claude Code it works with Google Chrome, Microsoft Edge or another Chromium-based browser such as Brave, Arc, Vivaldi or Opera; it is not supported in WSL; it needs the extension, a Pro, Max, Ultra, Team or Enterprise plan and a claude.ai sign-in (/login). Anthropic's support article on the extension itself says Chrome only, with no other Chromium browser: for Claude Code the Code docs are followed. It is offered only to someone who already uses one of those browsers and wants their own sign-in; nobody is told to install Chrome, because the desktop app's own browser works whatever browser they use.",
       "how": "start Claude Code with claude --chrome",
       "sources": [
-        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Chrome integration also requires signing in with /login ."},
+        {"url": "https://code.claude.com/docs/en/chrome", "quote": "You also need to sign in to Claude Code with /login."},
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "When you want Claude to act as you in your logged-in sessions, use the Claude in Chrome extension instead, which shares your browser's login state."},
-        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Chrome integration works with Google Chrome and Microsoft Edge."},
-        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Claude Code also detects the extension and sets up the connection in other Chromium-based browsers, including Brave, Arc, Vivaldi, and Opera."},
+        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Google Chrome, Microsoft Edge, or another Chromium-based browser such as Brave, Arc, Vivaldi, or Opera"},
+        {"url": "https://code.claude.com/docs/en/chrome", "quote": "Pro, Max, Ultra, Team, or Enterprise"},
         {"url": "https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome", "quote": "Note: Claude in Chrome is not supported on other Chromium-based web browsers or mobile devices."}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "code.claude.com/docs/en/chrome and support.claude.com article 12012173 read 2026-10-25 and again 2026-11-11, unchanged; Claude Code 2.1.322 has --chrome",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com/docs/en/chrome and support.claude.com article 12012173 read 2026-10-25 and again 2026-11-11, unchanged; Claude Code 2.1.322 has --chrome; code.claude.com/docs/en/chrome read again 2026-12-30: its prerequisites now list Google Chrome, Microsoft Edge or another Chromium-based browser such as Brave, Arc, Vivaldi or Opera, a Pro, Max, Ultra, Team or Enterprise plan and /login; WSL is under the setups it does not support; the support article was not re-read that day",
       "ui_sensitive": true
     },
     {
@@ -224,24 +225,25 @@
     },
     {
       "id": "routines-cloud",
-      "claim": "A cloud scheduled task (formerly a routine) runs in the cloud and keeps working with the computer closed. It is made at claude.ai/code/routines with New task, in the desktop app's Code tab from Scheduled, then New task, or with /schedule typed in a chat on the computer; /schedule is not available inside a cloud chat. A preset frequency (hourly, daily or weekly) is picked when it is made; other days are set afterwards with Custom in its edit dialog, and an on/off switch pauses it. The brief is always one of these.",
+      "claim": "A cloud scheduled task (formerly a routine) runs in the cloud and keeps working with the computer closed. It is made at claude.ai/code/routines with New task, in the desktop app's Code tab from Scheduled (in the sidebar, its More menu or the library's tabs), then New task or New, and Cloud where it asks Local or Cloud, or with /schedule typed in a chat on the computer; /schedule is not available inside a cloud chat. A preset frequency (hourly, daily or weekly) is picked when it is made; other days are set afterwards with Custom in its edit dialog, and an on/off switch pauses it. The brief is always one of these.",
       "goal": "make the brief in the cloud",
-      "how": "open claude.ai/code/routines in a browser and choose New task (in the desktop app's Code tab: Scheduled, then New task), or type /schedule in a chat on your computer and answer its questions",
+      "how": "open claude.ai/code/routines in a browser and choose New task (in the desktop app's Code tab: Scheduled, then New task or New, and Cloud if it asks), or type /schedule in a chat on your computer and answer its questions",
       "sources": [
         {"url": "https://code.claude.com/docs/en/routines", "quote": "so they keep working when your laptop is closed."},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "Create and manage them at claude.ai/code/routines, or from the CLI with /schedule."},
-        {"url": "https://code.claude.com/docs/en/routines", "quote": "click Scheduled in the sidebar or in the sidebar's More menu, then New task"},
+        {"url": "https://code.claude.com/docs/en/routines", "quote": "click Scheduled in the sidebar, its More menu, or the tabs in your library"},
+        {"url": "https://code.claude.com/docs/en/routines", "quote": "If a menu with Local and Cloud opens in the desktop app, select Cloud."},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "create the task and select Custom in its edit dialog"},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "pick a preset frequency such as hourly, daily, or weekly"},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "Use the on/off switch at the top of the page to pause or resume the schedule."},
         {"url": "https://code.claude.com/docs/en/routines", "quote": "If a menu with Set up manually opens, select Set up manually to open the dialog."}
       ],
       "status": "documented",
-      "verified_on": "2026-12-16",
-      "verified_against": "code.claude.com/docs/en/routines (now titled scheduled tasks, formerly routines) read 2026-10-29 and again 2026-11-11 (Create from the web: a menu with Create with Claude and Set up manually may open first, and the dialog ends on Create); read again 2026-12-16: the menu that may open first is now described as one with Set up manually; steps unchanged",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com/docs/en/routines (now titled scheduled tasks, formerly routines) read 2026-10-29 and again 2026-11-11 (Create from the web: a menu with Create with Claude and Set up manually may open first, and the dialog ends on Create); read again 2026-12-16: the menu that may open first is now described as one with Set up manually; steps unchanged; read again 2026-12-30: in the desktop app Scheduled is now in the sidebar, its More menu or the library's tabs, the button is New task or New, and a menu with Local and Cloud may open first (choose Cloud); the web steps unchanged",
       "ui_sensitive": true,
       "steps": [
-        "Open claude.ai/code/routines and choose New task (in the desktop app's Code tab: Scheduled, then New task). If it asks, choose Set up manually.",
+        "Open claude.ai/code/routines and choose New task (in the desktop app's Code tab: Scheduled, then New task or New, then Cloud if asked). If it asks, choose Set up manually.",
         "Name it Job search: morning brief, choose your copy, set it daily at your time, paste the prompt I give you, then choose Create.",
         "Only for days other than every day: open it again, choose Custom, and paste the schedule I give you."
       ]
@@ -296,13 +298,13 @@
       "claim": "A chat can send the person a phone notification with the PushNotification tool. The docs say it sends a phone push with Remote Control or in a cloud session, and Push when Claude decides (agentPushNotifEnabled, off by default) lets Claude send one; a cloud chat reads that setting from the copy's own .claude/settings.json, which turns it on. A scheduled run in a cloud chat was seen to send one: the tool answered Mobile push requested, with the push sent. A scheduled task bound to a chat has no notification of its own (create_trigger's notifications are only for a task that starts a new chat each run, and such a run gets no copy of the files and no add_repo to fetch one), so a brief that runs in a chat sends its headline this way; where the tool answers not sent, the person's next message in that chat says the brief is there.",
       "sources": [
         {"url": "https://code.claude.com/docs/en/tools-reference", "quote": "Sends a desktop notification from a local session, and a phone push with Remote Control or in a cloud session."},
-        {"url": "https://code.claude.com/docs/en/settings", "quote": "read in a session with one repository outside a project's threads, because the file is part of the clone and the session starts inside it"},
+        {"url": "https://code.claude.com/docs/en/settings", "quote": "read if the session started with one repository and none was added since."},
         {"url": "tool:create_trigger", "quote": "Only fresh-session-per-fire scheduled tasks (create_new_session_on_fire=true) take this; the server rejects it for self-bind or persistent_session_id scheduled tasks."},
         {"url": "observed:claude-code-2.1.316", "quote": "Mobile push requested."}
       ],
       "status": "observed",
-      "verified_on": "2026-11-11",
-      "verified_against": "observed: a scheduled run in a cloud chat on 2026-10-31 (Claude Code 2.1.316) called PushNotification and was answered Mobile push requested, with pushSent true; the same run, a task that started a new chat, had no copy of the files and no fire_trigger, as did two other such runs (2026-10-12, 2026-10-29); code.claude.com/docs/en/tools-reference (PushNotification), settings (Settings in cloud sessions) and settings-reference (agentPushNotifEnabled: Any file) read 2026-11-03; tools-reference read again 2026-11-11, which now names a cloud session as well as Remote Control for the phone push, and settings-reference that day (agentPushNotifEnabled still off by default, Any file)",
+      "verified_on": "2026-12-30",
+      "verified_against": "observed: a scheduled run in a cloud chat on 2026-10-31 (Claude Code 2.1.316) called PushNotification and was answered Mobile push requested, with pushSent true; the same run, a task that started a new chat, had no copy of the files and no fire_trigger, as did two other such runs (2026-10-12, 2026-10-29); code.claude.com/docs/en/tools-reference (PushNotification), settings (Settings in cloud sessions) and settings-reference (agentPushNotifEnabled: Any file) read 2026-11-03; tools-reference read again 2026-11-11, which now names a cloud session as well as Remote Control for the phone push, and settings-reference that day (agentPushNotifEnabled still off by default, Any file); settings (Settings in cloud sessions) read again 2026-12-30: shared project settings are read if the session started with one repository and none was added since; tools-reference's PushNotification line unchanged",
       "ui_sensitive": false
     },
     {
@@ -340,8 +342,8 @@
         {"url": "https://code.claude.com/docs/en/claude-code-on-the-web", "quote": "Mobile : the Code tab in the Claude app"}
       ],
       "status": "documented",
-      "verified_on": "2026-10-18",
-      "verified_against": "code.claude.com docs read 2026-10-18",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com docs read 2026-10-18; claude-code-on-the-web read again 2026-12-30, the Mobile line unchanged",
       "ui_sensitive": false
     },
     {
@@ -351,8 +353,8 @@
         {"url": "https://code.claude.com/docs/en/env-vars", "quote": "Set automatically to true when Claude Code is running as a cloud session ."}
       ],
       "status": "documented",
-      "verified_on": "2026-10-18",
-      "verified_against": "code.claude.com docs read 2026-10-18",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com docs read 2026-10-18; env-vars read again 2026-12-30, CLAUDE_CODE_REMOTE unchanged",
       "ui_sensitive": false
     },
     {
@@ -362,8 +364,8 @@
         {"url": "https://code.claude.com/docs/en/tools-reference", "quote": "An interactive terminal session has a limit of 200 WebSearch calls."}
       ],
       "status": "documented",
-      "verified_on": "2026-10-18",
-      "verified_against": "code.claude.com docs read 2026-10-18; searches run from a cloud chat that day",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com docs read 2026-10-18; searches run from a cloud chat that day; tools-reference read again 2026-12-30, the 200-search limit unchanged",
       "ui_sensitive": false
     },
     {
@@ -373,8 +375,8 @@
         {"url": "https://code.claude.com/docs/en/desktop", "quote": "PR monitoring requires the GitHub CLI ( gh ) to be installed and authenticated on your machine."}
       ],
       "status": "documented",
-      "verified_on": "2026-10-18",
-      "verified_against": "code.claude.com docs read 2026-10-18",
+      "verified_on": "2026-12-30",
+      "verified_against": "code.claude.com docs read 2026-10-18; desktop read again 2026-12-30, the gh line unchanged",
       "ui_sensitive": false
     },
     {
@@ -576,8 +578,8 @@
         {"url": "https://www.linkedin.com/help/linkedin/answer/a566261", "quote": "Current company", "fetch": false, "why_not_fetched": "a session never fetches linkedin.com, and its robots.txt disallows crawlers it does not name; read through a web search"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help pages a528043 and a566261 as a web search returned them on 2026-10-19 (not fetched), and LinkedIn's people search help page 53657 as a web search summarised it on 2026-11-11, which lists Connections and Current company among its filters; on 2026-12-16 a web search supported a528043's Connections filter quote, but could not confirm a566261's Current company (it returned only Sales Navigator and Recruiter pages), so this entry could not be checked in full on 2026-12-16 and verified_on is left as it was",
+      "verified_on": "2026-12-30",
+      "verified_against": "LinkedIn's help pages a528043 and a566261 as a web search returned them on 2026-10-19 (not fetched), and LinkedIn's people search help page 53657 as a web search summarised it on 2026-11-11, which lists Connections and Current company among its filters; on 2026-12-16 a web search supported a528043's Connections filter quote, but could not confirm a566261's Current company (it returned only Sales Navigator and Recruiter pages), so this entry could not be checked in full on 2026-12-16 and verified_on is left as it was; on 2026-12-30 a web search returned a528043's Connections filter sentence word for word, and a566261 (View your connections) listing Current company among its filters",
       "ui_sensitive": true
     },
     {
@@ -617,8 +619,8 @@
         {"url": "https://www.linkedin.com/help/linkedin/answer/a546712", "quote": "Invitations expire after six months", "fetch": false, "why_not_fetched": "a session never fetches linkedin.com, and its robots.txt disallows crawlers it does not name; read through a web search"}
       ],
       "status": "documented",
-      "verified_on": "2026-11-25",
-      "verified_against": "LinkedIn's help pages a568295 (Withdraw an invitation: My Network, Manage, the Sent tab, Withdraw; no bulk withdraw; the person is not told), a551012 (Types of restrictions for sending invitations) and a546712 (Expiration of Invitations) as web searches summarised them on 2026-10-21 and again 2026-11-25, all three facts unchanged (not fetched, so the quotes are the summary's words, not the pages')",
+      "verified_on": "2026-12-30",
+      "verified_against": "LinkedIn's help pages a568295 (Withdraw an invitation: My Network, Manage, the Sent tab, Withdraw; no bulk withdraw; the person is not told), a551012 (Types of restrictions for sending invitations) and a546712 (Expiration of Invitations) as web searches summarised them on 2026-10-21 and again 2026-11-25, all three facts unchanged (not fetched, so the quotes are the summary's words, not the pages'); on 2026-12-30 web searches returned all three again: no resend for up to three weeks (a568295), a restriction when many invitations are ignored, left pending or marked as spam (a551012), and expiry after six months (a546712)",
       "ui_sensitive": true
     },
     {
@@ -707,7 +709,7 @@
       ],
       "status": "documented",
       "verified_on": "2026-11-11",
-      "verified_against": "LinkedIn's help pages a545593 and a543685 (View your total available InMail Message credits) and a541643 as a web search summarised them on 2026-11-11 (not fetched, so the quotes are the summary's words, not the pages'): the Me icon, then Premium features, then See all features and the InMail part, where the summary of 2026-11-05 gave Access My Premium; Premium Career 5 a month, holding up to 15, and a credit back when the person accepts, declines or replies within 90 days. That unused credits expire after 90 days was found only in third-party guides that day; a543695 and a554514 as summarised on 2026-11-05; on 2026-12-16 a web search confirmed a543685's title and steps (Me, then Access My Premium, the InMail section) and a554514's credit back on an accepted InMail word for word, but could not confirm a545593's Select Premium features from the dropdown (found only on subscription pages) nor a543695's first day of your billing cycle (summarised as the beginning of the monthly billing cycle), so this entry could not be checked in full on 2026-12-16 and verified_on is left as it was",
+      "verified_against": "LinkedIn's help pages a545593 and a543685 (View your total available InMail Message credits) and a541643 as a web search summarised them on 2026-11-11 (not fetched, so the quotes are the summary's words, not the pages'): the Me icon, then Premium features, then See all features and the InMail part, where the summary of 2026-11-05 gave Access My Premium; Premium Career 5 a month, holding up to 15, and a credit back when the person accepts, declines or replies within 90 days. That unused credits expire after 90 days was found only in third-party guides that day; a543695 and a554514 as summarised on 2026-11-05; on 2026-12-16 a web search confirmed a543685's title and steps (Me, then Access My Premium, the InMail section) and a554514's credit back on an accepted InMail word for word, but could not confirm a545593's Select Premium features from the dropdown (found only on subscription pages) nor a543695's first day of your billing cycle (summarised as the beginning of the monthly billing cycle), so this entry could not be checked in full on 2026-12-16 and verified_on is left as it was; on 2026-12-30 web searches confirmed a543685's title, a543695's first day of the billing cycle and a554514's credit back on an accepted InMail, but again could not find a545593's Select Premium features from the dropdown (seen only on the cancel and downgrade pages), so verified_on is left as it was",
       "ui_sensitive": true
     },
     {
@@ -1544,9 +1546,9 @@
     },
     {
       "id": "memory-remove-note",
-      "claim": "Claude's own memory for a folder (auto memory) is plain markdown in ~/.claude/projects/<project>/memory/, with MEMORY.md as its index, and a person can edit or delete any of it; /memory in a chat opens that folder. The start step removes a note there that disagrees with the person's settings itself, and says this only where it could not.",
+      "claim": "Claude's own memory for a folder (auto memory) is plain markdown in ~/.claude/projects/<project>/memory/, with MEMORY.md as its index, and a person can edit or delete any of it; /memory in a chat opens what Claude saved. The start step removes a note there that disagrees with the person's settings itself, and says this only where it could not.",
       "goal": "remove the old note yourself",
-      "how": "type /memory in a chat on this computer, open the auto memory folder from there, and delete the note that says otherwise",
+      "how": "type /memory in a chat on this computer, open what Claude saved from there, and delete the note that says otherwise",
       "sources": [
         {
           "url": "https://code.claude.com/docs/en/memory",
@@ -1554,13 +1556,13 @@
         },
         {
           "url": "https://code.claude.com/docs/en/memory",
-          "quote": "The command also lets you toggle auto memory on or off and provides an option to open the auto memory folder."
+          "quote": "You can also toggle auto memory on or off and open what Claude saved."
         }
       ],
       "status": "documented",
-      "verified_against": "code.claude.com/docs/en/memory (Auto memory, View and edit with /memory) read 2026-11-10",
+      "verified_against": "code.claude.com/docs/en/memory (Auto memory, View and edit with /memory) read 2026-11-10; read again 2026-12-30: /memory now offers to open what Claude saved, rather than naming the auto memory folder",
       "ui_sensitive": false,
-      "verified_on": "2026-11-10"
+      "verified_on": "2026-12-30"
     },
     {
       "id": "routine-connectors",
