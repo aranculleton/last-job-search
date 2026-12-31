@@ -52,7 +52,7 @@ makes (a).
 | Set up from | The bell (Claude does it) | A routine, made by you, once |
 
 <!-- claude-surface: chat-push claim -->
-<!-- checked 2026-11-11; https://code.claude.com/docs/en/tools-reference -->
+<!-- checked 2026-12-30; https://code.claude.com/docs/en/tools-reference -->
 A chat can send the person a phone notification with the PushNotification tool. The docs say
 it sends a phone push with Remote Control or in a cloud session, and Push when Claude
 decides (agentPushNotifEnabled, off by default) lets Claude send one; a cloud chat reads
@@ -218,10 +218,11 @@ tools/tidy.py undo`).
 1. Make a routine for each task:
 
    <!-- claude-surface: routines-cloud -->
-   <!-- checked 2026-12-16; https://code.claude.com/docs/en/routines -->
+   <!-- checked 2026-12-30; https://code.claude.com/docs/en/routines -->
    To make the brief in the cloud:
    1. Open claude.ai/code/routines and choose New task (in the desktop app's Code tab:
-      Scheduled, then New task). If it asks, choose Set up manually.
+      Scheduled, then New task or New, then Cloud if asked). If it asks, choose Set up
+      manually.
    2. Name it Job search: morning brief, choose your copy, set it daily at your time, paste
       the prompt I give you, then choose Create.
    3. Only for days other than every day: open it again, choose Custom, and paste the

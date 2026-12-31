@@ -1035,8 +1035,9 @@ METHODS: dict[str, dict] = {
             (108, "2026-12-10", False, "the brief's own time is said as set; no chat messages another to save; a job chat's lost work is said on its card"),
             (109, "2026-12-16", False, "the steps for the Claude app's screens follow its help pages as they read on 2026-12-16; nothing made before needs making again"),
             (110, "2026-12-20", False, "RUNBOOK says the brief runs in its own chat and names the chats the app makes; the brief's chat is called by its own name; a task's prompt is never rewritten from a shortened listing; the computer's checks never act on an old list of tasks; a wake prints a step only when it is needed; a brief chat too deep to start its own fresh chat stops asking each morning, and the next other chat moves it into a fresh one (the brief-out-of-a-deep-chat upgrade); nothing made before needs making again"),
+            (111, "2026-12-30", False, "the scheduled-task steps follow the Claude app as it is today (claude_surfaces routines-cloud); nothing to redo"),
         ),
-        "fingerprint": "d228c17e44b5385a",
+        "fingerprint": "ee632199b35c041b",
     },
     "expand": {
         "by": "upgrade", "priority": 4, "time": "~15 min",
