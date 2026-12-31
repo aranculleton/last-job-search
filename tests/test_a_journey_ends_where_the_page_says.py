@@ -440,3 +440,21 @@ def test_their_message_logged_on_the_page_reaches_the_page_for_the_reply(tmp_pat
     w.apply()
     rec = w.receipt(again)
     assert rec["result"] == "ok" and "changed since you saw it" not in rec["note"] and WREN not in rec["note"], rec
+
+
+def test_a_wake_with_every_setup_answer_in_finishes_setup_in_that_chat(tmp_path, monkeypatch):
+    # Told "the page asks the rest; this chat asks nothing" with all six answered, a chat
+    # woken by Carry on did nothing and setup sat stopped (issues 405, 406).
+    import app_setup
+    from test_set_me_up_is_the_only_thing_said_in_a_chat import Copy
+    c = Copy(str(tmp_path / "c"))
+    for k, v in c.env().items():
+        monkeypatch.setenv(k, v)
+    app_setup.save_answers({
+        "resume": {"source": "asset", "asset": "b" * 32},
+        "work": {"work": "Analyst", "place": "Leeds"}, "right_to_work": {"text": "Settled status"},
+        "pay": {"text": "45000"}, "roles": {"text": "Demand planner"}, "avoid": {"text": "none"}})
+    monkeypatch.setattr(app_setup, "page_record", lambda: {"url": "https://claude.ai/code/artifact/x"})
+    said = "\n".join(app_setup.carry_on())
+    assert "6 of 6 answered" in said and "Every answer is in: carry setup on now" in said
+    assert "this chat asks nothing" not in said

@@ -1591,10 +1591,18 @@ def carry_on() -> list[str]:
         out.append("setup: " + saving)
     if _setup_open(st):
         done = sum(1 for s in STEP_IDS if (st["answers"].get(s) or {}))
+        # Every answer in: nothing is left for the page to ask, so this chat finishes it, as
+        # start says. Told "the page asks the rest; this chat asks nothing" with all six in,
+        # a woken chat did nothing, and a stranger's setup sat stopped after Carry on
+        # (issues 405, 406).
+        all_in = done == len(STEP_IDS)
         out.append(f"setup: carries on from where it is ({done} of {len(STEP_IDS)} answered): "
                    "follow .claude/commands/setup.md, which reads every answer from "
-                   "profile/setup_answers.json and never asks one again. The page asks the "
-                   "rest, one at a time; this chat asks nothing.")
+                   "profile/setup_answers.json and never asks one again. "
+                   + ("Every answer is in: carry setup on now, in this chat, to its end, and "
+                      "tell the person one line: \"" + SAY_FINISHING + "\""
+                      if all_in else "The page asks the rest, one at a time; this chat asks "
+                      "nothing."))
     return out
 
 

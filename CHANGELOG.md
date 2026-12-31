@@ -20,6 +20,12 @@ make sense to somebody whose repo just received it.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Carry on finishes your setup once every answer is in.** Tapped on the page with all six
+  answers given, Claude was told the page would ask the rest, so setup could sit stopped;
+  it now finishes setup there and then (issues 405, 406).
+
 ## [4.22.2] - 2026-12-30
 
 ### Changed
